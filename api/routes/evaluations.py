@@ -15,9 +15,17 @@ api/routes/voice.py. Retrying a FAILED evaluation IS exposed here
 (`POST /evaluations/{evaluation_id}/retry`) since Chunk 4 Step 6 explicitly
 calls for a controlled (never automatic) retry path, and there is nowhere
 more natural to put it than alongside the resource it acts on.
+
+Authorization is ownership, not just possession of the id: an evaluation
+carries the full sealed report for one candidate, so `require_evaluation_access`
+resolves evaluation -> session -> job (or evaluation -> candidate) and admits
+only the recruiter who owns the job, the candidate it is about, or an admin.
+Anyone else gets 404 - the same answer as an unknown id - so the id cannot be
+used as a capability token to read another tenant's report.
 """
 from fastapi import APIRouter, Depends
 
+from api.authorization import require_evaluation_access
 from api.models_evaluations import EvaluationJobResponse
 from core.dependencies import get_evaluation_service
 from core.security import Principal, require_authenticated
@@ -26,7 +34,11 @@ from services.evaluation_service import EvaluationService
 router = APIRouter(prefix="/evaluations", tags=["evaluations"])
 
 
-@router.get("/{evaluation_id}", response_model=EvaluationJobResponse)
+@router.get(
+    "/{evaluation_id}",
+    response_model=EvaluationJobResponse,
+    dependencies=[Depends(require_evaluation_access)],
+)
 async def get_evaluation(
     evaluation_id: str,
     service: EvaluationService = Depends(get_evaluation_service),
@@ -35,16 +47,19 @@ async def get_evaluation(
     """GET /evaluations/{evaluation_id} - status, and the full
     `CandidateReport` result once COMPLETED. Errors: 404 `not_found`.
 
-    `evaluation_id` (server-generated, unguessable) is the sole lookup key -
-    the same capability-token access model `session_id` already uses
-    throughout this API (api/registry.py); see this module's own docstring
-    for why finer-grained authorization is not yet enforceable.
+    Access is checked by `require_evaluation_access`: the owning recruiter,
+    the candidate the report is about, or an admin only. 404 for everyone
+    else, so an evaluation id is not a bearer capability.
     """
     job = await service.get_evaluation(evaluation_id)
     return EvaluationJobResponse.from_domain(job)
 
 
-@router.post("/{evaluation_id}/retry", response_model=EvaluationJobResponse)
+@router.post(
+    "/{evaluation_id}/retry",
+    response_model=EvaluationJobResponse,
+    dependencies=[Depends(require_evaluation_access)],
+)
 async def retry_evaluation(
     evaluation_id: str,
     service: EvaluationService = Depends(get_evaluation_service),

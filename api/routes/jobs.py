@@ -11,6 +11,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from fastapi.exceptions import RequestValidationError
 
+from api.authorization import require_job_owner
 from api.dependencies import apply_llm_context_for_recruiter
 from api.models_applications import ApplicationListResponse, MatchingRunResponse
 from api.models_jobs import (
@@ -118,7 +119,11 @@ async def list_jobs(
     return JobListResponse.from_records(records)
 
 
-@router.patch("/{job_id}", response_model=JobResponse)
+@router.patch(
+    "/{job_id}",
+    response_model=JobResponse,
+    dependencies=[Depends(require_job_owner)],
+)
 async def update_job(
     job_id: str,
     payload: UpdateJobRequest,
@@ -146,7 +151,11 @@ async def update_job(
     return JobResponse.from_record(record)
 
 
-@router.post("/{job_id}/archive", response_model=JobResponse)
+@router.post(
+    "/{job_id}/archive",
+    response_model=JobResponse,
+    dependencies=[Depends(require_job_owner)],
+)
 async def archive_job(
     job_id: str,
     service: JobService = Depends(get_job_service),
@@ -161,7 +170,7 @@ async def archive_job(
 @router.post(
     "/{job_id}/match",
     response_model=MatchingRunResponse,
-    dependencies=[Depends(apply_llm_context_for_recruiter)],
+    dependencies=[Depends(apply_llm_context_for_recruiter), Depends(require_job_owner)],
 )
 async def match_job(
     job_id: str,
@@ -189,7 +198,11 @@ async def match_job(
     )
 
 
-@router.get("/{job_id}/shortlist", response_model=ApplicationListResponse)
+@router.get(
+    "/{job_id}/shortlist",
+    response_model=ApplicationListResponse,
+    dependencies=[Depends(require_job_owner)],
+)
 async def get_shortlist(
     job_id: str,
     service: ApplicationService = Depends(get_application_service),
@@ -201,7 +214,11 @@ async def get_shortlist(
     return ApplicationListResponse.from_domain(applications)
 
 
-@router.get("/{job_id}/applications", response_model=ApplicationOverviewListResponse)
+@router.get(
+    "/{job_id}/applications",
+    response_model=ApplicationOverviewListResponse,
+    dependencies=[Depends(require_job_owner)],
+)
 async def list_job_applications(
     job_id: str,
     service: RecruiterService = Depends(get_recruiter_service),
@@ -217,13 +234,13 @@ async def list_job_applications(
     the bare `Application` record only - this is the richer, recruiter-
     specific view Chunk 5 Step 3 calls for, not a duplicate of that route.
 
-    Authorization: `require_scopes("recruiter:read")` - inert while
-    `AUTH_ENABLED=false`, exactly like `require_authenticated` elsewhere in
-    this backend, but names the intended future role explicitly (see
-    core/security.py and this backend's Chunk 5 handoff for what remains
-    to enforce it for real). Errors: 404 `not_found` if the job itself does
-    not exist (an unknown job_id must not look identical to "zero
-    applicants").
+    Authorization: `require_scopes("recruiter:read")` plus
+    `require_job_owner` - applicant data is only for the recruiter who owns
+    the job (or an admin). Both are inert while `AUTH_ENABLED=false`, exactly
+    like `require_authenticated` elsewhere in this backend. Errors: 404
+    `not_found` if the job does not exist or the caller does not own it (an
+    unknown job_id must not look identical to "zero applicants", and
+    another tenant's job must not be distinguishable from an unknown one).
     """
     overviews = await service.list_job_applications(job_id)
     views = [
@@ -239,7 +256,11 @@ async def list_job_applications(
     return ApplicationOverviewListResponse.from_domain(job_id, views)
 
 
-@router.get("/{job_id}/leaderboard", response_model=LeaderboardResponse)
+@router.get(
+    "/{job_id}/leaderboard",
+    response_model=LeaderboardResponse,
+    dependencies=[Depends(require_job_owner)],
+)
 async def get_job_leaderboard(
     job_id: str,
     recommendation: Optional[str] = Query(default=None),
@@ -261,7 +282,10 @@ async def get_job_leaderboard(
     the full, unfiltered ranked population (see
     services/recruiter_service.py's docstring).
 
-    Errors: 404 `not_found` if the job does not exist; 503
+    Authorization: `require_scopes("recruiter:read")` plus
+    `require_job_owner` - rankings name real candidates, so they are only
+    for the recruiter who owns the job (or an admin). Errors: 404 `not_found`
+    if the job does not exist or the caller does not own it; 503
     `dependency_unavailable` if `LeaderboardAgent` itself fails (mirrors
     every other agent-calling endpoint in this backend).
     """
