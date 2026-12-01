@@ -181,9 +181,13 @@ def test_an_evaluation_is_visible_only_to_its_recruiter_and_its_candidate(client
     assert client.get("/evaluations/eval_1", headers=candidate_headers).status_code == 200
 
     assert client.get("/evaluations/eval_1", headers=stranger_headers).status_code == 404
-    # Retry must be blocked by access before it can touch the job's state.
+    # Retry is management, not read: even the candidate it is about may not
+    # restart evaluation work.
     assert client.post(
         "/evaluations/eval_1/retry", headers=stranger_headers
+    ).status_code == 404
+    assert client.post(
+        "/evaluations/eval_1/retry", headers=candidate_headers
     ).status_code == 404
 
 
@@ -202,3 +206,98 @@ def test_unknown_and_not_yours_look_identical(client):
     )
     assert unknown_evaluation.status_code == 404
     assert unknown_job.json()["error"] == unknown_evaluation.json()["error"] == "not_found"
+
+
+def test_rubric_routes_are_scoped_to_the_job_owner(client):
+    """The rubric lifecycle and screening leaderboard are another front door
+    to the job's candidate data, so they use the same owner check."""
+    owner = _signup(client, "rubric-owner@example.com", "recruiter")
+    stranger = _signup(client, "rubric-stranger@example.com", "recruiter")
+    owner_headers = _headers(owner["access_token"])
+    stranger_headers = _headers(stranger["access_token"])
+
+    job_id = _create_job(client, owner["access_token"])
+
+    assert client.get(
+        f"/jobs/{job_id}/rubric/versions", headers=stranger_headers
+    ).status_code == 404
+    assert client.get(
+        f"/jobs/{job_id}/match-leaderboard", headers=stranger_headers
+    ).status_code == 404
+    assert client.post(
+        f"/jobs/{job_id}/rubric/draft", headers=stranger_headers
+    ).status_code == 404
+
+    # Owner access still works.
+    assert client.get(
+        f"/jobs/{job_id}/rubric/versions", headers=owner_headers
+    ).status_code == 200
+    assert client.get(
+        f"/jobs/{job_id}/match-leaderboard", headers=owner_headers
+    ).status_code == 200
+    drafted = client.post(f"/jobs/{job_id}/rubric/draft", headers=owner_headers)
+    assert drafted.status_code == 201, drafted.text
+    rubric_id = drafted.json()["rubric_id"]
+
+    assert client.post(
+        f"/jobs/{job_id}/rubric/{rubric_id}/approve", headers=stranger_headers
+    ).status_code == 404
+
+
+def test_application_endpoints_resolve_ownership_through_the_job(client):
+    """An application id is not a second way around the job ownership check."""
+    owner = _signup(client, "app-owner@example.com", "recruiter")
+    stranger = _signup(client, "app-stranger@example.com", "recruiter")
+    candidate = _signup(client, "app-candidate@example.com", "candidate")
+    owner_headers = _headers(owner["access_token"])
+    stranger_headers = _headers(stranger["access_token"])
+    candidate_headers = _headers(candidate["access_token"])
+
+    job_id = _create_job(client, owner["access_token"])
+    container = client.app.state.container
+    container.candidate_repository._candidates["cand_app_1"] = CandidateRecord(
+        candidate_id="cand_app_1",
+        user_id=candidate["user"]["user_id"],
+        resume=ParsedResume(
+            candidate_id="cand_app_1",
+            candidate_name="App Candidate",
+            email="app-candidate@example.com",
+        ),
+    )
+
+    created = client.post(
+        "/applications",
+        json={"job_id": job_id, "candidate_id": "cand_app_1"},
+        headers=candidate_headers,
+    )
+    assert created.status_code == 201, created.text
+    application_id = created.json()["application"]["application_id"]
+
+    # The owner and the applicant can read it; the other tenant cannot, on
+    # any of the application-scoped paths.
+    assert client.get(
+        f"/applications/{application_id}", headers=owner_headers
+    ).status_code == 200
+    assert client.get(
+        f"/applications/{application_id}", headers=candidate_headers
+    ).status_code == 200
+
+    for method, path in [
+        ("get", f"/applications/{application_id}"),
+        ("post", f"/applications/{application_id}/shortlist"),
+        ("post", f"/applications/{application_id}/reject"),
+        ("get", f"/applications/{application_id}/interview"),
+        ("get", f"/applications/{application_id}/evaluation"),
+        ("get", f"/applications/{application_id}/transcript"),
+    ]:
+        response = getattr(client, method)(path, headers=stranger_headers)
+        assert response.status_code == 404, f"{method.upper()} {path}: {response.text}"
+
+    # The job-scoped listing path is covered by the same ownership rule.
+    assert client.get(
+        f"/applications?job_id={job_id}", headers=stranger_headers
+    ).status_code == 404
+    assert client.get(
+        f"/applications?job_id={job_id}", headers=owner_headers
+    ).status_code == 200
+

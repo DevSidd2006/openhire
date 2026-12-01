@@ -25,7 +25,7 @@ used as a capability token to read another tenant's report.
 """
 from fastapi import APIRouter, Depends
 
-from api.authorization import require_evaluation_access
+from api.authorization import require_evaluation_access, require_evaluation_management
 from api.models_evaluations import EvaluationJobResponse
 from core.dependencies import get_evaluation_service
 from core.security import Principal, require_authenticated
@@ -58,7 +58,7 @@ async def get_evaluation(
 @router.post(
     "/{evaluation_id}/retry",
     response_model=EvaluationJobResponse,
-    dependencies=[Depends(require_evaluation_access)],
+    dependencies=[Depends(require_evaluation_management)],
 )
 async def retry_evaluation(
     evaluation_id: str,
@@ -67,6 +67,10 @@ async def retry_evaluation(
 ) -> EvaluationJobResponse:
     """POST /evaluations/{evaluation_id}/retry - explicitly re-run a FAILED
     evaluation (Chunk 4 Step 6). Never automatic.
+
+    Authorization: `require_evaluation_management` - the owning recruiter or
+    an admin only. A candidate may read their report, but restarting
+    evaluation work is not theirs to trigger.
 
     Errors: 404 `not_found`; 409 `conflict` if the evaluation is not
     currently FAILED (retrying a PENDING/RUNNING job would duplicate

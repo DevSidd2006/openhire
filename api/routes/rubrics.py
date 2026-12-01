@@ -17,6 +17,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from agents.rubric_generator.agent import RubricGeneratorAgent
+from api.authorization import require_job_owner
 from api.dependencies import apply_llm_context_for_recruiter
 from core.dependencies import (
     get_application_repository,
@@ -112,7 +113,7 @@ class RubricVersionsResponse(BaseModel):
     "/{job_id}/rubric/draft",
     response_model=JobRubric,
     status_code=201,
-    dependencies=[Depends(apply_llm_context_for_recruiter)],
+    dependencies=[Depends(apply_llm_context_for_recruiter), Depends(require_job_owner)],
 )
 async def draft_rubric(
     job_id: str,
@@ -144,7 +145,11 @@ async def draft_rubric(
     )
 
 
-@router.get("/{job_id}/rubric", response_model=JobRubric)
+@router.get(
+    "/{job_id}/rubric",
+    response_model=JobRubric,
+    dependencies=[Depends(require_job_owner)],
+)
 async def get_active_rubric(
     job_id: str,
     rubrics: RubricRepository = Depends(get_rubric_repository),
@@ -164,7 +169,11 @@ async def get_active_rubric(
     return rubric
 
 
-@router.get("/{job_id}/rubric/versions", response_model=RubricVersionsResponse)
+@router.get(
+    "/{job_id}/rubric/versions",
+    response_model=RubricVersionsResponse,
+    dependencies=[Depends(require_job_owner)],
+)
 async def list_rubric_versions(
     job_id: str,
     rubrics: RubricRepository = Depends(get_rubric_repository),
@@ -176,7 +185,11 @@ async def list_rubric_versions(
     )
 
 
-@router.post("/{job_id}/rubric/{rubric_id}/approve", response_model=JobRubric)
+@router.post(
+    "/{job_id}/rubric/{rubric_id}/approve",
+    response_model=JobRubric,
+    dependencies=[Depends(require_job_owner)],
+)
 async def approve_rubric(
     job_id: str,
     rubric_id: str,
@@ -210,7 +223,11 @@ async def approve_rubric(
 # Screening leaderboard
 # --------------------------------------------------------------------------
 
-@router.get("/{job_id}/match-leaderboard", response_model=MatchLeaderboardResponse)
+@router.get(
+    "/{job_id}/match-leaderboard",
+    response_model=MatchLeaderboardResponse,
+    dependencies=[Depends(require_job_owner)],
+)
 async def get_match_leaderboard(
     job_id: str,
     jobs: JobRepository = Depends(get_job_repository),
