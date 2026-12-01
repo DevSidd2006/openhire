@@ -75,8 +75,7 @@ async def get_application(
     own.
 
     Errors: 404 `not_found`, including for another tenant's application so
-    the id cannot probe for existence. A candidate who is not the applicant
-    still receives 403 from the candidate-ownership check.
+    the id cannot probe for existence.
     """
     application = await service.get_application(application_id)
     if not principal.has_scopes(["recruiter:read"]):
