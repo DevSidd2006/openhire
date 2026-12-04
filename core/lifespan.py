@@ -164,6 +164,18 @@ def validate_startup_configuration(
             "core/container.py, or set AUTH_ENABLED=false."
         )
 
+    # A production deployment that leaves authentication off serves every
+    # route as the anonymous principal - candidate resumes, sealed
+    # transcripts and evaluations included. That is the service's
+    # development shape, not a deployable one: making it a startup error
+    # means "production" cannot silently mean "no auth".
+    if settings.is_production and not settings.auth_enabled:
+        problems.append(
+            "ENVIRONMENT=production with AUTH_ENABLED=false - every request "
+            "would be served as anonymous, including recruiter and candidate "
+            "data. Set AUTH_ENABLED=true and configure JWT_SECRET_KEY."
+        )
+
     # A publicly-known signing key is not a weak secret, it is no secret:
     # anyone who has read core/config.py (or, once this repository is
     # public, anyone at all) can mint a valid access token for any account,
