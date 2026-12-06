@@ -30,35 +30,57 @@ python -m uvicorn api.app:app --reload
 
 - **Web App:** [http://localhost:8000/app](http://localhost:8000/app)
 - **API Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
-- **Health Check:** `curl http://localhost:8000/api/v1/health`
+- **Health Check:** `curl http://localhost:8000/health`
 
 ---
 
-## Local Deployment (Docker Compose — One Command)
+## Local Deployment (Docker Compose — two containers)
 
-Replicate the online version on your own system with a single command. This starts PostgreSQL and the FastAPI app together, serving the same `/app` frontend as the cloud deployment.
+Runs the same codebase as the cloud deployment as **two containers**:
+
+| Container | Port | What it is |
+|-----------|------|------------|
+| `frontend` (nginx) | `3000` | `pages/` plus a reverse proxy to the backend |
+| `backend` (FastAPI) | `8000` | the API (also still serves `/app` as a fallback) |
+
+The browser only talks to the frontend origin, and nginx proxies every
+non-file request to `backend:8000`, so there is no CORS in the loop.
 
 ```bash
-# Using Docker Compose directly
 docker compose up --build
-
-# Or using the setup script (installs deps, initializes schema, starts everything)
-# Windows PowerShell:
-.\scripts\setup-local.ps1
-
-# Git Bash / WSL / Linux:
-./scripts/setup-local.sh
 ```
 
 After startup:
+- **Web App:** `http://localhost:3000/login.html`
 - **API:** `http://localhost:8000`
-- **Frontend:** `http://localhost:8000/app`
 - **API Docs:** `http://localhost:8000/docs`
-- **Health:** `http://localhost:8000/api/v1/health`
+- **Health:** `http://localhost:3000/health` (proxied) or `http://localhost:8000/health`
 
-Configure via `.env` — copy `.env.example` to `.env` and set at minimum:
-- `GEMINI_API_KEY` (required for LLM agents and Gemini Live interviews)
-- `DATABASE_URL=postgresql://openhire:openhire@localhost:5432/openhire` (or leave empty for in-memory fallback)
+### Database
+
+The backend uses whatever `DATABASE_URL` is set in `.env`:
+
+| Goal | `DATABASE_URL` |
+|------|----------------|
+| AWS RDS, publicly accessible | `postgresql://postgres:<pass>@<rds-endpoint>:5432/openhire?sslmode=require` |
+| AWS RDS, private (normal) | `postgresql://postgres:<pass>@host.docker.internal:5433/openhire?sslmode=require` **after** starting the tunnel below |
+| Bundled Postgres | `docker compose --profile local-db up --build` and `postgresql://openhire:openhire@postgres:5432/openhire` |
+| In-memory (resets) | leave empty |
+
+Tunnel a private RDS through the EC2 box, then point `DATABASE_URL` at
+`host.docker.internal:5433`:
+
+```bash
+# Windows
+.\scripts\db-tunnel.ps1 -KeyPath C:\path\key.pem -Ec2Host <ELASTIC_IP>
+
+# Linux / macOS / Git Bash
+./scripts/db-tunnel.sh /path/key.pem <ELASTIC_IP>
+```
+
+`docker compose --profile local-db up` only starts Postgres on a **fresh**
+volume; after editing `repositories/postgres/schema.sql` run
+`docker compose down -v` first.
 
 ---
 

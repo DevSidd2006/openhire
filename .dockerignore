@@ -89,8 +89,18 @@ RENDER_DEPLOYMENT.md
 PRODUCTION_SETUP.md
 todo.md
 
-# Git Worktrees
+# Git metadata & worktrees (never ship repo history in the image)
+.git/
+.gitignore
 .worktrees/
+
+# Test suite, CI and docs are not needed at runtime
+tests/
+.github/
+
+# The runtime schema is required by core/lifespan.py at startup; keep it even
+# if a broader *.sql ignore rule is added later.
+!repositories/postgres/schema.sql
 
 # Pip ephemeral/build directories (cleaned from host)
 pip-*

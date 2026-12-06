@@ -6,22 +6,54 @@
 # Build:
 #   docker build -f Dockerfile.local -t openhire-local .
 #
+# Run:
+#   docker compose up --build
 FROM python:3.13-slim
+
+# Fail fast, flush logs, don't leave pip caches / .pyc in the image.
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
 
 WORKDIR /app/openhire
 
-# System deps for asyncpg / cryptography / pypdf / python-docx / pymupdf
+# System deps:
+#   gcc/libpq-dev      - asyncpg fallback build if no wheel matches
+#   libgomp1           - runtime for onnxruntime (rapidocr-onnxruntime OCR path)
+#   libgl1, libglib2.0-0 - OpenCV runtime used by rapidocr for scanned resumes
+#   curl               - HEALTHCHECK below (slim has no curl/wget)
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc \
-    libpq-dev \
+        gcc \
+        libpq-dev \
+        libgomp1 \
+        libgl1 \
+        libglib2.0-0 \
+        curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Python dependencies
+# Python dependencies first so code edits don't invalidate this layer.
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Application code
+# Application code. .dockerignore keeps .git, .venv, .env, tests and local
+# artifacts out of the context.
 COPY . .
 
-# Default command: run the API with uvicorn
-CMD ["python", "-m", "uvicorn", "api.app:app", "--host", "0.0.0.0", "--port", "8000"]
+# Run as a non-root user. The directories the app writes to are created and
+# owned here, so a fresh named volume inherits that ownership.
+RUN useradd --create-home --uid 10001 app \
+    && mkdir -p logs outputs faiss_index \
+    && chown -R app:app /app/openhire
+USER app
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8000/health || exit 1
+
+# --proxy-headers: trust X-Forwarded-* when this runs behind nginx (the
+# production setup); harmless for direct local access.
+CMD ["python", "-m", "uvicorn", "api.app:app", \
+     "--host", "0.0.0.0", "--port", "8000", \
+     "--proxy-headers", "--forwarded-allow-ips=*"]

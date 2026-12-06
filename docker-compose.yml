@@ -1,22 +1,145 @@
-# OpenHire — Local Development Stack
+# OpenHire — two-container local stack (frontend + backend)
 #
-# One-command local deployment of the online version:
+#   frontend  nginx  -> http://localhost:3000   (pages/ + reverse proxy)
+#   backend   FastAPI-> http://localhost:8000   (API + /app fallback)
 #
 #   docker compose up --build
 #
-# Services:
-#   - postgres:  PostgreSQL 16 (bound to 127.0.0.1:5432)
-#   - openhire:  FastAPI app serving the same /app frontend + API
+# The browser only ever talks to the frontend origin; nginx proxies every
+# non-file request to `backend:8000`, so there is no CORS in the loop.
 #
-# After startup:
-#   API:        http://localhost:8000
-#   Frontend:   http://localhost:8000/app
-#   API Docs:   http://localhost:8000/docs
-#   Health:     http://localhost:8000/api/v1/health
+# ---------------------------------------------------------------------------
+# DATABASE
+# ---------------------------------------------------------------------------
+# The backend uses whatever DATABASE_URL is set in .env (this file substitutes
+# it). Point it at the AWS RDS instance to run the containers locally against
+# real data:
 #
-# Configure via .env (copy .env.example to .env and edit).
+#   DATABASE_URL=postgresql://postgres:<pass>@openhire-db.c7a4gyiees6b.ap-south-1.rds.amazonaws.com:5432/openhire?sslmode=require
+#
+# RDS is normally NOT publicly accessible, so from your laptop you need an SSH
+# tunnel through the EC2 box, and then a local DSN (note host.docker.internal,
+# which reaches the Windows/macOS host from inside the container):
+#
+#   ssh -i key.pem -N -L 5433:openhire-db.c7a4gyiees6b.ap-south-1.rds.amazonaws.com:5432 ubuntu@<EC2_IP>
+#   DATABASE_URL=postgresql://postgres:<pass>@host.docker.internal:5433/openhire?sslmode=require
+#
+# Leaving DATABASE_URL empty runs the backend on in-memory repositories (data
+# resets on restart). For a self-contained offline database instead, use the
+# bundled Postgres:
+#
+#   docker compose --profile local-db up --build
+#   DATABASE_URL=postgresql://openhire:openhire@postgres:5432/openhire
 #
 services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.local
+    container_name: openhire-backend
+    init: true
+    ports:
+      - "127.0.0.1:8000:8000"
+    # Lets a tunnel bound on the host be reached as host.docker.internal:5433
+    # (Linux needs this mapping; Docker Desktop provides it natively).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DEBUG: ${DEBUG:-true}
+      HOST: 0.0.0.0
+      PORT: "8000"
+      API_PREFIX: ""
+      SERVE_STATIC_PAGES: "true"
+      # Defaults to mock so the stack starts with no API key.
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      GEMINI_LIVE_ENABLED: ${GEMINI_LIVE_ENABLED:-true}
+      GEMINI_LIVE_MODEL: ${GEMINI_LIVE_MODEL:-gemini-3.8-live}
+      GEMINI_LIVE_VOICE: ${GEMINI_LIVE_VOICE:-Aoede}
+      GEMINI_LIVE_WRAP_UP_SECONDS: ${GEMINI_LIVE_WRAP_UP_SECONDS:-720}
+      GEMINI_LIVE_HARD_STOP_SECONDS: ${GEMINI_LIVE_HARD_STOP_SECONDS:-900}
+      GEMINI_LIVE_RECONNECT_SECONDS: ${GEMINI_LIVE_RECONNECT_SECONDS:-540}
+      GEMINI_LIVE_CONTROL_TOKEN_MINUTES: ${GEMINI_LIVE_CONTROL_TOKEN_MINUTES:-20}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-mock}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-gemini-embedding-001}
+      VECTOR_STORE_TYPE: ${VECTOR_STORE_TYPE:-mock}
+      VECTOR_STORE_PATH: ${VECTOR_STORE_PATH:-faiss_index}
+      AUDIO_PROVIDER: ${AUDIO_PROVIDER:-mock}
+      TTS_PROVIDER: ${TTS_PROVIDER:-edge}
+      EDGE_TTS_VOICE: ${EDGE_TTS_VOICE:-en-IN-NeerjaNeural}
+      EDGE_TTS_RATE: ${EDGE_TTS_RATE:-+0%}
+      EDGE_TTS_PITCH: ${EDGE_TTS_PITCH:-+0Hz}
+      # Empty = in-memory. Set this in .env to use AWS RDS (see header).
+      DATABASE_URL: ${DATABASE_URL:-postgresql://openhire:openhire@postgres:5432/openhire}
+      AUTH_ENABLED: ${AUTH_ENABLED:-false}
+      AUTH_REQUIRED_BY_DEFAULT: ${AUTH_REQUIRED_BY_DEFAULT:-false}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-secret-key-change-in-production}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-15}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-7}
+      # The frontend proxies same-origin, so CORS is only needed for the
+      # separately hosted Vercel deployment.
+      CORS_ALLOW_ORIGINS: ${CORS_ALLOW_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000}
+      CORS_ALLOW_CREDENTIALS: ${CORS_ALLOW_CREDENTIALS:-false}
+      CORS_ALLOW_METHODS: "*"
+      CORS_ALLOW_HEADERS: "*"
+      CORS_MAX_AGE: ${CORS_MAX_AGE:-600}
+      BYOK_ENCRYPTION_KEY: ${BYOK_ENCRYPTION_KEY:-}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_JSON: ${LOG_JSON:-true}
+      LOG_ACCESS: ${LOG_ACCESS:-true}
+      LOG_QUERY_STRING: ${LOG_QUERY_STRING:-false}
+      MAX_REQUEST_BODY_BYTES: ${MAX_REQUEST_BODY_BYTES:-12582912}
+      MAX_UTTERANCE_BYTES: ${MAX_UTTERANCE_BYTES:-10485760}
+      MIN_TRANSCRIPT_CHARS: ${MIN_TRANSCRIPT_CHARS:-2}
+      LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
+      LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
+      # Must match the origin the browser uses (the frontend, port 3000).
+      LINKEDIN_REDIRECT_URI: ${LINKEDIN_REDIRECT_URI:-http://localhost:8000/auth/linkedin/callback}
+      LINKEDIN_MOCK_ENABLED: ${LINKEDIN_MOCK_ENABLED:-false}
+    volumes:
+      # Read-only assets so edits show up without a rebuild. pages/ is also
+      # served by the frontend container; keeping it here preserves the
+      # backend's own /app fallback.
+      - ./pages:/app/openhire/pages:ro
+      - ./data:/app/openhire/data:ro
+      - ./prompts:/app/openhire/prompts:ro
+      # Writable state in named volumes: the container runs as non-root
+      # (Dockerfile.local), and Docker would create missing host directories
+      # owned by root, which the app could not write to.
+      - openhire_outputs:/app/openhire/outputs
+      - openhire_logs:/app/openhire/logs
+      - openhire_faiss:/app/openhire/faiss_index
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: openhire-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:80"
+    volumes:
+      # Live-edit the pages without rebuilding the image.
+      - ./pages:/usr/share/nginx/html:ro
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
   postgres:
     image: postgres:16-alpine
     container_name: openhire-postgres
@@ -28,82 +151,18 @@ services:
       POSTGRES_DB: openhire
     volumes:
       - pgdata:/var/lib/postgresql/data
+      # Runs only on a FRESH volume. After changing schema.sql:
+      #   docker compose down -v
       - ./repositories/postgres/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U openhire"]
+      test: ["CMD-SHELL", "pg_isready -U openhire -d openhire"]
       interval: 5s
       timeout: 3s
       retries: 5
-
-  openhire:
-    build:
-      context: .
-      dockerfile: Dockerfile.local
-    container_name: openhire-app
-    depends_on:
-      postgres:
-        condition: service_healthy
-    ports:
-      - "127.0.0.1:8000:8000"
-    environment:
-      ENVIRONMENT: development
-      DEBUG: "true"
-      HOST: 0.0.0.0
-      PORT: "8000"
-      API_PREFIX: ""
-      SERVE_STATIC_PAGES: "true"
-      LLM_PROVIDER: gemini
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-your_gemini_api_key_here}
-      GEMINI_MODEL: gemini-3.5-flash-lite
-      GEMINI_BASE_URL: https://generativelanguage.googleapis.com/v1beta
-      GEMINI_LIVE_ENABLED: "true"
-      GEMINI_LIVE_MODEL: gemini-3.8-live
-      GEMINI_LIVE_VOICE: Aoede
-      GEMINI_LIVE_WRAP_UP_SECONDS: "720"
-      GEMINI_LIVE_HARD_STOP_SECONDS: "900"
-      GEMINI_LIVE_RECONNECT_SECONDS: "540"
-      GEMINI_LIVE_CONTROL_TOKEN_MINUTES: "20"
-      EMBEDDING_PROVIDER: mock
-      EMBEDDING_MODEL: gemini-embedding-001
-      VECTOR_STORE_TYPE: mock
-      VECTOR_STORE_PATH: faiss_index
-      AUDIO_PROVIDER: mock
-      TTS_PROVIDER: edge
-      EDGE_TTS_VOICE: en-IN-NeerjaNeural
-      EDGE_TTS_RATE: "+0%"
-      EDGE_TTS_PITCH: "+0Hz"
-      DATABASE_URL: postgresql://openhire:openhire@postgres:5432/openhire
-      AUTH_ENABLED: "false"
-      AUTH_REQUIRED_BY_DEFAULT: "false"
-      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-dev-secret-key-change-in-production}
-      ACCESS_TOKEN_EXPIRE_MINUTES: "15"
-      REFRESH_TOKEN_EXPIRE_DAYS: "7"
-      CORS_ALLOW_ORIGINS: http://localhost:8000
-      CORS_ALLOW_CREDENTIALS: "false"
-      CORS_ALLOW_METHODS: "*"
-      CORS_ALLOW_HEADERS: "*"
-      CORS_MAX_AGE: "600"
-      BYOK_ENCRYPTION_KEY: ${BYOK_ENCRYPTION_KEY:-}
-      LOG_LEVEL: INFO
-      LOG_FILE: logs/openhire.log
-      LOG_JSON: "true"
-      LOG_ACCESS: "true"
-      LOG_QUERY_STRING: "false"
-      MAX_REQUEST_BODY_BYTES: "12582912"
-      MAX_UTTERANCE_BYTES: "10485760"
-      MIN_TRANSCRIPT_CHARS: "2"
-      LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}
-      LINKEDIN_CLIENT_SECRET: ${LINKEDIN_CLIENT_SECRET:-}
-      LINKEDIN_REDIRECT_URI: http://localhost:8000/auth/linkedin/callback
-      LINKEDIN_MOCK_ENABLED: "false"
-    volumes:
-      - ./pages:/app/openhire/pages:ro
-      - ./data:/app/openhire/data:ro
-      - ./prompts:/app/openhire/prompts:ro
-      - ./outputs:/app/openhire/outputs
-      - ./logs:/app/openhire/logs
-      - ./faiss_index:/app/openhire/faiss_index
     restart: unless-stopped
 
 volumes:
   pgdata:
+  openhire_outputs:
+  openhire_logs:
+  openhire_faiss:

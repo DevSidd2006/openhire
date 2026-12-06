@@ -97,6 +97,13 @@ CREATE TABLE IF NOT EXISTS users (
     company_role text
 );
 
+-- AUTH_ENABLED=false uses this stable principal for local/demo requests.
+-- Keep it as a non-login sentinel so candidate/job ownership foreign keys
+-- remain enforced without creating an account that can authenticate.
+INSERT INTO users (user_id, email, password_hash, user_type, is_active)
+VALUES ('user_anonymous', 'anonymous@openhire.invalid', '!disabled!', 'candidate', false)
+ON CONFLICT (user_id) DO NOTHING;
+
 -- Backs user lookups by email (login).
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
 

@@ -199,7 +199,7 @@
         }
 
         /* ─── PRODUCT MOCKUP ─── */
-        .mockup-section { padding-bottom: clamp(4rem, 9vh, 6rem); }
+        .mockup-section { display: none; }
         .mockup-wrapper { max-width: 920px; margin: 0 auto; position: relative; }
         .mockup-frame {
             background: var(--surface);
@@ -897,6 +897,72 @@
         }
 
     </style>
+    <style>
+        .hero {
+            min-height: 650px;
+            padding: 9rem clamp(1.5rem, 6vw, 5rem) 5rem;
+            background:
+                radial-gradient(ellipse at 78% 42%, color-mix(in srgb, var(--info-bg) 72%, transparent), transparent 38%),
+                linear-gradient(180deg, var(--canvas) 0%, var(--surface) 100%);
+            text-align: left;
+            overflow: hidden;
+        }
+        .hero-layout {
+            width: min(1180px, 100%);
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: minmax(0, .92fr) minmax(420px, 1.08fr);
+            align-items: center;
+            gap: clamp(2rem, 5vw, 5rem);
+        }
+        .hero-content { max-width: 570px; }
+        .hero-badge { margin-bottom: 1.5rem; }
+        .hero h1 { font-size: clamp(3.2rem, 6vw, 5.2rem); margin: 0 0 1.4rem; max-width: 620px; }
+        .hero-desc { margin: 0 0 2rem; max-width: 510px; font-size: 1.08rem; }
+        .hero-ctas { justify-content: flex-start; }
+        .hero-proof { justify-content: flex-start; gap: .7rem 1.3rem; margin-top: 1.7rem; }
+        .hero-proof .proof-chip { font-family: var(--font-sans); font-size: .78rem; }
+        .hero-visual { position: relative; min-width: 0; }
+        .hero-visual::before {
+            content: ""; position: absolute; inset: 12% -9% -8% 14%; z-index: 0;
+            background: color-mix(in srgb, var(--info-bg) 60%, transparent); filter: blur(44px); border-radius: 50%;
+        }
+        .hero-product {
+            position: relative; z-index: 1; overflow: hidden; border: 1px solid var(--surface-border);
+            border-radius: 18px; background: var(--surface); box-shadow: 0 30px 80px rgba(20, 34, 49, .16);
+            transform: perspective(1200px) rotateY(-3deg) rotateX(1deg);
+        }
+        .hero-product-bar { display:flex; align-items:center; gap:.45rem; padding:.85rem 1rem; border-bottom:1px solid var(--surface-border); color:var(--ink-4); font: .68rem var(--font-mono); }
+        .hero-product-bar span:last-child { margin-left:auto; }
+        .hero-window-dot { width:8px;height:8px;border-radius:50%;background:var(--ink-5); }
+        .hero-product-inner { padding: clamp(1rem, 2vw, 1.6rem); }
+        .hero-product-heading { display:flex;justify-content:space-between;align-items:flex-start;gap:1rem;margin-bottom:1.2rem; }
+        .hero-product-heading small { color:var(--ink-3);font: .65rem var(--font-mono);text-transform:uppercase;letter-spacing:.08em; }
+        .hero-product-heading h3 { margin:.2rem 0 0;font-size:1.05rem;letter-spacing:-.03em; }
+        .hero-product-tag { padding:.32rem .55rem;border-radius:999px;background:var(--success-bg);color:var(--success-text);font-size:.65rem;white-space:nowrap; }
+        .hero-candidate-row { display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:.8rem;padding:.85rem 0;border-top:1px solid var(--surface-border); }
+        .hero-avatar { width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--canvas-deep);font-size:.7rem;font-weight:600; }
+        .hero-candidate-row strong { display:block;font-size:.76rem; }
+        .hero-candidate-row small { display:block;color:var(--ink-3);font-size:.65rem;margin-top:.1rem; }
+        .hero-score { color:var(--success-text);font:600 .76rem var(--font-mono); }
+        .hero-evidence { display:flex;gap:.55rem;align-items:flex-start;padding:.85rem;margin-top:.85rem;border:1px solid var(--surface-border);border-radius:10px;background:var(--surface-elevated); }
+        .hero-evidence i { color:var(--success-text);margin-top:.12rem; }
+        .hero-evidence strong { display:block;font-size:.69rem; }
+        .hero-evidence p { color:var(--ink-3);font-size:.64rem;line-height:1.5;margin-top:.15rem; }
+        @media (max-width: 850px) {
+            .hero { min-height:auto; padding-top:8rem; }
+            .hero-layout { grid-template-columns:1fr; gap:3rem; }
+            .hero-content { max-width:680px; }
+            .hero-visual { width:min(650px,100%);margin:auto; }
+        }
+        @media (max-width: 520px) {
+            .hero { padding:7.5rem 1.15rem 3.5rem; }
+            .hero h1 { font-size:clamp(2.7rem,14vw,4rem); }
+            .hero-product { transform:none; }
+            .hero-proof { display:grid;grid-template-columns:1fr; }
+        }
+        @media (prefers-reduced-motion: reduce) { .hero-product { transform:none; } }
+    </style>
 </head>
 <body>
 
@@ -916,30 +982,43 @@
         </div>
     </nav>
 
-    <marquee style="margin-top: 60px; color: red; font-weight: bold; background: #000; padding: 7px 0;">USE IN CHROME BROWSER ONLY !!</marquee>
-
     <!-- HERO -->
     <section class="hero">
+      <div class="hero-layout">
         <div class="hero-content reveal">
             <div class="hero-badge">
-                <span class="badge-new">New</span>
-                Adaptive follow-up questions now live
+                <span class="badge-new">OpenHire</span>
+                From resume review to evidence-backed interviews
             </div>
-            <h1>Screen candidates in minutes,<br><em>not months</em></h1>
-            <p class="hero-desc">Replace chaotic screens with structured AI interviews. Get consistent, bias-free evaluations for every candidate — at any scale. Hire hassle-free.</p>
+            <h1>Better hiring starts with <em>better evidence.</em></h1>
+            <p class="hero-desc">Turn resumes into structured interviews, then review each candidate against the same job-specific rubric with transcript evidence behind every score.</p>
             <div class="hero-ctas">
                 <a href="login.html" class="btn btn-primary">
                     Start now
                     <i class="ph-bold ph-arrow-right" aria-hidden="true"></i>
                 </a>
-                <a href="#how" class="btn btn-outline">See how it works</a>
+                <a href="#how" class="btn btn-outline">Explore the workflow</a>
             </div>
             <div class="hero-proof">
-                <div class="proof-chip"><i class="ph-bold ph-check" aria-hidden="true"></i>Free to use</div>
-                <div class="proof-chip"><i class="ph-bold ph-check" aria-hidden="true"></i>Bring your own key (BYOK)</div>
+                <div class="proof-chip"><i class="ph-bold ph-check" aria-hidden="true"></i>Job-specific rubrics</div>
+                <div class="proof-chip"><i class="ph-bold ph-check" aria-hidden="true"></i>Evidence-linked scoring</div>
+                <div class="proof-chip"><i class="ph-bold ph-check" aria-hidden="true"></i>Candidate-led scheduling</div>
 
             </div>
         </div>
+        <div class="hero-visual reveal" aria-label="Illustrative candidate evaluation preview">
+          <div class="hero-product">
+            <div class="hero-product-bar"><span class="hero-window-dot"></span><span class="hero-window-dot"></span><span class="hero-window-dot"></span><span>OPENHIRE / CANDIDATE REVIEW</span></div>
+            <div class="hero-product-inner">
+              <div class="hero-product-heading"><div><small>Role evaluation</small><h3>Senior Software Engineer</h3></div><span class="hero-product-tag">Evidence linked</span></div>
+              <div class="hero-candidate-row"><span class="hero-avatar">AM</span><span><strong>Alex Morgan</strong><small>Live interview completed · 18 min</small></span><span class="hero-score">Review</span></div>
+              <div class="hero-candidate-row"><span class="hero-avatar">01</span><span><strong>System design</strong><small>Strong evidence · 3 transcript references</small></span><span class="hero-score">4.2 / 5</span></div>
+              <div class="hero-candidate-row"><span class="hero-avatar">02</span><span><strong>Problem solving</strong><small>Developing evidence · 2 transcript references</small></span><span class="hero-score">3.6 / 5</span></div>
+              <div class="hero-evidence"><i class="ph-bold ph-quotes" aria-hidden="true"></i><div><strong>Evidence from the interview</strong><p>“I split the service into bounded components and introduced retries around the downstream dependency...”</p></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
 
@@ -951,7 +1030,7 @@
                     <div class="mockup-dot"></div>
                     <div class="mockup-dot"></div>
                     <div class="mockup-dot"></div>
-                    <div class="mockup-url">app.openhire.io/jobs/senior-engineer/candidates</div>
+                    <div class="mockup-url">Illustrative candidate review</div>
                 </div>
                 <div class="mockup-body">
                     <div class="mockup-sidebar">
@@ -1051,7 +1130,7 @@
                     <div class="p-conn"><span class="p-conn-fill"></span><span class="p-conn-particle"></span></div>
                     <div class="p-step" data-step="4">
                         <span class="p-icon"><i class="ph-bold ph-check-circle" aria-hidden="true"></i><span class="p-step-num">4</span></span>
-                        <span class="p-label">Auto-shortlisted</span>
+                        <span class="p-label">Review shortlist</span>
                     </div>
                     <div class="p-conn"><span class="p-conn-fill"></span><span class="p-conn-particle"></span></div>
                     <div class="p-step" data-step="5">
@@ -1081,63 +1160,45 @@
     <section class="section" id="features">
         <div class="section-inner">
             <div class="section-eyebrow reveal">Why OpenHire</div>
-            <h2 class="section-heading reveal">Built for high-volume hiring</h2>
-            <p class="section-sub reveal">Stop losing top candidates to slow processes. Screen hundreds consistently, fairly, and at scale.</p>
+            <h2 class="section-heading reveal">A clearer path from resume to decision</h2>
+            <p class="section-sub reveal">Bring candidate context, structured interviews, and evidence-backed scoring into one review flow.</p>
 
             <div class="features-grid reveal">
                 <div class="feature">
                     <div class="feature-icon"><i class="ph-bold ph-lightning" aria-hidden="true"></i></div>
-                    <h3>10× Faster Screening</h3>
-                    <p>Replace weeks of phone screens with AI interviews that run 24/7. Candidates complete on their schedule.</p>
-                    <div class="feature-stat">
-                        <span class="feature-stat-val">85%</span>
-                        <span class="feature-stat-label">time saved</span>
-                    </div>
+                    <h3>Flexible candidate interviews</h3>
+                    <p>Candidates complete a live voice interview on their schedule, with reconnect support for interrupted sessions.</p>
+                    
                 </div>
                 <div class="feature">
                     <div class="feature-icon"><i class="ph-bold ph-target" aria-hidden="true"></i></div>
-                    <h3>Consistent Evaluation</h3>
-                    <p>Every candidate answers the same questions, scored by the same rubric. No bad days, no unconscious bias.</p>
-                    <div class="feature-stat">
-                        <span class="feature-stat-val">94%</span>
-                        <span class="feature-stat-label">consistency</span>
-                    </div>
+                    <h3>Role-specific evaluation</h3>
+                    <p>Use an approved job rubric to assess technical and behavioral evidence against the role requirements.</p>
+                    
                 </div>
                 <div class="feature">
                     <div class="feature-icon"><i class="ph-bold ph-chart-bar" aria-hidden="true"></i></div>
-                    <h3>Explainable Rankings</h3>
-                    <p>Every score comes with evidence — transcript excerpts, competency breakdowns, and clear reasoning.</p>
-                    <div class="feature-stat">
-                        <span class="feature-stat-val">100%</span>
-                        <span class="feature-stat-label">auditable</span>
-                    </div>
+                    <h3>Evidence you can review</h3>
+                    <p>Review competency breakdowns, transcript references, and scoring rationale together before making a decision.</p>
+                    
                 </div>
                 <div class="feature">
                     <div class="feature-icon"><i class="ph-bold ph-graph" aria-hidden="true"></i></div>
-                    <h3>Scale Without Hiring</h3>
-                    <p>Screen 50 or 5,000 candidates for a role without adding headcount. Perfect for campus and bulk hiring.</p>
-                    <div class="feature-stat">
-                        <span class="feature-stat-val">1K+</span>
-                        <span class="feature-stat-label">concurrent</span>
-                    </div>
+                    <h3>One review workspace</h3>
+                    <p>Keep candidate profiles, interview transcripts, evaluations, and reports connected to each role.</p>
+                    
                 </div>
                 <div class="feature">
                     <div class="feature-icon"><i class="ph-bold ph-shield-check" aria-hidden="true"></i></div>
-                    <h3>Fair & Compliant</h3>
-                    <p>Structured interviews reduce adverse impact. Built-in bias checks and defensible scoring for compliance.</p>
-                    <div class="feature-stat">
-                        <span class="feature-stat-val">EEOC</span>
-                        <span class="feature-stat-label">aligned</span>
-                    </div>
+                    <h3>Reviewer context</h3>
+                    <p>Bias and integrity checks add context for reviewers; hiring decisions stay with your team.</p>
+                    
                 </div>
                 <div class="feature">
                     <div class="feature-icon"><i class="ph-bold ph-plug" aria-hidden="true"></i></div>
-                    <h3>Integrates Easily</h3>
-                    <p>Post the job to your careers page or your existing ATS. Candidates apply where they already find you.</p>
-                    <div class="feature-stat">
-                        <span class="feature-stat-val">5 min</span>
-                        <span class="feature-stat-label">setup time</span>
-                    </div>
+                    <h3>Bring your own provider</h3>
+                    <p>Connect supported model providers with your own API key and manage credentials from your account.</p>
+                    
                 </div>
             </div>
         </div>
@@ -1184,7 +1245,7 @@
                             <span class="flow-icon" aria-hidden="true"><i class="ph-bold ph-magnifying-glass"></i></span>
                             <span class="flow-step-body">
                                 <span class="flow-step-title">Each resume is matched</span>
-                                <span class="flow-step-desc">Every application is scored against your rubric and the description itself. Strong fits are shortlisted on the spot.</span>
+                                <span class="flow-step-desc">Every application is scored against your rubric and the description itself. Review the match rationale before deciding who moves forward.</span>
                             </span>
                             <span class="flow-num">03</span>
                         </button>
@@ -1196,7 +1257,7 @@
                             <span class="flow-icon" aria-hidden="true"><i class="ph-bold ph-eyes"></i></span>
                             <span class="flow-step-body">
                                 <span class="flow-step-title">Shortlisting happens automatically</span>
-                                <span class="flow-step-desc">Every applicant is scored and shortlisted or held the moment they apply. See the reasoning behind any decision and override a call anytime — nothing waits on you.</span>
+                                <span class="flow-step-desc">Review each applicant against the role rubric, then decide who moves forward with the evidence in view.</span>
                             </span>
                             <span class="flow-num">04</span>
                         </button>
@@ -1208,7 +1269,7 @@
                             <span class="flow-icon" aria-hidden="true"><i class="ph-bold ph-microphone"></i></span>
                             <span class="flow-step-body">
                                 <span class="flow-step-title">Shortlisted candidates interview</span>
-                                <span class="flow-step-desc">The AI interviewer runs the round with them, whenever they are ready. Every answer is transcribed as it happens.</span>
+                                <span class="flow-step-desc">Candidates can join a live voice interview at a time that works for them. Every answer is transcribed as it happens.</span>
                             </span>
                             <span class="flow-num">05</span>
                         </button>
@@ -1327,7 +1388,7 @@
         <div class="section-inner">
             <div class="cta-card reveal">
                 <h2>Ready to transform your hiring?</h2>
-                <p>Join teams already using OpenHire to hire faster, fairer, and at scale.</p>
+                <p>Set up a role, review the rubric, and invite candidates to a structured interview.</p>
                 <div class="hero-ctas">
                     <a href="login.html" class="btn btn-primary">
                         Start Today
@@ -1479,7 +1540,7 @@
             'Job posted — rubric drafted from the description…',
             'Candidate applies with a resume…',
             'Matcher scores the resume against the rubric…',
-            'Qualified candidates are auto-shortlisted…',
+            'Review evidence-backed results and choose who moves forward…',
             'Candidate is completing the voice interview…',
             'Agents analyzing & scoring the transcript…'
         ];

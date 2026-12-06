@@ -1,0 +1,19 @@
+# OpenHire — Frontend container (static pages + reverse proxy to the API)
+#
+# Serves pages/ with nginx and proxies every non-file request to the
+# `backend` service, so the browser talks to ONE origin and CORS never
+# applies. That is also why pages/js/app.js resolves API_BASE to '' on
+# localhost: it calls /auth/login, /jobs, ... relative to this container.
+#
+# Build (from repo root):
+#   docker build -f Dockerfile.frontend -t openhire-frontend .
+FROM nginx:1.27-alpine
+
+# Multi-page static site; no build step.
+COPY pages/ /usr/share/nginx/html/
+COPY docker/frontend/nginx.conf /etc/nginx/conf.d/default.conf
+
+EXPOSE 80
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD wget -qO- http://127.0.0.1/ >/dev/null || exit 1

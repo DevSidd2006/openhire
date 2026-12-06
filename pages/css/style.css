@@ -1706,3 +1706,232 @@ code:not(.kbd) {
 html[data-theme="dark"] .site-nav {
   background: color-mix(in srgb, var(--surface) 88%, transparent);
 }
+
+/* Shared interaction and responsive polish across every page. */
+body {
+  line-height: 1.65;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+.btn,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn,
+button:not(.theme-toggle):not(.nav-menu-trigger):not(.modal-close) {
+  transition: color var(--transition-fast), background-color var(--transition-fast),
+    border-color var(--transition-fast), box-shadow var(--transition-fast),
+    transform var(--transition-fast);
+}
+
+.btn:hover:not(:disabled),
+button:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn:active:not(:disabled),
+button:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn:disabled,
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.58;
+}
+
+.card,
+.modal-box {
+  box-shadow: var(--shadow-sm);
+}
+
+.card {
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.card:hover {
+  border-color: var(--surface-border-light);
+  box-shadow: var(--shadow-md);
+}
+
+.form-control {
+  min-height: 42px;
+  border-radius: var(--radius);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.form-control:focus {
+  box-shadow: 0 0 0 3px var(--primary-subtle);
+}
+
+.table-wrap {
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+table tbody tr {
+  transition: background-color var(--transition-fast);
+}
+
+table tbody tr:hover {
+  background: var(--surface-hover);
+}
+
+@media (max-width: 640px) {
+  .container {
+    width: min(100% - 1.5rem, var(--max));
+  }
+
+  .page-head {
+    margin-bottom: 1.5rem;
+  }
+
+  .page-title {
+    font-size: clamp(1.55rem, 7vw, 2rem);
+  }
+
+  .btn:not(.btn-sm) {
+    min-height: 42px;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  button,
+  .card,
+  .form-control,
+  table tbody tr {
+    transition: none !important;
+  }
+}
+
+/* Application pages share the landing page's quieter, product-led shell. */
+.navbar {
+  min-height: 68px;
+  padding-inline: clamp(1rem, 3.5vw, 3rem);
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  box-shadow: 0 1px 0 var(--surface-border);
+}
+
+.brand-logo {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.035em;
+}
+
+.brand-mark {
+  width: 27px;
+  height: 27px;
+}
+
+.nav-links {
+  gap: .35rem;
+  font-size: .8rem;
+}
+
+.nav-links a {
+  padding: .48rem .75rem;
+  border-radius: var(--radius);
+}
+
+.nav-links a.active {
+  background: var(--surface-hover);
+}
+
+.nav-links a.active::after {
+  display: none;
+}
+
+.container {
+  width: min(100%, 1240px);
+  padding-inline: clamp(1rem, 3vw, 2rem);
+  margin-top: clamp(1.5rem, 4vh, 3rem);
+}
+
+.page-head {
+  padding: clamp(1.1rem, 2.5vw, 1.8rem) 0;
+  margin-bottom: 1.35rem;
+}
+
+.page-title {
+  font-size: clamp(1.8rem, 3vw, 2.5rem);
+  letter-spacing: -.035em;
+}
+
+.page-sub {
+  max-width: 55rem;
+  font-size: .94rem;
+}
+
+.card {
+  border-radius: var(--radius-lg);
+  padding: clamp(1rem, 2vw, 1.6rem);
+}
+
+.card-title {
+  font-family: var(--font-sans);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -.02em;
+}
+
+.form-label {
+  font-size: .78rem;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.alert,
+.form-status {
+  border-radius: var(--radius);
+}
+
+.modal-overlay {
+  padding: 1rem;
+  backdrop-filter: blur(5px);
+}
+
+@media (max-width: 900px) {
+  .navbar {
+    flex-wrap: wrap;
+    gap: .55rem .9rem;
+  }
+
+  .nav-links {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
+    padding: .1rem 0 .25rem;
+    scrollbar-width: none;
+    white-space: nowrap;
+  }
+
+  .nav-links::-webkit-scrollbar { display: none; }
+  .nav-right { margin-left: auto; }
+}
+
+@media (max-width: 520px) {
+  .navbar { min-height: 60px; padding: .65rem .85rem; }
+  .nav-links { gap: .15rem; }
+  .nav-links a { padding: .4rem .58rem; }
+  .container { padding-inline: .85rem; margin-top: 1rem; }
+  .page-head { margin-bottom: 1rem; }
+  .card-header { flex-wrap: wrap; }
+  .grid-2, .grid-3 { grid-template-columns: minmax(0, 1fr); }
+  .modal { width: min(100%, 560px); max-height: calc(100dvh - 2rem); overflow: auto; }
+}
