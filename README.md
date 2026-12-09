@@ -10,6 +10,8 @@
 
 ---
 
+https://github.com/user-attachments/assets/c51fdb9d-b8f0-494f-90c8-0f8d778e9549
+
 ## Quickstart
 
 You do **not** need an API key or database to run or develop OpenHire. The default setup runs offline in mock mode:
