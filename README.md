@@ -10,7 +10,7 @@
 
 ---
 
-https://github.com/user-attachments/assets/c51fdb9d-b8f0-494f-90c8-0f8d778e9549
+https://github.com/user-attachments/assets/a878008f-9b36-4f9d-a4c3-fb6a1da143a6
 
 ## Quickstart
 
