@@ -7,6 +7,7 @@ since both are naturally job-scoped resources - see that module.
 """
 from fastapi import APIRouter, Depends, Query
 
+from api.authorization import require_application_access, require_job_query_owner
 from api.models_applications import (
     ApplicationListResponse,
     ApplicationResponse,
@@ -58,18 +59,23 @@ async def create_application(
     return ApplicationResponse.from_domain(application)
 
 
-@router.get("/{application_id}", response_model=ApplicationResponse)
+@router.get(
+    "/{application_id}",
+    response_model=ApplicationResponse,
+    dependencies=[Depends(require_application_access)],
+)
 async def get_application(
     application_id: str,
     service: ApplicationService = Depends(get_application_service),
     candidate_service: CandidateService = Depends(get_candidate_service),
     principal: Principal = Depends(require_authenticated),
 ) -> ApplicationResponse:
-    """GET /applications/{application_id} - a recruiter may read any
-    application; a candidate may only read their own.
+    """GET /applications/{application_id} - the recruiter who owns the
+    application's job (or an admin) may read it; a candidate may read their
+    own.
 
-    Errors: 404 `not_found`, 403 `forbidden` if a non-recruiter caller does
-    not own the application's candidate.
+    Errors: 404 `not_found`, including for another tenant's application so
+    the id cannot probe for existence.
     """
     application = await service.get_application(application_id)
     if not principal.has_scopes(["recruiter:read"]):
@@ -80,7 +86,11 @@ async def get_application(
     return ApplicationResponse.from_domain(application)
 
 
-@router.get("", response_model=ApplicationListResponse)
+@router.get(
+    "",
+    response_model=ApplicationListResponse,
+    dependencies=[Depends(require_job_query_owner)],
+)
 async def list_applications(
     job_id: str | None = Query(default=None),
     candidate_id: str | None = Query(default=None),
@@ -96,8 +106,10 @@ async def list_applications(
     candidate's applications end up visible to an unrelated caller, so no
     such listing is offered.
 
-    When filtering by candidate_id, validates that the candidate belongs to
-    the authenticated user (403 if not).
+    When filtering by job_id, the caller must own that job (or be an admin);
+    `require_job_query_owner` enforces it. When filtering by candidate_id,
+    validates that the candidate belongs to the authenticated user (403 if
+    not).
     """
     if bool(job_id) == bool(candidate_id):
         raise BadRequestError(
@@ -114,7 +126,11 @@ async def list_applications(
     return ApplicationListResponse.from_domain(applications)
 
 
-@router.post("/{application_id}/shortlist", response_model=ApplicationResponse)
+@router.post(
+    "/{application_id}/shortlist",
+    response_model=ApplicationResponse,
+    dependencies=[Depends(require_application_access)],
+)
 async def shortlist_application(
     application_id: str,
     service: ApplicationService = Depends(get_application_service),
@@ -128,13 +144,17 @@ async def shortlist_application(
 
     Errors: 404 `not_found`; 409 `conflict` if the application already has
     a linked interview (already past this gate). Idempotent from
-    SHORTLISTED itself.
+    SHORTLISTED itself. The job's owner (or an admin) only.
     """
     application = await service.shortlist(application_id)
     return ApplicationResponse.from_domain(application)
 
 
-@router.post("/{application_id}/reject", response_model=ApplicationResponse)
+@router.post(
+    "/{application_id}/reject",
+    response_model=ApplicationResponse,
+    dependencies=[Depends(require_application_access)],
+)
 async def reject_application(
     application_id: str,
     service: ApplicationService = Depends(get_application_service),
@@ -148,13 +168,17 @@ async def reject_application(
     and remain individually retrievable.
 
     Errors: 404 `not_found`. Idempotent - rejecting an already-rejected
-    application is a no-op success.
+    application is a no-op success. The job's owner (or an admin) only.
     """
     application = await service.reject(application_id)
     return ApplicationResponse.from_domain(application)
 
 
-@router.get("/{application_id}/interview", response_model=ApplicationInterviewResponse)
+@router.get(
+    "/{application_id}/interview",
+    response_model=ApplicationInterviewResponse,
+    dependencies=[Depends(require_application_access)],
+)
 async def get_application_interview(
     application_id: str,
     applications: ApplicationService = Depends(get_application_service),
@@ -185,7 +209,11 @@ async def get_application_interview(
     return ApplicationInterviewResponse(application_id=application_id, interview=interview_status)
 
 
-@router.get("/{application_id}/evaluation", response_model=ApplicationEvaluationResponse)
+@router.get(
+    "/{application_id}/evaluation",
+    response_model=ApplicationEvaluationResponse,
+    dependencies=[Depends(require_application_access)],
+)
 async def get_application_evaluation(
     application_id: str,
     applications: ApplicationService = Depends(get_application_service),
@@ -200,9 +228,10 @@ async def get_application_evaluation(
     system, just a different, recruiter-natural lookup path onto the same
     data (Job -> Applications -> Application -> Evaluation).
 
-    Recruiters may read any application. An authenticated candidate may read
-    the evaluation only for their own candidate record. The auth-disabled
-    local mode preserves the existing session-capability behavior.
+    Recruiters may read the application only when they own its job (or are
+    an admin). An authenticated candidate may read the evaluation only for
+    their own candidate record. The auth-disabled local mode preserves the
+    existing session-capability behavior.
 
     `evaluation=None` means no interview has been linked yet, or one has
     but its evaluation has not been triggered yet (e.g. the transcript has
@@ -228,7 +257,11 @@ async def get_application_evaluation(
     return ApplicationEvaluationResponse(application_id=application_id, evaluation=evaluation)
 
 
-@router.get("/{application_id}/transcript", response_model=ApplicationTranscriptResponse)
+@router.get(
+    "/{application_id}/transcript",
+    response_model=ApplicationTranscriptResponse,
+    dependencies=[Depends(require_application_access)],
+)
 async def get_application_transcript(
     application_id: str,
     applications: ApplicationService = Depends(get_application_service),
