@@ -69,6 +69,7 @@ def _settings() -> AppSettings:
         environment="development",
         linkedin_mock_enabled=True,
         auth_enabled=True,
+        log_access=False,
     )
 
 

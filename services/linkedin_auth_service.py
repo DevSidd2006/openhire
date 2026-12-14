@@ -50,7 +50,7 @@ class LinkedInAuthService:
     def get_authorization_url(self, state: str) -> str:
         """Build LinkedIn OIDC authorization URL or redirect to mock callback."""
         if self.is_mock_mode:
-            logger.info("Operating in offline MOCK LinkedIn mode")
+            logger.debug("Operating in offline MOCK LinkedIn mode")
             return f"{self.redirect_uri}?code=mock_linkedin_code_123&state={urllib.parse.quote(state)}"
 
         params = {
