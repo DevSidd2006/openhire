@@ -28,7 +28,11 @@ from pydantic import BaseModel, Field
 from cryptography.fernet import Fernet, InvalidToken
 
 from core.config import AppSettings, get_settings
-from core.dependencies import get_oauth_ticket_store, get_user_repository
+from core.dependencies import (
+    get_app_settings,
+    get_oauth_ticket_store,
+    get_user_repository,
+)
 from core.errors import UnauthorizedError
 from core.logging import get_logger
 from core.security import Principal, require_authenticated
@@ -295,7 +299,7 @@ async def exchange_oauth_ticket(
     request: ExchangeOAuthTicketRequest,
     http_request: Request,
     response: Response,
-    settings: AppSettings = Depends(get_settings),
+    settings: AppSettings = Depends(get_app_settings),
     ticket_store: OAuthTicketStore = Depends(get_oauth_ticket_store),
 ) -> AuthResponse:
     """Exchange a short-lived one-time ticket for access and refresh tokens.
@@ -392,7 +396,7 @@ async def linkedin_callback(
     linkedin_service: LinkedInAuthService = Depends(get_linkedin_service),
     user_repository: UserRepository = Depends(get_user_repository),
     auth_service: AuthService = Depends(get_auth_service),
-    settings: AppSettings = Depends(get_settings),
+    settings: AppSettings = Depends(get_app_settings),
 ) -> RedirectResponse:
     """Handles LinkedIn OAuth callback:
     - Verifies CSRF state cookie against returned state.
