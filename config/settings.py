@@ -2,6 +2,7 @@
 Configuration settings for the AI Interview Agents system.
 """
 import os
+import re
 from pathlib import Path
 from typing import Literal
 
@@ -9,6 +10,29 @@ from dotenv import load_dotenv
 
 # Load environment variables
 load_dotenv()
+
+# `.env.example` ships values such as `your_gemini_api_key_here` so the file
+# documents which keys exist. CONTRIBUTING.md tells developers to copy it to
+# `.env`, so without this check those placeholders would load as real keys:
+# the provider factories' `if not <KEY>:` guards would pass, and a developer
+# who picked a real provider but forgot the key would get an upstream auth
+# error instead of the clear "<KEY> is required" message.
+_PLACEHOLDER_KEY_PATTERN = re.compile(r"^your_[a-z0-9_]*_here$", re.IGNORECASE)
+
+
+def _api_key_from_env(name: str) -> str:
+    """Read an API key from the environment, treating placeholders as unset.
+
+    Returns "" for a missing, blank, or `your_..._here` placeholder value so
+    every caller's existing "is the key set?" check behaves correctly. Real
+    keys are returned exactly as given (only surrounding whitespace is
+    stripped).
+    """
+    value = os.getenv(name, "").strip()
+    if _PLACEHOLDER_KEY_PATTERN.match(value):
+        return ""
+    return value
+
 
 # Project paths
 PROJECT_ROOT = Path(__file__).parent.parent
@@ -22,9 +46,9 @@ DATA_DIR.mkdir(exist_ok=True)
 
 # LLM Configuration
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "mock").lower()
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+OPENAI_API_KEY = _api_key_from_env("OPENAI_API_KEY")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4-turbo")
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_API_KEY = _api_key_from_env("GEMINI_API_KEY")
 # Stable, current low-latency default for pipeline work. Operators can select
 # Gemini 3.8 Flash when a task benefits more from quality than throughput.
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
@@ -43,7 +67,7 @@ GEMINI_LIVE_CONTROL_TOKEN_MINUTES = int(os.getenv("GEMINI_LIVE_CONTROL_TOKEN_MIN
 # Serves the Nemotron family (super-120b handles 360k-token prompts). Cloud-hosted at
 # integrate.api.nvidia.com. The key is only ever read from the environment - never
 # hard-coded, logged, or reported.
-NVIDIA_NIM_API_KEY = os.getenv("NVIDIA_NIM_API_KEY", "")
+NVIDIA_NIM_API_KEY = _api_key_from_env("NVIDIA_NIM_API_KEY")
 # Model choice here is benchmarked, not guessed - see the numbers below, all
 # measured against the hosted integrate.api.nvidia.com endpoint with reasoning
 # off, 5 runs each on the resume-extraction prompt shape:
@@ -75,7 +99,7 @@ NVIDIA_NIM_BASE_URL = os.getenv("NVIDIA_NIM_BASE_URL", "https://integrate.api.nv
 
 # Groq: Alternative LLM provider (openai/gpt-oss-20b model). Supported but no longer
 # the primary target. Kept for backward compatibility.
-GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+GROQ_API_KEY = _api_key_from_env("GROQ_API_KEY")
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
 # Embedding Configuration
@@ -152,7 +176,7 @@ TTS_PROVIDER = os.getenv("TTS_PROVIDER", "mock").lower()
 # Azure Speech (P9): STT/TTS implementation. Credentials are
 # read ONLY from the environment - never hard-coded, logged, echoed into a
 # transcript, or returned through the API.
-AZURE_SPEECH_KEY = os.getenv("AZURE_SPEECH_KEY", "")
+AZURE_SPEECH_KEY = _api_key_from_env("AZURE_SPEECH_KEY")
 AZURE_SPEECH_REGION = os.getenv("AZURE_SPEECH_REGION", "")
 AZURE_SPEECH_VOICE = os.getenv("AZURE_SPEECH_VOICE", "en-US-JennyNeural")
 
