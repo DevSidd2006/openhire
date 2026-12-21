@@ -6,10 +6,12 @@ That broke `test_default_config_has_no_api_key_required` and let the provider
 factories' `if not <KEY>:` guards pass with a key that can never work.
 """
 import importlib
+import io
 import re
 from pathlib import Path
 
 import pytest
+from dotenv import dotenv_values
 
 import config.settings as settings_module
 from config.settings import _api_key_from_env
@@ -30,6 +32,8 @@ class TestApiKeyFromEnv:
         "placeholder",
         [
             "your_gemini_api_key_here",
+            "your_gemini_api_key",  # README.md demo snippet, no `_here`
+            "your_azure_speech_key_here",
             "your_openai_api_key_here",
             "YOUR_GROQ_API_KEY_HERE",
             "  your_nvidia_api_key_here  ",
@@ -54,6 +58,7 @@ class TestApiKeyFromEnv:
             "AIzaSyD-realLookingKey_123",
             "sk-proj-abc123",
             "gsk_your_key_lookalike",  # contains "your_" but is not a placeholder
+            "your_team_shared_token",  # starts with "your_" but is not a "..._key"
         ],
     )
     def test_real_key_is_preserved(self, monkeypatch, real_key):
@@ -62,13 +67,12 @@ class TestApiKeyFromEnv:
 
 
 def _env_example_values():
-    """Parse KEY=value lines from .env.example, including commented-out ones."""
-    values = {}
-    for line in ENV_EXAMPLE.read_text(encoding="utf-8").splitlines():
-        match = re.match(r"^#?\s*([A-Z0-9_]+)=(.*)$", line.strip())
-        if match:
-            values[match.group(1)] = match.group(2).strip()
-    return values
+    """Parse .env.example the way `load_dotenv()` would (quotes, inline
+    comments). Commented-out `# KEY=value` lines are uncommented first so the
+    optional keys (e.g. AZURE_SPEECH_KEY) are checked too."""
+    text = ENV_EXAMPLE.read_text(encoding="utf-8")
+    uncommented = re.sub(r"(?m)^#\s*(?=[A-Z0-9_]+=)", "", text)
+    return dotenv_values(stream=io.StringIO(uncommented))
 
 
 class TestEnvExamplePlaceholders:

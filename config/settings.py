@@ -16,17 +16,18 @@ load_dotenv()
 # `.env`, so without this check those placeholders would load as real keys:
 # the provider factories' `if not <KEY>:` guards would pass, and a developer
 # who picked a real provider but forgot the key would get an upstream auth
-# error instead of the clear "<KEY> is required" message.
-_PLACEHOLDER_KEY_PATTERN = re.compile(r"^your_[a-z0-9_]*_here$", re.IGNORECASE)
+# error instead of the clear "<KEY> is required" message. The `_here` suffix is
+# optional because README.md's demo snippet uses `your_gemini_api_key`.
+_PLACEHOLDER_KEY_PATTERN = re.compile(r"^your_[a-z0-9_]*key(?:_here)?$", re.IGNORECASE)
 
 
 def _api_key_from_env(name: str) -> str:
     """Read an API key from the environment, treating placeholders as unset.
 
-    Returns "" for a missing, blank, or `your_..._here` placeholder value so
-    every caller's existing "is the key set?" check behaves correctly. Real
-    keys are returned exactly as given (only surrounding whitespace is
-    stripped).
+    Returns "" for a missing, blank, or placeholder value (`your_..._key` or
+    `your_..._key_here`) so every caller's existing "is the key set?" check
+    behaves correctly. Real keys are returned exactly as given (only
+    surrounding whitespace is stripped).
     """
     value = os.getenv(name, "").strip()
     if _PLACEHOLDER_KEY_PATTERN.match(value):
