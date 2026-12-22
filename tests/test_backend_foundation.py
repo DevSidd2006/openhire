@@ -191,6 +191,18 @@ class TestAppSettings:
 # Lifecycle / startup validation
 # ---------------------------------------------------------------------------
 
+class _InstalledAuthProvider:
+    """A provider that is *not* `AnonymousAuthProvider`.
+
+    Startup validation only checks which provider is installed, so
+    `authenticate` is deliberately never exercised here - it exists so this
+    stands in for the real JWT provider without booting the whole auth stack.
+    """
+
+    async def authenticate(self, request):  # pragma: no cover - not called
+        return ANONYMOUS
+
+
 class TestStartupValidation:
     def _container(self, settings, **overrides):
         base = dict(
@@ -281,11 +293,34 @@ class TestStartupValidation:
 
     def test_production_with_a_real_jwt_secret_is_allowed(self):
         settings = AppSettings(
-            environment="production", jwt_secret_key="a-real-secret-from-the-environment"
+            environment="production",
+            jwt_secret_key="a-real-secret-from-the-environment",
+            auth_enabled=True,
         )
         validate_startup_configuration(
-            settings, self._container(settings, persistence_is_ephemeral=False)
+            settings,
+            self._container(
+                settings, persistence_is_ephemeral=False, auth_provider=_InstalledAuthProvider()
+            ),
         )  # no raise
+
+    def test_production_without_auth_refuses_to_start(self):
+        """Production may not serve recruiter and candidate data anonymously.
+
+        This is the shape a deployment lands in by copying `.env.example`
+        and changing only the secret; without this check the service would
+        boot "successfully" and serve every route as the anonymous principal.
+        """
+        settings = AppSettings(
+            environment="production",
+            jwt_secret_key="a-real-secret-from-the-environment",
+            auth_enabled=False,
+        )
+        with pytest.raises(ConfigurationError) as exc:
+            validate_startup_configuration(
+                settings, self._container(settings, persistence_is_ephemeral=False)
+            )
+        assert "AUTH_ENABLED=false" in exc.value.internal_detail
 
     def test_the_default_jwt_secret_is_fine_in_development(self):
         """Local development must stay zero-configuration."""
