@@ -1,5 +1,6 @@
 """Tests for LLMCredentialService: encryption round-trip, no-leak, live-call
 validation on save, and provider resolution (with fallback wiring)."""
+
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -29,7 +30,9 @@ async def test_save_encrypts_the_key_and_round_trips():
         mock_provider = AsyncMock()
         mock_provider.generate = AsyncMock(return_value="ok")
         mock_build.return_value = mock_provider
-        saved = await service.save(user_id="user_1", provider="openai", api_key="sk-real-key")
+        saved = await service.save(
+            user_id="user_1", provider="openai", api_key="sk-real-key"
+        )
 
     assert saved.encrypted_key != b"sk-real-key"
     assert b"sk-real-key" not in saved.encrypted_key
@@ -46,8 +49,12 @@ async def test_encrypting_the_same_key_twice_produces_different_ciphertext():
         mock_provider = AsyncMock()
         mock_provider.generate = AsyncMock(return_value="ok")
         mock_build.return_value = mock_provider
-        first = await service.save(user_id="user_1", provider="openai", api_key="sk-same-key")
-        second = await service.save(user_id="user_2", provider="openai", api_key="sk-same-key")
+        first = await service.save(
+            user_id="user_1", provider="openai", api_key="sk-same-key"
+        )
+        second = await service.save(
+            user_id="user_2", provider="openai", api_key="sk-same-key"
+        )
 
     assert first.encrypted_key != second.encrypted_key
 
@@ -59,7 +66,9 @@ async def test_save_computes_a_key_hint_from_the_last_four_chars():
         mock_provider = AsyncMock()
         mock_provider.generate = AsyncMock(return_value="ok")
         mock_build.return_value = mock_provider
-        saved = await service.save(user_id="user_1", provider="openai", api_key="sk-abcd1234")
+        saved = await service.save(
+            user_id="user_1", provider="openai", api_key="sk-abcd1234"
+        )
 
     assert saved.key_hint == "...1234"
 
@@ -69,10 +78,14 @@ async def test_save_validates_with_a_live_call_and_rejects_a_bad_key():
     service = _service()
     with patch("services.llm_credential_service.build_provider") as mock_build:
         mock_provider = AsyncMock()
-        mock_provider.generate = AsyncMock(side_effect=LLMPermanentError("invalid api key"))
+        mock_provider.generate = AsyncMock(
+            side_effect=LLMPermanentError("invalid api key")
+        )
         mock_build.return_value = mock_provider
         with pytest.raises(BadRequestError):
-            await service.save(user_id="user_1", provider="openai", api_key="sk-bad-key")
+            await service.save(
+                user_id="user_1", provider="openai", api_key="sk-bad-key"
+            )
 
 
 @pytest.mark.asyncio
@@ -81,10 +94,14 @@ async def test_a_rejected_save_writes_nothing():
     service = _service(repo)
     with patch("services.llm_credential_service.build_provider") as mock_build:
         mock_provider = AsyncMock()
-        mock_provider.generate = AsyncMock(side_effect=LLMPermanentError("invalid api key"))
+        mock_provider.generate = AsyncMock(
+            side_effect=LLMPermanentError("invalid api key")
+        )
         mock_build.return_value = mock_provider
         with pytest.raises(BadRequestError):
-            await service.save(user_id="user_1", provider="openai", api_key="sk-bad-key")
+            await service.save(
+                user_id="user_1", provider="openai", api_key="sk-bad-key"
+            )
 
     assert await repo.get("user_1") is None
 
@@ -100,7 +117,9 @@ async def test_decryption_under_a_wrong_master_key_fails_loudly():
         await service_a.save(user_id="user_1", provider="openai", api_key="sk-real-key")
 
     other_key = Fernet.generate_key().decode()
-    service_b = LLMCredentialService(credential_repository=repo, encryption_key=other_key)
+    service_b = LLMCredentialService(
+        credential_repository=repo, encryption_key=other_key
+    )
     with pytest.raises(Exception):
         await service_b.resolve_provider_for_user("user_1")
 

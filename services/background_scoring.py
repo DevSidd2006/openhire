@@ -4,14 +4,14 @@ Background Scoring Service - Real-time evaluation during interviews.
 Runs evaluation agents in parallel as candidate answers questions,
 collecting scores and building a comprehensive report in the background.
 """
-import asyncio
-from typing import Any, Dict, List, Optional
+
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any, Dict, List, Optional
 
-from agents.technical_evaluator import TechnicalEvaluatorAgent
 from agents.behavioral_evaluator import BehavioralEvaluatorAgent
 from agents.interview_mediator import InterviewMediatorAgent
+from agents.technical_evaluator import TechnicalEvaluatorAgent
 from core.errors import ConflictError, DependencyError, NotFoundError
 from utils.logging import get_logger
 
@@ -21,6 +21,7 @@ logger = get_logger("background_scoring")
 @dataclass
 class AnswerScore:
     """Score for a single answer."""
+
     question_id: str
     question_text: str
     answer_text: str
@@ -37,6 +38,7 @@ class AnswerScore:
 @dataclass
 class InterviewScoring:
     """Accumulated scores for an entire interview."""
+
     session_id: str
     candidate_id: str
     job_id: str
@@ -80,8 +82,7 @@ class InterviewScoring:
             "total_answers": len(self.answers),
             "average_score": round(self.get_average_score() * 100, 1),
             "competency_scores": {
-                k: round(v * 100, 1)
-                for k, v in self.get_competency_scores().items()
+                k: round(v * 100, 1) for k, v in self.get_competency_scores().items()
             },
             "answers": [
                 {

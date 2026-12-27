@@ -20,17 +20,18 @@ Endpoints (grown across the admin console plan's phases):
   - GET /admin/system/status: live backend health (persistence, providers,
     a live DB ping, JWT placeholder-secret check, evaluation queue depth)
 """
+
 from __future__ import annotations
 
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
 
-from core.dependencies import get_admin_service
-from core.security import Principal, require_admin
 from api.models_applications import ApplicationListResponse, ApplicationResponse
 from api.models_candidates import CandidateListResponse, CandidateResponse
 from api.models_jobs import JobListResponse, JobResponse
+from core.dependencies import get_admin_service
+from core.security import Principal, require_admin
 from schemas.admin import (
     AdminMetricsResponse,
     AdminSetHiddenRequest,
@@ -59,7 +60,9 @@ async def list_users(
 
     Errors: 401 Unauthorized; 403 forbidden if the caller is not an admin.
     """
-    users = await service.list_users(query=query, user_type=user_type, is_active=is_active)
+    users = await service.list_users(
+        query=query, user_type=user_type, is_active=is_active
+    )
     return AdminUserListResponse.from_records(users)
 
 
@@ -152,7 +155,9 @@ async def set_application_hidden(
 ) -> ApplicationResponse:
     """PATCH /admin/applications/{application_id} - {"is_hidden": bool}.
     Errors: 404 not_found."""
-    application = await service.set_application_hidden(application_id, request.is_hidden)
+    application = await service.set_application_hidden(
+        application_id, request.is_hidden
+    )
     return ApplicationResponse.from_domain(application)
 
 
@@ -197,7 +202,9 @@ async def impersonate(
     Errors: 404 not_found if the target user does not exist; 400
     invalid_request if the target account is inactive.
     """
-    access_token, refresh_token = await service.impersonate(principal.subject_id, user_id)
+    access_token, refresh_token = await service.impersonate(
+        principal.subject_id, user_id
+    )
     return ImpersonateResponse(access_token=access_token, refresh_token=refresh_token)
 
 

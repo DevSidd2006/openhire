@@ -2,8 +2,9 @@
 Integrity Agent.
 Analyzes consistency and potential integrity concerns.
 """
-from typing import Any, Dict
+
 import uuid
+from typing import Any, Dict
 
 from agents.base import BaseAgent
 from config.settings import CONFIDENCE_THRESHOLD
@@ -36,19 +37,21 @@ class IntegrityAgent(BaseAgent):
         self,
         parsed_resume: ParsedResume,
         interview_transcript: InterviewTranscript,
-        **kwargs
+        **kwargs,
     ) -> Dict[str, Any]:
         """
         Analyze integrity and consistency.
-        
+
         Args:
             parsed_resume: Candidate resume
             interview_transcript: Sealed interview transcript
-            
+
         Returns:
             IntegrityEvaluation with any flags
         """
-        self.logger.info(f"Analyzing integrity for candidate {parsed_resume.candidate_id}")
+        self.logger.info(
+            f"Analyzing integrity for candidate {parsed_resume.candidate_id}"
+        )
 
         try:
             transcript_text = self._format_transcript(interview_transcript)
@@ -76,14 +79,17 @@ class IntegrityAgent(BaseAgent):
                 evidence_items = [
                     item
                     for qn in flag_result.evidence_question_numbers
-                    if (item := resolve_transcript_evidence(
-                        transcript=interview_transcript,
-                        question_number=qn,
-                        agent="integrity",
-                        explanation=flag_result.description,
-                        candidate_id=parsed_resume.candidate_id,
-                        evidence_type="contradicting",
-                    )) is not None
+                    if (
+                        item := resolve_transcript_evidence(
+                            transcript=interview_transcript,
+                            question_number=qn,
+                            agent="integrity",
+                            explanation=flag_result.description,
+                            candidate_id=parsed_resume.candidate_id,
+                            evidence_type="contradicting",
+                        )
+                    )
+                    is not None
                 ]
                 if not evidence_items:
                     self.logger.warning(
@@ -96,7 +102,9 @@ class IntegrityAgent(BaseAgent):
                     IntegrityFlag(
                         flag_id=f"flag_{uuid.uuid4().hex[:8]}",
                         flag_type=flag_result.flag_type,
-                        severity=self._cap_severity_by_confidence(flag_result.severity, flag_result.confidence),
+                        severity=self._cap_severity_by_confidence(
+                            flag_result.severity, flag_result.confidence
+                        ),
                         confidence=flag_result.confidence,
                         evidence=evidence_items,
                         description=flag_result.description,

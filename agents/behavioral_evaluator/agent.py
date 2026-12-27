@@ -2,8 +2,9 @@
 Behavioral Evaluator Agent.
 Evaluates soft skills and behavioral competencies.
 """
-from typing import Any, Dict
+
 import uuid
+from typing import Any, Dict
 
 from agents.base import BaseAgent
 from schemas.evaluation import BehavioralEvaluation, CompetencyScore
@@ -25,7 +26,7 @@ class BehavioralEvaluatorAgent(BaseAgent):
         job_description: JobDescription,
         parsed_resume: ParsedResume,
         interview_transcript: InterviewTranscript,
-        **kwargs
+        **kwargs,
     ) -> Dict[str, Any]:
         """
         Evaluate behavioral competencies.
@@ -85,7 +86,9 @@ class BehavioralEvaluatorAgent(BaseAgent):
                         confidence=judgment.confidence,
                         evidence=[evidence_item] if evidence_item else [],
                         explanation=judgment.explanation,
-                        evidence_status="supported" if evidence_item else "insufficient",
+                        evidence_status=(
+                            "supported" if evidence_item else "insufficient"
+                        ),
                     )
                 )
 

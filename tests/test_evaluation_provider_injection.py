@@ -13,12 +13,12 @@ here only builds a local google.genai.Client object (no network), and every
 call that would hit the network is either not exercised or is on a fake
 provider standing in for a real one.
 """
+
 import copy
 import json
 
 import pytest
 
-from evaluation import adapters as adapters_module
 from evaluation.adapters import ADAPTERS
 from evaluation.models import EvaluationCase
 from evaluation.runner import build_provider, load_cases, run_all, run_case
@@ -33,12 +33,17 @@ def _jd_case() -> EvaluationCase:
 
 
 def _tech_case() -> EvaluationCase:
-    return next(c for c in load_cases(["technical_evaluator"]) if c.case_id == "tech_strong_answer_grounded")
+    return next(
+        c
+        for c in load_cases(["technical_evaluator"])
+        if c.case_id == "tech_strong_answer_grounded"
+    )
 
 
 # ---------------------------------------------------------------------------
 # A/B: mock (default and explicit) uses ScriptedLLMProvider
 # ---------------------------------------------------------------------------
+
 
 class TestMockProviderSelection:
     def test_a_default_provider_choice_is_mock(self):
@@ -46,6 +51,7 @@ class TestMockProviderSelection:
         returns None, which is what every adapter interprets as "build your
         own ScriptedLLMProvider", exactly as before P8B.1."""
         from evaluation.runner import _parse_args
+
         args = _parse_args([])
         assert args.provider == "mock"
 
@@ -56,7 +62,9 @@ class TestMockProviderSelection:
         assert "Provider: mock" in captured.out
 
     @pytest.mark.asyncio
-    async def test_running_a_case_with_provider_none_uses_scripted_provider(self, monkeypatch):
+    async def test_running_a_case_with_provider_none_uses_scripted_provider(
+        self, monkeypatch
+    ):
         constructed = []
         real_init = ScriptedLLMProvider.__init__
 
@@ -74,9 +82,11 @@ class TestMockProviderSelection:
 # C: explicit gemini constructs GeminiProvider (construction only, no network)
 # ---------------------------------------------------------------------------
 
+
 class TestGeminiProviderSelection:
-    def test_c_gemini_provider_constructed_with_configured_model(self, monkeypatch, capsys):
-        import evaluation.runner as runner_module
+    def test_c_gemini_provider_constructed_with_configured_model(
+        self, monkeypatch, capsys
+    ):
         monkeypatch.setattr("config.settings.GEMINI_API_KEY", "fake-key-not-real")
         monkeypatch.setattr("config.settings.GEMINI_MODEL", "gemini-3.6-flash")
 
@@ -94,13 +104,21 @@ class TestGeminiProviderSelection:
 # D/E: adapters use the injected provider directly, never a hidden one
 # ---------------------------------------------------------------------------
 
+
 class TestAdaptersUseInjectedProvider:
     @pytest.mark.asyncio
     async def test_d_agent_receives_the_exact_injected_provider(self):
         """Wrap a real (scripted) provider in a Spy so we can prove the
         SAME object reached the agent's generate_structured() call - not a
         fresh one the adapter built itself."""
-        script = [json.dumps({"title": "Injected Title", "competencies": [{"name": "Python", "weight": 1.0}]})]
+        script = [
+            json.dumps(
+                {
+                    "title": "Injected Title",
+                    "competencies": [{"name": "Python", "weight": 1.0}],
+                }
+            )
+        ]
         injected = SpyLLMProvider(ScriptedLLMProvider(script=script))
 
         ctx = await ADAPTERS["jd_analyzer"](_jd_case(), injected)
@@ -109,31 +127,55 @@ class TestAdaptersUseInjectedProvider:
         assert ctx["output"].title == "Injected Title"
 
     @pytest.mark.asyncio
-    async def test_e_no_adapter_builds_a_hidden_scripted_provider_when_injected(self, monkeypatch):
+    async def test_e_no_adapter_builds_a_hidden_scripted_provider_when_injected(
+        self, monkeypatch
+    ):
         # Build the real (scripted) fake FIRST, before patching __init__ to
         # explode - it stands in for "a real provider", already constructed,
         # exactly as evaluation/runner.py would hand a real GeminiProvider
         # to every adapter call for the whole run.
-        real = ScriptedLLMProvider(script=[json.dumps({
-            "technical_score": 7.0,
-            "competency_scores": {"Python": {"score": 7.0, "confidence": 0.8, "evidence_question_number": 1, "explanation": "x"}},
-        })])
+        real = ScriptedLLMProvider(
+            script=[
+                json.dumps(
+                    {
+                        "technical_score": 7.0,
+                        "competency_scores": {
+                            "Python": {
+                                "score": 7.0,
+                                "confidence": 0.8,
+                                "evidence_question_number": 1,
+                                "explanation": "x",
+                            }
+                        },
+                    }
+                )
+            ]
+        )
         injected = SpyLLMProvider(real)
 
         def _boom(self, *a, **kw):
-            raise AssertionError("ScriptedLLMProvider must not be constructed when a provider is injected")
+            raise AssertionError(
+                "ScriptedLLMProvider must not be constructed when a provider is injected"
+            )
+
         monkeypatch.setattr(ScriptedLLMProvider, "__init__", _boom)
 
         result = await ADAPTERS["technical_evaluator"](_tech_case(), injected)
         assert result["output"] is not None
 
     @pytest.mark.asyncio
-    async def test_e_interviewer_adaptive_sequence_never_builds_hidden_provider(self, monkeypatch):
+    async def test_e_interviewer_adaptive_sequence_never_builds_hidden_provider(
+        self, monkeypatch
+    ):
         """The multi-call, two-scenario adapter is the one most likely to
         accidentally construct its own provider per scenario - verify it
         doesn't when a provider is injected."""
+
         def _boom(self, *a, **kw):
-            raise AssertionError("ScriptedLLMProvider must not be constructed when a provider is injected")
+            raise AssertionError(
+                "ScriptedLLMProvider must not be constructed when a provider is injected"
+            )
+
         monkeypatch.setattr(ScriptedLLMProvider, "__init__", _boom)
 
         # A tiny fake provider standing in for a real one - always returns a
@@ -151,13 +193,27 @@ class TestAdaptersUseInjectedProvider:
             async def generate_structured(self, prompt, schema, **kwargs):
                 if "question_text" in json.dumps(schema):
                     self._counter += 1
-                    return {"question_text": f"Fake question number {self._counter}.", "question_type": "initial",
-                            "difficulty": "medium", "reason": "x", "expected_duration_seconds": 60}
-                return {"score": 9.0, "confidence": 0.9, "evidence_status": "supported",
-                        "is_vague": False, "missing_detail": None, "explanation": "x"}
+                    return {
+                        "question_text": f"Fake question number {self._counter}.",
+                        "question_type": "initial",
+                        "difficulty": "medium",
+                        "reason": "x",
+                        "expected_duration_seconds": 60,
+                    }
+                return {
+                    "score": 9.0,
+                    "confidence": 0.9,
+                    "evidence_status": "supported",
+                    "is_vague": False,
+                    "missing_detail": None,
+                    "explanation": "x",
+                }
 
-        case = next(c for c in load_cases(["interviewer_adaptive_sequence"])
-                    if c.case_id == "interviewer_adaptive_termination_sufficient_evidence")
+        case = next(
+            c
+            for c in load_cases(["interviewer_adaptive_sequence"])
+            if c.case_id == "interviewer_adaptive_termination_sufficient_evidence"
+        )
         ctx = await ADAPTERS["interviewer_adaptive_sequence"](case, _AlwaysAskNewFake())
         assert ctx is not None
 
@@ -166,13 +222,20 @@ class TestAdaptersUseInjectedProvider:
 # F: provider selection never mutates the golden cases themselves
 # ---------------------------------------------------------------------------
 
+
 class TestProviderSelectionDoesNotModifyCases:
     @pytest.mark.asyncio
     async def test_f_case_input_unchanged_after_running_with_injected_provider(self):
         case = _jd_case()
         before = copy.deepcopy(case.input)
 
-        injected = ScriptedLLMProvider(script=[json.dumps({"title": "X", "competencies": [{"name": "Python", "weight": 1.0}]})])
+        injected = ScriptedLLMProvider(
+            script=[
+                json.dumps(
+                    {"title": "X", "competencies": [{"name": "Python", "weight": 1.0}]}
+                )
+            ]
+        )
         await ADAPTERS["jd_analyzer"](case, injected)
 
         assert case.input == before
@@ -187,11 +250,14 @@ class TestProviderSelectionDoesNotModifyCases:
 # G: mock mode makes zero attempts to construct a real provider
 # ---------------------------------------------------------------------------
 
+
 class TestMockModeNoNetwork:
     @pytest.mark.asyncio
     async def test_g_mock_run_never_constructs_gemini_provider(self, monkeypatch):
         def _boom(self, *a, **kw):
-            raise AssertionError("GeminiProvider must never be constructed during a mock-mode run")
+            raise AssertionError(
+                "GeminiProvider must never be constructed during a mock-mode run"
+            )
 
         monkeypatch.setattr(GeminiProvider, "__init__", _boom)
         results = await run_all(["jd_analyzer"], provider=None)
@@ -201,6 +267,7 @@ class TestMockModeNoNetwork:
 # ---------------------------------------------------------------------------
 # H/I: missing credentials -> explicit error, key never leaked
 # ---------------------------------------------------------------------------
+
 
 class TestGeminiCredentialSafety:
     def test_h_missing_api_key_raises_explicit_system_exit(self, monkeypatch):
@@ -230,26 +297,32 @@ class TestGeminiCredentialSafety:
     def test_i_reports_never_receive_the_api_key(self, tmp_path, monkeypatch):
         """write_report only ever records the provider NAME string
         ("mock"/"gemini"), never any credential."""
-        from evaluation.runner import write_report
         from evaluation.models import EvaluationResult, Verdict
+        from evaluation.runner import write_report
 
         monkeypatch.setattr("evaluation.runner.REPORTS_DIR", tmp_path)
-        results = [EvaluationResult(case_id="x", agent="jd_analyzer", verdict=Verdict.PASS)]
+        results = [
+            EvaluationResult(case_id="x", agent="jd_analyzer", verdict=Verdict.PASS)
+        ]
         path = write_report(results, provider_label="gemini")
         content = path.read_text(encoding="utf-8")
         assert "GEMINI_API_KEY" not in content
-        assert "AQ." not in content  # this project's known test key's distinctive prefix
+        assert (
+            "AQ." not in content
+        )  # this project's known test key's distinctive prefix
 
 
 # ---------------------------------------------------------------------------
 # J: OpenAI provider remains fully unaffected
 # ---------------------------------------------------------------------------
 
+
 class TestOpenAIProviderUnaffected:
     def test_j_openai_provider_still_imports_and_classifies_normally(self):
-        from providers.llm.openai import OpenAIProvider
-        import openai as openai_sdk
         import httpx
+        import openai as openai_sdk
+
+        from providers.llm.openai import OpenAIProvider
 
         provider = OpenAIProvider.__new__(OpenAIProvider)
         req = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
@@ -257,6 +330,7 @@ class TestOpenAIProviderUnaffected:
         err = openai_sdk.RateLimitError("rate limited", response=resp, body=None)
 
         from providers.base import LLMTransientError
+
         classified = provider._classify(err)
         assert isinstance(classified, LLMTransientError)
 

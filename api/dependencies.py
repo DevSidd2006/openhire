@@ -3,6 +3,7 @@ which resolves *services*, this module wraps a request with setup/teardown
 around another dependency. Currently holds exactly one: the BYOK ContextVar
 seam.
 """
+
 from __future__ import annotations
 
 from fastapi import Depends

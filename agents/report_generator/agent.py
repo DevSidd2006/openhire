@@ -12,19 +12,20 @@ bias_flags[i].evidence, claim_verifications[i].evidence) already existed
 upstream before this agent ran; this agent only assembles references to it,
 never invents new evidence.
 """
-from typing import Any, Dict, List, Optional
+
 import uuid
+from typing import Any, Dict, List, Optional
 
 from agents.base import BaseAgent
-from schemas.scoring import CandidateReport, CandidateScores
 from schemas.evaluation import (
-    TechnicalEvaluation,
     BehavioralEvaluation,
     BiasAudit,
-    IntegrityEvaluation,
     ClaimVerification,
+    IntegrityEvaluation,
+    TechnicalEvaluation,
 )
 from schemas.resume import ParsedResume
+from schemas.scoring import CandidateReport, CandidateScores
 
 
 class ReportGeneratorAgent(BaseAgent):
@@ -37,12 +38,12 @@ class ReportGeneratorAgent(BaseAgent):
         self,
         candidate_scores: CandidateScores,
         parsed_resume: ParsedResume,
-        technical_evaluation: TechnicalEvaluation = None,
-        behavioral_evaluation: BehavioralEvaluation = None,
-        bias_audit: BiasAudit = None,
-        integrity_evaluation: IntegrityEvaluation = None,
+        technical_evaluation: TechnicalEvaluation | None = None,
+        behavioral_evaluation: BehavioralEvaluation | None = None,
+        bias_audit: BiasAudit | None = None,
+        integrity_evaluation: IntegrityEvaluation | None = None,
         resume_audits: Optional[List[ClaimVerification]] = None,
-        **kwargs
+        **kwargs,
     ) -> Dict[str, Any]:
         """
         Generate comprehensive report.
@@ -62,7 +63,9 @@ class ReportGeneratorAgent(BaseAgent):
         Returns:
             CandidateReport with all details
         """
-        self.logger.info(f"Generating report for candidate {parsed_resume.candidate_id}")
+        self.logger.info(
+            f"Generating report for candidate {parsed_resume.candidate_id}"
+        )
 
         try:
             claim_verifications = resume_audits or []
@@ -81,25 +84,42 @@ class ReportGeneratorAgent(BaseAgent):
                 job_id=candidate_scores.job_id,
                 candidate_name=parsed_resume.candidate_name,
                 scores=candidate_scores,
-                technical_summary=technical_evaluation.explanation if technical_evaluation else "No technical evaluation",
-                behavioral_summary=behavioral_evaluation.explanation if behavioral_evaluation else "No behavioral evaluation",
+                technical_summary=(
+                    technical_evaluation.explanation
+                    if technical_evaluation
+                    else "No technical evaluation"
+                ),
+                behavioral_summary=(
+                    behavioral_evaluation.explanation
+                    if behavioral_evaluation
+                    else "No behavioral evaluation"
+                ),
                 job_fit_summary=(
                     f"Match score: {candidate_scores.job_fit_score:.1f}/10"
                     if candidate_scores.job_fit_score is not None
                     else "Match score: unknown (insufficient resume evidence)"
                 ),
                 recommendation=recommendation,
-                strengths=self._compile_strengths(technical_evaluation, behavioral_evaluation),
-                weaknesses=self._compile_weaknesses(technical_evaluation, behavioral_evaluation),
-                integrity_flags=integrity_evaluation.flags if integrity_evaluation else [],
+                strengths=self._compile_strengths(
+                    technical_evaluation, behavioral_evaluation
+                ),
+                weaknesses=self._compile_weaknesses(
+                    technical_evaluation, behavioral_evaluation
+                ),
+                integrity_flags=(
+                    integrity_evaluation.flags if integrity_evaluation else []
+                ),
                 bias_flags=bias_audit.flags if bias_audit else [],
                 claim_verifications=claim_verifications,
                 requires_human_review=(
-                    (integrity_evaluation and integrity_evaluation.requires_human_review) or
-                    (bias_audit and bias_audit.requires_human_review) or
-                    any(v.requires_human_review for v in claim_verifications) or
-                    self._has_insufficient_evidence_score(candidate_scores) or
-                    recommendation == "human_review"
+                    (
+                        integrity_evaluation
+                        and integrity_evaluation.requires_human_review
+                    )
+                    or (bias_audit and bias_audit.requires_human_review)
+                    or any(v.requires_human_review for v in claim_verifications)
+                    or self._has_insufficient_evidence_score(candidate_scores)
+                    or recommendation == "human_review"
                 ),
                 explanation=self._generate_summary(candidate_scores, recommendation),
             )
@@ -115,13 +135,15 @@ class ReportGeneratorAgent(BaseAgent):
         with evidence_status="insufficient" (P2) - an evaluator claimed a
         score for it but no transcript evidence could be resolved, so a
         human should see that before trusting the number."""
-        return any(cs.evidence_status == "insufficient" for cs in scores.competency_scores)
+        return any(
+            cs.evidence_status == "insufficient" for cs in scores.competency_scores
+        )
 
     def _determine_recommendation(
         self,
         scores: CandidateScores,
-        bias_audit: BiasAudit = None,
-        integrity_eval: IntegrityEvaluation = None,
+        bias_audit: BiasAudit | None = None,
+        integrity_eval: IntegrityEvaluation | None = None,
         claim_verifications: Optional[List[ClaimVerification]] = None,
     ) -> str:
         """Determine the automated recommendation from the final score.
@@ -141,8 +163,8 @@ class ReportGeneratorAgent(BaseAgent):
 
     def _compile_strengths(
         self,
-        tech_eval: TechnicalEvaluation = None,
-        behav_eval: BehavioralEvaluation = None,
+        tech_eval: TechnicalEvaluation | None = None,
+        behav_eval: BehavioralEvaluation | None = None,
     ) -> list:
         """Compile strengths from evaluations."""
         strengths = []
@@ -154,8 +176,8 @@ class ReportGeneratorAgent(BaseAgent):
 
     def _compile_weaknesses(
         self,
-        tech_eval: TechnicalEvaluation = None,
-        behav_eval: BehavioralEvaluation = None,
+        tech_eval: TechnicalEvaluation | None = None,
+        behav_eval: BehavioralEvaluation | None = None,
     ) -> list:
         """Compile weaknesses from evaluations."""
         weaknesses = []

@@ -9,6 +9,7 @@ Validates the pure computation function `compute_evidence_backed_coverage`,
 evidence validation helpers (`is_valid_evidence`, `is_competency_evidence_backed`),
 and integration with `ScoringAgent` and `CandidateScores`.
 """
+
 import pytest
 
 from agents.scoring.agent import ScoringAgent
@@ -46,7 +47,10 @@ def _make_transcript(candidate_id: str = "cand_001") -> InterviewTranscript:
                     category="technical",
                     competency="Python",
                 ),
-                InterviewAnswer(question_id="q1", answer_text="I have built async services in Python."),
+                InterviewAnswer(
+                    question_id="q1",
+                    answer_text="I have built async services in Python.",
+                ),
             ),
             (
                 InterviewQuestion(
@@ -55,7 +59,10 @@ def _make_transcript(candidate_id: str = "cand_001") -> InterviewTranscript:
                     category="technical",
                     competency="System Design",
                 ),
-                InterviewAnswer(question_id="q2", answer_text="I designed distributed queues with Kafka."),
+                InterviewAnswer(
+                    question_id="q2",
+                    answer_text="I designed distributed queues with Kafka.",
+                ),
             ),
         ],
     )
@@ -107,10 +114,18 @@ class TestEvidenceCoverageUnitScenarios:
 
         cs_list = [
             CompetencyScore(
-                competency_name="Python", score=9.0, confidence=0.9, explanation="Strong", evidence=[ev1]
+                competency_name="Python",
+                score=9.0,
+                confidence=0.9,
+                explanation="Strong",
+                evidence=[ev1],
             ),
             CompetencyScore(
-                competency_name="System Design", score=8.0, confidence=0.8, explanation="Solid", evidence=[ev2]
+                competency_name="System Design",
+                score=8.0,
+                confidence=0.8,
+                explanation="Solid",
+                evidence=[ev2],
             ),
         ]
 
@@ -154,7 +169,8 @@ class TestEvidenceCoverageUnitScenarios:
 
     def test_3_partial_weighted_coverage(self):
         """3. Partial weighted coverage: only a subset of evaluated competencies has valid evidence.
-        Python (0.4) is valid, System Design (0.6) is insufficient -> 0.4 / (0.4 + 0.6) = 0.4."""
+        Python (0.4) is valid, System Design (0.6) is insufficient -> 0.4 / (0.4 + 0.6) = 0.4.
+        """
         job = _make_job({"Python": 0.4, "System Design": 0.6})
         ev_python = _make_evidence(question_id="q1", competency="Python")
 
@@ -240,7 +256,9 @@ class TestEvidenceCoverageUnitScenarios:
     def test_7_valid_supporting_evidence(self):
         """7. Valid supporting evidence: correctly recognized as grounded."""
         job = _make_job({"Python": 1.0})
-        ev = _make_evidence(question_id="q1", competency="Python", evidence_type="supporting")
+        ev = _make_evidence(
+            question_id="q1", competency="Python", evidence_type="supporting"
+        )
         cs = CompetencyScore(
             competency_name="Python",
             score=9.0,
@@ -285,7 +303,8 @@ class TestEvidenceCoverageUnitScenarios:
     def test_9_invalid_or_missing_question_references(self):
         """9. Invalid or missing question references:
         a) transcript evidence missing question_id -> ungrounded
-        b) transcript evidence with fabricated question_id not in transcript -> ungrounded."""
+        b) transcript evidence with fabricated question_id not in transcript -> ungrounded.
+        """
         job = _make_job({"Python": 0.5, "System Design": 0.5})
         transcript = _make_transcript()
 
@@ -335,10 +354,15 @@ class TestEvidenceCoverageUnitScenarios:
 
     def test_10_multiple_evidence_items_for_one_competency(self):
         """10. Multiple evidence items for one competency:
-        Competency weight is counted once (not multiplied) even if multiple valid items exist."""
+        Competency weight is counted once (not multiplied) even if multiple valid items exist.
+        """
         job = _make_job({"Python": 1.0})
-        ev1 = _make_evidence(question_id="q1", competency="Python", text="First piece of evidence.")
-        ev2 = _make_evidence(question_id="q1", competency="Python", text="Second piece of evidence.")
+        ev1 = _make_evidence(
+            question_id="q1", competency="Python", text="First piece of evidence."
+        )
+        ev2 = _make_evidence(
+            question_id="q1", competency="Python", text="Second piece of evidence."
+        )
 
         cs = CompetencyScore(
             competency_name="Python",
@@ -383,7 +407,9 @@ class TestEvidenceCoverageUnitScenarios:
         job = _make_job({"Python": 0.5, "System Design": 0.5})
 
         ev_python = _make_evidence(question_id="q1", competency="Python")
-        ev_docker = _make_evidence(question_id="q1", competency="Docker", text="I use Docker.")
+        ev_docker = _make_evidence(
+            question_id="q1", competency="Docker", text="I use Docker."
+        )
 
         cs_python = CompetencyScore(
             competency_name="Python",
@@ -429,16 +455,25 @@ class TestEvidenceCoverageUnitScenarios:
     def test_12_non_normalized_weights(self):
         """12. Non-normalized weights:
         Weights do not sum to 1.0 (e.g. raw point weights 5.0 and 15.0).
-        Coverage normalizes cleanly to [0.0, 1.0] by dividing by total applicable weight."""
+        Coverage normalizes cleanly to [0.0, 1.0] by dividing by total applicable weight.
+        """
         weights = {"Python": 5.0, "System Design": 15.0}  # sum = 20.0
         ev_python = _make_evidence(question_id="q1", competency="Python")
 
         cs_list = [
             CompetencyScore(
-                competency_name="Python", score=9.0, confidence=0.9, explanation="ok", evidence=[ev_python]
+                competency_name="Python",
+                score=9.0,
+                confidence=0.9,
+                explanation="ok",
+                evidence=[ev_python],
             ),
             CompetencyScore(
-                competency_name="System Design", score=7.0, confidence=0.7, explanation="ok", evidence=[]
+                competency_name="System Design",
+                score=7.0,
+                confidence=0.7,
+                explanation="ok",
+                evidence=[],
             ),
         ]
 
@@ -474,7 +509,12 @@ class TestEvidenceCoverageUnitScenarios:
         """Rubric with zero weights returns 0.0 without ZeroDivisionError."""
         coverage = compute_evidence_backed_coverage(
             competency_scores=[
-                CompetencyScore(competency_name="Python", score=8.0, confidence=0.8, explanation="ok")
+                CompetencyScore(
+                    competency_name="Python",
+                    score=8.0,
+                    confidence=0.8,
+                    explanation="ok",
+                )
             ],
             rubric={"Python": 0.0},
             candidate_id="cand_001",
@@ -485,15 +525,28 @@ class TestEvidenceCoverageUnitScenarios:
         """Direct tests for is_competency_evidence_backed helper."""
         ev = _make_evidence()
         cs_supported = CompetencyScore(
-            competency_name="Python", score=9.0, confidence=0.9, explanation="ok", evidence=[ev]
+            competency_name="Python",
+            score=9.0,
+            confidence=0.9,
+            explanation="ok",
+            evidence=[ev],
         )
-        assert is_competency_evidence_backed(cs_supported, candidate_id="cand_001") is True
+        assert (
+            is_competency_evidence_backed(cs_supported, candidate_id="cand_001") is True
+        )
 
         cs_insufficient = CompetencyScore(
-            competency_name="Python", score=9.0, confidence=0.9, explanation="ok",
-            evidence=[ev], evidence_status="insufficient"
+            competency_name="Python",
+            score=9.0,
+            confidence=0.9,
+            explanation="ok",
+            evidence=[ev],
+            evidence_status="insufficient",
         )
-        assert is_competency_evidence_backed(cs_insufficient, candidate_id="cand_001") is False
+        assert (
+            is_competency_evidence_backed(cs_insufficient, candidate_id="cand_001")
+            is False
+        )
         assert is_competency_evidence_backed(None) is False
 
     def test_resume_sourced_evidence_is_valid(self):
@@ -507,7 +560,11 @@ class TestEvidenceCoverageUnitScenarios:
             source_id="experience_sec_1",
         )
         cs = CompetencyScore(
-            competency_name="Python", score=8.5, confidence=0.85, explanation="ok", evidence=[ev_resume]
+            competency_name="Python",
+            score=8.5,
+            confidence=0.85,
+            explanation="ok",
+            evidence=[ev_resume],
         )
         coverage = compute_evidence_backed_coverage(
             competency_scores=[cs],
@@ -574,7 +631,8 @@ class TestUnstampedEvidenceRegression:
     # 4. coverage does not count unstamped evidence
     def test_coverage_excludes_unstamped_evidence(self):
         """Regression: compute_evidence_backed_coverage must NOT count unstamped evidence
-        as valid when candidate_id is provided, even though the evidence text is valid."""
+        as valid when candidate_id is provided, even though the evidence text is valid.
+        """
         ev_unstamped = self._make_unstamped()
         cs = CompetencyScore(
             competency_name="Python",
@@ -644,15 +702,22 @@ class TestEmptyWhitespaceCandidateIdRegression:
 
     def test_evidence_candidate_id_matching_nonempty_is_valid(self):
         """Matching non-empty candidate_id -> valid."""
-        assert is_valid_evidence(self._make_ev("cand_001"), candidate_id="cand_001") is True
+        assert (
+            is_valid_evidence(self._make_ev("cand_001"), candidate_id="cand_001")
+            is True
+        )
 
     def test_evidence_candidate_id_wrong_candidate_is_invalid(self):
         """Wrong (non-empty) candidate_id -> invalid."""
-        assert is_valid_evidence(self._make_ev("cand_999"), candidate_id="cand_001") is False
+        assert (
+            is_valid_evidence(self._make_ev("cand_999"), candidate_id="cand_001")
+            is False
+        )
 
     def test_validate_evidence_belongs_to_candidate_none_unchanged(self):
         """validate_evidence_belongs_to_candidate() still returns True for None (global semantic preserved)."""
         from utils.evidence import validate_evidence_belongs_to_candidate
+
         ev = self._make_ev(None)
         assert validate_evidence_belongs_to_candidate(ev, "cand_001") is True
 
@@ -690,6 +755,7 @@ class TestEmptyWhitespaceCandidateIdRegression:
         )
         assert coverage == 0.0
 
+
 class TestScoringAgentEvidenceCoverageIntegration:
     """Integration and regression tests for ScoringAgent and CandidateScores."""
 
@@ -701,45 +767,87 @@ class TestScoringAgentEvidenceCoverageIntegration:
         while evidence_backed_coverage reflects the evidence grounding."""
         job = _make_job({"Python": 0.5, "System Design": 0.5})
         matching = MatchingScore(
-            match_id="m1", candidate_id="cand_001", job_id="job_001",
-            match_score=0.8, experience_match=0.8, skill_gap=0.2, explanation="ok", confidence=0.8,
+            match_id="m1",
+            candidate_id="cand_001",
+            job_id="job_001",
+            match_score=0.8,
+            experience_match=0.8,
+            skill_gap=0.2,
+            explanation="ok",
+            confidence=0.8,
         )
 
         ev_python = _make_evidence(question_id="q1", competency="Python")
-        ev_design = _make_evidence(question_id="q2", competency="System Design", text="Kafka design.")
+        ev_design = _make_evidence(
+            question_id="q2", competency="System Design", text="Kafka design."
+        )
 
         # Candidate A: fully grounded (100% evidence coverage)
         tech_eval_grounded = TechnicalEvaluation(
-            evaluation_id="t1", candidate_id="cand_001", job_id="job_001", interview_id="i1",
-            technical_score=8.5, explanation="Grounded", confidence=0.9,
+            evaluation_id="t1",
+            candidate_id="cand_001",
+            job_id="job_001",
+            interview_id="i1",
+            technical_score=8.5,
+            explanation="Grounded",
+            confidence=0.9,
             competency_scores=[
                 CompetencyScore(
-                    competency_name="Python", score=9.0, confidence=0.9, explanation="ok", evidence=[ev_python]
+                    competency_name="Python",
+                    score=9.0,
+                    confidence=0.9,
+                    explanation="ok",
+                    evidence=[ev_python],
                 ),
                 CompetencyScore(
-                    competency_name="System Design", score=8.0, confidence=0.8, explanation="ok", evidence=[ev_design]
+                    competency_name="System Design",
+                    score=8.0,
+                    confidence=0.8,
+                    explanation="ok",
+                    evidence=[ev_design],
                 ),
             ],
         )
 
         # Candidate B: same competency scores and scores, but no evidence (0% evidence coverage)
         tech_eval_ungrounded = TechnicalEvaluation(
-            evaluation_id="t2", candidate_id="cand_001", job_id="job_001", interview_id="i1",
-            technical_score=8.5, explanation="Ungrounded", confidence=0.9,
+            evaluation_id="t2",
+            candidate_id="cand_001",
+            job_id="job_001",
+            interview_id="i1",
+            technical_score=8.5,
+            explanation="Ungrounded",
+            confidence=0.9,
             competency_scores=[
                 CompetencyScore(
-                    competency_name="Python", score=9.0, confidence=0.9, explanation="ok", evidence=[]
+                    competency_name="Python",
+                    score=9.0,
+                    confidence=0.9,
+                    explanation="ok",
+                    evidence=[],
                 ),
                 CompetencyScore(
-                    competency_name="System Design", score=8.0, confidence=0.8, explanation="ok", evidence=[]
+                    competency_name="System Design",
+                    score=8.0,
+                    confidence=0.8,
+                    explanation="ok",
+                    evidence=[],
                 ),
             ],
         )
 
         behav_eval = BehavioralEvaluation(
-            evaluation_id="b1", candidate_id="cand_001", job_id="job_001", interview_id="i1",
-            behavioral_score=7.0, communication=7.0, problem_solving=7.0, teamwork=7.0, adaptability=7.0,
-            explanation="ok", confidence=0.9,
+            evaluation_id="b1",
+            candidate_id="cand_001",
+            job_id="job_001",
+            interview_id="i1",
+            behavioral_score=7.0,
+            communication=7.0,
+            problem_solving=7.0,
+            teamwork=7.0,
+            adaptability=7.0,
+            explanation="ok",
+            confidence=0.9,
         )
 
         agent = ScoringAgent()
@@ -779,22 +887,45 @@ class TestScoringAgentEvidenceCoverageIntegration:
         ev_valid = _make_evidence(question_id="q1", competency="Python")
 
         tech_eval = TechnicalEvaluation(
-            evaluation_id="t1", candidate_id="cand_001", job_id="job_001", interview_id="i1",
-            technical_score=9.0, explanation="ok", confidence=0.9,
+            evaluation_id="t1",
+            candidate_id="cand_001",
+            job_id="job_001",
+            interview_id="i1",
+            technical_score=9.0,
+            explanation="ok",
+            confidence=0.9,
             competency_scores=[
                 CompetencyScore(
-                    competency_name="Python", score=9.0, confidence=0.9, explanation="ok", evidence=[ev_valid]
+                    competency_name="Python",
+                    score=9.0,
+                    confidence=0.9,
+                    explanation="ok",
+                    evidence=[ev_valid],
                 ),
             ],
         )
         behav_eval = BehavioralEvaluation(
-            evaluation_id="b1", candidate_id="cand_001", job_id="job_001", interview_id="i1",
-            behavioral_score=7.0, communication=7.0, problem_solving=7.0, teamwork=7.0, adaptability=7.0,
-            explanation="ok", confidence=0.9,
+            evaluation_id="b1",
+            candidate_id="cand_001",
+            job_id="job_001",
+            interview_id="i1",
+            behavioral_score=7.0,
+            communication=7.0,
+            problem_solving=7.0,
+            teamwork=7.0,
+            adaptability=7.0,
+            explanation="ok",
+            confidence=0.9,
         )
         matching = MatchingScore(
-            match_id="m1", candidate_id="cand_001", job_id="job_001",
-            match_score=0.8, experience_match=0.8, skill_gap=0.2, explanation="ok", confidence=0.8,
+            match_id="m1",
+            candidate_id="cand_001",
+            job_id="job_001",
+            match_score=0.8,
+            experience_match=0.8,
+            skill_gap=0.2,
+            explanation="ok",
+            confidence=0.8,
         )
 
         agent = ScoringAgent()

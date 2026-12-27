@@ -16,6 +16,7 @@ real files, not hardcoded fake parsed results" for the extraction layer.
 The LLM step itself runs against MockLLMProvider like the rest of this
 suite; extraction correctness is what these files exist to prove.
 """
+
 import os
 
 import pytest
@@ -57,12 +58,14 @@ def client():
 # utils/resume_documents.py - pure extraction, no agent/LLM involved
 # ---------------------------------------------------------------------------
 
+
 class TestExtractResumeText:
     def test_text_only_hindi_docx_is_extracted_without_ocr(self):
         # Regression for #47: the meaningful-text check counted only ASCII
         # [A-Za-z] words — Hindi text scored zero, so a correctly extracted
         # DOCX was discarded and replaced by OCR over embedded images.
         import io
+
         import docx  # python-docx — same library the fixtures use
 
         hindi = (
@@ -75,7 +78,9 @@ class TestExtractResumeText:
         buffer = io.BytesIO()
         doc.save(buffer)
 
-        text, source_format = extract_resume_text("hindi_resume.docx", buffer.getvalue())
+        text, source_format = extract_resume_text(
+            "hindi_resume.docx", buffer.getvalue()
+        )
         assert source_format == "docx"
         assert "प्रिया" in text
         assert len(text.strip()) >= 40
@@ -87,7 +92,9 @@ class TestExtractResumeText:
         assert "PostgreSQL" in text
 
     def test_real_docx_extracts_real_text(self):
-        text, source_format = extract_resume_text("sample_resume.docx", _read(_DOCX_PATH))
+        text, source_format = extract_resume_text(
+            "sample_resume.docx", _read(_DOCX_PATH)
+        )
         assert source_format == "docx"
         assert "Priya Nair" in text
         assert "React" in text
@@ -118,7 +125,9 @@ class TestExtractResumeText:
         assert source_format == "pdf"
         assert "Jamie Okafor" in text or "Okafor" in text
         assert "Data Engineer" in text
-        assert "PostgreSQL" in text or "Postgres" in text  # OCR may miss exact casing/spacing
+        assert (
+            "PostgreSQL" in text or "Postgres" in text
+        )  # OCR may miss exact casing/spacing
 
     def test_image_based_docx_falls_back_to_ocr_and_extracts_real_text(self):
         """A DOCX containing only an embedded resume-text image, no real
@@ -136,7 +145,9 @@ class TestExtractResumeText:
         import utils.resume_documents as module
 
         def _fail_if_called(*args, **kwargs):
-            raise AssertionError("OCR must not run when normal extraction already succeeded")
+            raise AssertionError(
+                "OCR must not run when normal extraction already succeeded"
+            )
 
         monkeypatch.setattr(module, "_get_ocr_engine", _fail_if_called)
         text, _ = extract_resume_text("sample_resume.pdf", _read(_PDF_PATH))
@@ -146,15 +157,18 @@ class TestExtractResumeText:
         import utils.resume_documents as module
 
         def _fail_if_called(*args, **kwargs):
-            raise AssertionError("OCR must not run when normal extraction already succeeded")
+            raise AssertionError(
+                "OCR must not run when normal extraction already succeeded"
+            )
 
         monkeypatch.setattr(module, "_get_ocr_engine", _fail_if_called)
         text, _ = extract_resume_text("sample_resume.docx", _read(_DOCX_PATH))
         assert "Priya Nair" in text
 
     def test_docx_with_no_text_raises_extraction_error(self):
-        from docx import Document
         import io
+
+        from docx import Document
 
         doc = Document()
         doc.add_paragraph("")
@@ -170,6 +184,7 @@ class TestExtractResumeText:
 # without persisting (services/candidate_service.py)
 # ---------------------------------------------------------------------------
 
+
 class TestPreviewResume:
     @pytest.mark.asyncio
     async def test_preview_does_not_persist_a_candidate(self):
@@ -177,7 +192,8 @@ class TestPreviewResume:
         service = CandidateService(candidate_repository=repo)
 
         parsed_resume, used_fallback, warning = await service.preview_resume(
-            resume_text="Jane Doe\nSkills: Python, SQL.", candidate_name="Jane Doe",
+            resume_text="Jane Doe\nSkills: Python, SQL.",
+            candidate_name="Jane Doe",
         )
 
         assert parsed_resume.candidate_name == "Jane Doe"
@@ -187,19 +203,27 @@ class TestPreviewResume:
     async def test_preview_parser_failure_is_a_dependency_error(self):
         class _BrokenParser:
             async def run(self, **kwargs):
-                return {"result": {"parsed_resume": None, "error": "even the fallback failed"}}
+                return {
+                    "result": {
+                        "parsed_resume": None,
+                        "error": "even the fallback failed",
+                    }
+                }
 
         service = CandidateService(
             candidate_repository=InMemoryCandidateRepository(),
             resume_parser_factory=lambda: _BrokenParser(),
         )
         with pytest.raises(DependencyError):
-            await service.preview_resume(resume_text="Jane Doe\nSkills: Python.", candidate_name="Jane Doe")
+            await service.preview_resume(
+                resume_text="Jane Doe\nSkills: Python.", candidate_name="Jane Doe"
+            )
 
 
 # ---------------------------------------------------------------------------
 # POST /candidates/parse-resume-file
 # ---------------------------------------------------------------------------
+
 
 class TestParseResumeFileEndpoint:
     def test_real_pdf_upload_returns_structured_preview(self, client):
@@ -222,7 +246,8 @@ class TestParseResumeFileEndpoint:
                 "/candidates/parse-resume-file",
                 files={
                     "resume_file": (
-                        "sample_resume.docx", f,
+                        "sample_resume.docx",
+                        f,
                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     )
                 },
@@ -257,7 +282,8 @@ class TestParseResumeFileEndpoint:
                 "/candidates/parse-resume-file",
                 files={
                     "resume_file": (
-                        "scanned_resume.docx", f,
+                        "scanned_resume.docx",
+                        f,
                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
                     )
                 },
@@ -280,7 +306,9 @@ class TestParseResumeFileEndpoint:
         assert body["error"] == "invalid_request"
         assert "traceback" not in body["detail"].lower()
 
-    def test_legacy_doc_file_is_a_clean_400_naming_docx_as_the_alternative(self, client):
+    def test_legacy_doc_file_is_a_clean_400_naming_docx_as_the_alternative(
+        self, client
+    ):
         response = client.post(
             "/candidates/parse-resume-file",
             files={"resume_file": ("resume.doc", b"old format", "application/msword")},
@@ -327,7 +355,9 @@ class TestParseResumeFileEndpoint:
         listing = client.get("/candidates").json()
         assert listing["total"] == 0
 
-    def test_confirmed_preview_can_then_be_registered_via_the_existing_endpoint(self, client):
+    def test_confirmed_preview_can_then_be_registered_via_the_existing_endpoint(
+        self, client
+    ):
         """The end of Feature A's flow: once the candidate confirms the
         (possibly edited) extracted text, the EXISTING POST /candidates is
         what actually creates the record - unmodified, no second API."""
@@ -340,7 +370,10 @@ class TestParseResumeFileEndpoint:
 
         created = client.post(
             "/candidates",
-            json={"candidate_name": "Morgan Reyes", "resume_text": preview["resume_text"]},
+            json={
+                "candidate_name": "Morgan Reyes",
+                "resume_text": preview["resume_text"],
+            },
         )
         assert created.status_code == 201, created.text
         candidate_id = created.json()["candidate_id"]

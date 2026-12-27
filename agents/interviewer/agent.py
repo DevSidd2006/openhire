@@ -28,13 +28,23 @@ competency, and (2) phrase the text of one already-decided next question.
 See tests/test_adaptive_interview.py for the full turn loop
 (decide -> generate/evaluate -> apply) that drives them.
 """
-from typing import Any, Dict, List, Optional
+
 import uuid
+from typing import Any, Dict, List, Optional
 
 from agents.base import BaseAgent
-from schemas.interview import InterviewAnswer, InterviewQuestion, InterviewState, NextQuestionDecision
+from schemas.interview import (
+    InterviewAnswer,
+    InterviewQuestion,
+    InterviewState,
+    NextQuestionDecision,
+)
 from schemas.job import JobDescription
-from schemas.llm_outputs import AdaptiveQuestionResult, AnswerEvaluationResult, InterviewQuestionResult
+from schemas.llm_outputs import (
+    AdaptiveQuestionResult,
+    AnswerEvaluationResult,
+    InterviewQuestionResult,
+)
 from schemas.resume import ParsedResume
 from utils.adaptive_interview import (
     AdaptiveInterviewError,
@@ -55,19 +65,19 @@ class InterviewerAgent(BaseAgent):
         self,
         job_description: JobDescription,
         parsed_resume: ParsedResume,
-        previous_answers: List[Dict[str, Any]] = None,
+        previous_answers: List[Dict[str, Any]] | None = None,
         question_count: int = 1,
-        **kwargs
+        **kwargs,
     ) -> Dict[str, Any]:
         """
         Generate interview questions.
-        
+
         Args:
             job_description: Job requirements
             parsed_resume: Candidate resume
             previous_answers: Previous interview answers (for context)
             question_count: Number of questions to generate
-            
+
         Returns:
             List of InterviewQuestion objects
         """
@@ -105,14 +115,19 @@ class InterviewerAgent(BaseAgent):
         """Generate a single interview question."""
 
         # Format previous answers
-        previous_context = "\n".join(
-            [f"- {a.get('question', 'Previous Q')}" for a in previous_answers[-3:]]
-        ) if previous_answers else "None"
+        previous_context = (
+            "\n".join(
+                [f"- {a.get('question', 'Previous Q')}" for a in previous_answers[-3:]]
+            )
+            if previous_answers
+            else "None"
+        )
 
         prompt = self.load_prompt("interviewer.md")
         prompt = prompt.format(
             job_description=job_description.description,
-            candidate_resume=parsed_resume.raw_text or f"{parsed_resume.candidate_name}: {parsed_resume.skills}",
+            candidate_resume=parsed_resume.raw_text
+            or f"{parsed_resume.candidate_name}: {parsed_resume.skills}",
             previous_answers=previous_context,
         )
 
@@ -166,7 +181,8 @@ class InterviewerAgent(BaseAgent):
         prompt = self.load_prompt("interview_intro.md")
         prompt = prompt.format(
             job_description=job_description.description,
-            candidate_resume=parsed_resume.raw_text or f"{parsed_resume.candidate_name}: {parsed_resume.skills}",
+            candidate_resume=parsed_resume.raw_text
+            or f"{parsed_resume.candidate_name}: {parsed_resume.skills}",
         )
 
         result: AdaptiveQuestionResult = await self.call_llm_structured(
@@ -231,9 +247,13 @@ class InterviewerAgent(BaseAgent):
         finished interview is a caller bug, not a recoverable case.
         """
         if decision.action == "finish":
-            raise AdaptiveInterviewError("Cannot generate a question for a finish decision")
+            raise AdaptiveInterviewError(
+                "Cannot generate a question for a finish decision"
+            )
         if decision.target_competency is None:
-            raise AdaptiveInterviewError("generate_next_question requires decision.target_competency")
+            raise AdaptiveInterviewError(
+                "generate_next_question requires decision.target_competency"
+            )
 
         asked_questions = previously_asked_texts(state)
         prompt = self.load_prompt("adaptive_interviewer.md")
@@ -246,7 +266,8 @@ class InterviewerAgent(BaseAgent):
             previous_answer=previous_answer.answer_text if previous_answer else "None",
             asked_questions="\n".join(f"- {t}" for t in asked_questions) or "None",
             job_description=job_description.description,
-            candidate_resume=parsed_resume.raw_text or f"{parsed_resume.candidate_name}: {parsed_resume.skills}",
+            candidate_resume=parsed_resume.raw_text
+            or f"{parsed_resume.candidate_name}: {parsed_resume.skills}",
         )
 
         result: AdaptiveQuestionResult = await self.call_llm_structured(

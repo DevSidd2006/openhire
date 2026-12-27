@@ -1,7 +1,15 @@
 """
 Gemini embedding provider (Google `google-genai` SDK).
 """
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
 from providers.base import EmbeddingProvider
+
+if TYPE_CHECKING:
+    from google.genai import types
 
 # gemini-embedding-001 (the only Gemini embedding model verified against
 # this account/key - text-embedding-004 and gemini-embedding-exp-03-07
@@ -23,6 +31,7 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
 
         try:
             from google import genai
+
             self.client = genai.Client(api_key=api_key)
         except ImportError:
             raise ImportError(
@@ -32,13 +41,36 @@ class GeminiEmbeddingProvider(EmbeddingProvider):
 
     async def embed(self, text: str) -> list[float]:
         """Generate embedding for a single text using Gemini."""
-        response = await self.client.aio.models.embed_content(model=self.model, contents=text)
-        return list(response.embeddings[0].values)
+        response = await self.client.aio.models.embed_content(
+            model=self.model, contents=text
+        )
+        return self._vectors(response, expected=1)[0]
 
     async def embed_batch(self, texts: list[str]) -> list[list[float]]:
         """Generate embeddings for multiple texts using Gemini."""
-        response = await self.client.aio.models.embed_content(model=self.model, contents=texts)
-        return [list(e.values) for e in response.embeddings]
+        from google.genai import types
+
+        if not texts:
+            return []
+        response = await self.client.aio.models.embed_content(
+            model=self.model,
+            contents=[types.Content(parts=[types.Part(text=text)]) for text in texts],
+        )
+        return self._vectors(response, expected=len(texts))
+
+    @staticmethod
+    def _vectors(
+        response: types.EmbedContentResponse, expected: int
+    ) -> list[list[float]]:
+        embeddings = response.embeddings
+        if not embeddings or len(embeddings) != expected:
+            raise ValueError("Gemini returned an incomplete embedding batch")
+        vectors = []
+        for embedding in embeddings:
+            if not embedding.values:
+                raise ValueError("Gemini returned an empty embedding")
+            vectors.append(list(embedding.values))
+        return vectors
 
     def get_embedding_dimension(self) -> int:
         """Get the dimension of embeddings produced by this provider's model."""

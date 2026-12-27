@@ -3,29 +3,31 @@ explicit failure - JDAnalyzerAgent must never fabricate a plausible-looking
 JobDescription (the removed _create_default_job_description() behavior),
 and the graph must never let downstream candidate evaluation proceed on an
 invented job description. Never makes a real API call."""
-from tests.rubric_fixtures import approved_rubric
+
 import json
+
 import pytest
 
 from agents.jd_analyzer.agent import JDAnalyzerAgent
-from orchestration.graph import create_pipeline_graph, PipelineState
-from tests.fakes import ScriptedLLMProvider
-
 from data import load_all_resumes, load_interview_transcript
 from main import build_resume_from_dict, build_transcript_from_dict
+from orchestration.graph import PipelineState, create_pipeline_graph
+from tests.fakes import ScriptedLLMProvider
+from tests.rubric_fixtures import approved_rubric
 
-
-VALID_JD_JSON = json.dumps({
-    "title": "Senior Python Developer",
-    "required_skills": ["Python", "FastAPI"],
-    "preferred_skills": ["Docker"],
-    "experience_years": 5,
-    "competencies": [
-        {"name": "Python", "weight": 0.6},
-        {"name": "System Design", "weight": 0.4},
-    ],
-    "interview_topics": ["Python fundamentals"],
-})
+VALID_JD_JSON = json.dumps(
+    {
+        "title": "Senior Python Developer",
+        "required_skills": ["Python", "FastAPI"],
+        "preferred_skills": ["Docker"],
+        "experience_years": 5,
+        "competencies": [
+            {"name": "Python", "weight": 0.6},
+            {"name": "System Design", "weight": 0.4},
+        ],
+        "interview_topics": ["Python fundamentals"],
+    }
+)
 
 
 def _empty_state(job_description_text: str, run_id: str = "run_test") -> PipelineState:
@@ -45,9 +47,9 @@ def _empty_state(job_description_text: str, run_id: str = "run_test") -> Pipelin
         candidates_resume_texts=[r.raw_text for r in parsed_resumes],
         interview_transcripts=interview_transcripts,
         job_description=None,
-            # Matching is rubric-driven; a job with no approved rubric
-            # is deliberately not scorable.
-            job_rubric=approved_rubric(),
+        # Matching is rubric-driven; a job with no approved rubric
+        # is deliberately not scorable.
+        job_rubric=approved_rubric(),
         parsed_resumes={},
         matching_scores={},
         shortlisted_candidates=[],
@@ -89,12 +91,16 @@ class TestJDAnalyzerAgentDirectly:
         assert len(job_desc.competencies) == 2
 
     @pytest.mark.asyncio
-    async def test_invalid_structured_output_is_explicit_failure_not_fabricated_jd(self):
+    async def test_invalid_structured_output_is_explicit_failure_not_fabricated_jd(
+        self,
+    ):
         """The LLM returns JSON that fails JDAnalysisResult schema validation
         (experience_years must be an int, not a string) - repeated failure
         must surface as an explicit error with job_description=None, never a
         fabricated 'Unstructured Job' placeholder."""
-        bad_json = json.dumps({"title": "Some Role", "experience_years": "not-a-number"})
+        bad_json = json.dumps(
+            {"title": "Some Role", "experience_years": "not-a-number"}
+        )
         fake = ScriptedLLMProvider(script=[bad_json])
         agent = JDAnalyzerAgent(llm_provider=fake)
 
@@ -115,13 +121,15 @@ class TestJDAnalyzerAgentDirectly:
         # A negative weight survives sum-based normalization (sum could
         # still net to ~1.0 with a negative offset) but is rejected by
         # Competency.weight's ge=0.0 constraint when JobDescription is built.
-        weird_json = json.dumps({
-            "title": "Some Role",
-            "competencies": [
-                {"name": "A", "weight": 1.5},
-                {"name": "B", "weight": -0.5},
-            ],
-        })
+        weird_json = json.dumps(
+            {
+                "title": "Some Role",
+                "competencies": [
+                    {"name": "A", "weight": 1.5},
+                    {"name": "B", "weight": -0.5},
+                ],
+            }
+        )
         fake = ScriptedLLMProvider(script=[weird_json])
         agent = JDAnalyzerAgent(llm_provider=fake)
 
@@ -141,7 +149,9 @@ class TestGraphNeverProceedsOnFabricatedJD:
     and downstream candidate evaluation must not run against an invented JD."""
 
     @pytest.mark.asyncio
-    async def test_failed_jd_analysis_leaves_job_description_unset_and_errors_explicit(self, monkeypatch):
+    async def test_failed_jd_analysis_leaves_job_description_unset_and_errors_explicit(
+        self, monkeypatch
+    ):
         async def failing_execute(self, job_description, job_id="job_001", **kwargs):
             return {"job_description": None, "error": "simulated JD analysis failure"}
 
@@ -152,13 +162,19 @@ class TestGraphNeverProceedsOnFabricatedJD:
         result = await pipeline.ainvoke(state)
 
         assert result["job_description"] is None
-        assert any("JD Analysis failed" in e and "simulated JD analysis failure" in e for e in result["errors"])
+        assert any(
+            "JD Analysis failed" in e and "simulated JD analysis failure" in e
+            for e in result["errors"]
+        )
 
     @pytest.mark.asyncio
-    async def test_no_candidates_are_evaluated_or_scored_when_jd_analysis_fails(self, monkeypatch):
+    async def test_no_candidates_are_evaluated_or_scored_when_jd_analysis_fails(
+        self, monkeypatch
+    ):
         """Downstream candidate evaluation must not run using an invented
         JD - with job_description=None, nobody gets shortlisted, so nobody
         reaches matching/questions/evaluation/scoring."""
+
         async def failing_execute(self, job_description, job_id="job_001", **kwargs):
             return {"job_description": None, "error": "simulated JD analysis failure"}
 
@@ -176,8 +192,10 @@ class TestGraphNeverProceedsOnFabricatedJD:
         assert result["candidate_reports"] == {}
         # No leaderboard is fabricated either - nothing was ever shortlisted.
         assert result.get("leaderboard") is None
-        assert any("nothing to rank" in e.lower() or "no shortlisted candidates" in e.lower()
-                   for e in result["errors"])
+        assert any(
+            "nothing to rank" in e.lower() or "no shortlisted candidates" in e.lower()
+            for e in result["errors"]
+        )
 
 
 class TestMockPipelineStillSucceeds:

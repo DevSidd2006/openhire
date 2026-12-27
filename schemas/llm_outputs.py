@@ -23,7 +23,9 @@ via Pydantic. Semantic/business validation ("does this evidence actually
 support the score?") stays in the agent - these models never make that
 judgment.
 """
+
 from typing import Dict, List, Literal, Optional
+
 from pydantic import BaseModel, Field
 
 from schemas.interview import QuestionType
@@ -33,6 +35,7 @@ class CompetencyJudgment(BaseModel):
     """One competency's score as reported directly by an evaluator LLM call -
     shared by TechnicalEvaluationResult and BehavioralEvaluationResult since
     both ask the LLM for the same per-competency shape."""
+
     score: float = Field(ge=0.0, le=10.0)
     confidence: float = Field(default=0.75, ge=0.0, le=1.0)
     evidence_question_number: Optional[int] = None
@@ -41,6 +44,7 @@ class CompetencyJudgment(BaseModel):
 
 class TechnicalEvaluationResult(BaseModel):
     """Expected LLM output for prompts/technical_evaluator.md."""
+
     technical_score: float = Field(ge=0.0, le=10.0)
     competency_scores: Dict[str, CompetencyJudgment] = Field(default_factory=dict)
     strengths: List[str] = Field(default_factory=list)
@@ -51,6 +55,7 @@ class TechnicalEvaluationResult(BaseModel):
 
 class BehavioralEvaluationResult(BaseModel):
     """Expected LLM output for prompts/behavioral_evaluator.md."""
+
     behavioral_score: float = Field(ge=0.0, le=10.0)
     communication: float = Field(default=7.5, ge=0.0, le=10.0)
     problem_solving: float = Field(default=7.5, ge=0.0, le=10.0)
@@ -65,9 +70,13 @@ class BehavioralEvaluationResult(BaseModel):
 
 class ClaimVerificationResult(BaseModel):
     """Expected LLM output for one prompts/resume_auditor.md call."""
+
     verification_status: Literal[
-        "supported", "partially_supported", "inconsistent",
-        "insufficient_evidence", "requires_human_review",
+        "supported",
+        "partially_supported",
+        "inconsistent",
+        "insufficient_evidence",
+        "requires_human_review",
     ] = "insufficient_evidence"
     confidence: float = Field(default=0.60, ge=0.0, le=1.0)
     evidence_question_number: Optional[int] = None
@@ -86,6 +95,7 @@ class IntegrityFlagResult(BaseModel):
 
 class IntegrityCheckResult(BaseModel):
     """Expected LLM output for prompts/integrity.md."""
+
     flags: List[IntegrityFlagResult] = Field(default_factory=list)
     overall_integrity: Literal["clear", "flagged", "requires_review"] = "clear"
     explanation: str = "Integrity analysis complete"
@@ -96,16 +106,23 @@ class BiasFlagResult(BaseModel):
     bias_type: str = "other"
     severity: Literal["low", "medium", "high"] = "low"
     confidence: float = Field(default=0.60, ge=0.0, le=1.0)
-    evidence_source: Optional[Literal[
-        "technical_evaluation", "behavioral_evaluation",
-        "resume_audit", "integrity", "technical_score", "behavioral_score",
-    ]] = None
+    evidence_source: Optional[
+        Literal[
+            "technical_evaluation",
+            "behavioral_evaluation",
+            "resume_audit",
+            "integrity",
+            "technical_score",
+            "behavioral_score",
+        ]
+    ] = None
     description: str = ""
     recommendation: str = "Monitor this category"
 
 
 class BiasCheckResult(BaseModel):
     """Expected LLM output for prompts/bias_checker.md."""
+
     flags: List[BiasFlagResult] = Field(default_factory=list)
     fairness_status: Literal["pass", "fair", "flagged", "requires_review"] = "pass"
     explanation: str = "Bias check complete"
@@ -114,6 +131,7 @@ class BiasCheckResult(BaseModel):
 
 class InterviewQuestionResult(BaseModel):
     """Expected LLM output for one prompts/interviewer.md call."""
+
     question_text: str = "Can you tell us about your experience?"
     category: str = "general"
     competency: Optional[str] = None
@@ -137,6 +155,7 @@ class AnswerEvaluationResult(BaseModel):
     them must fail validation and retry/error (P1/P3 Phase 12 policy),
     never silently score as if the answer were adequate.
     """
+
     score: float = Field(ge=0.0, le=10.0)
     confidence: float = Field(ge=0.0, le=1.0)
     evidence_status: Literal["supported", "insufficient"] = "insufficient"
@@ -155,6 +174,7 @@ class AdaptiveQuestionResult(BaseModel):
     response missing either fails schema validation and is retried/raised
     rather than silently generating a fake question.
     """
+
     question_text: str = Field(min_length=1)
     question_type: QuestionType
     difficulty: Literal["easy", "medium", "hard"] = "medium"
@@ -170,6 +190,7 @@ class RawCompetency(BaseModel):
     step (agents/jd_analyzer/agent.py) still runs on it, exactly as before
     this migration. The stricter, range-checked Competency is only
     constructed AFTER that repair step."""
+
     name: str
     weight: float = 0.0
 
@@ -181,6 +202,7 @@ class ResumeEducationExtract(BaseModel):
     legitimately be uncertain about any one of these; ResumeParserAgent
     drops an entry that doesn't clear Education's required fields rather
     than fabricating a placeholder for a missing one (P7 Phase 2/4)."""
+
     institution: Optional[str] = None
     degree: Optional[str] = None
     field_of_study: Optional[str] = None
@@ -197,6 +219,7 @@ class ResumeWorkExperienceExtract(BaseModel):
     ONE entry must not be forced to also nuke every other, correctly-
     extracted entry (which a single failed nested-model validation inside
     a single retryable structured-output call otherwise would)."""
+
     company: Optional[str] = None
     position: Optional[str] = None
     start_year: Optional[int] = None
@@ -211,6 +234,7 @@ class ResumeWorkExperienceExtract(BaseModel):
 class ResumeProjectExtract(BaseModel):
     """schemas.resume.Project requires name+description; all-optional here
     for the same reason as above."""
+
     name: Optional[str] = None
     description: Optional[str] = None
     technologies: List[str] = Field(default_factory=list)
@@ -224,6 +248,7 @@ class ResumeCertificationExtract(BaseModel):
     here too so a certification with an unclear name is dropped rather
     than silently defaulted to an empty string that would then pass
     Certification's own validation as if it meant something."""
+
     name: Optional[str] = None
     issuer: Optional[str] = None
     issue_date: Optional[str] = None
@@ -248,6 +273,7 @@ class ResumeParseResult(BaseModel):
     enough was extracted to construct the real domain object, and drops
     (never fabricates-to-fill) any entry that doesn't clear that bar.
     """
+
     email: Optional[str] = None
     phone: Optional[str] = None
     location: Optional[str] = None
@@ -266,6 +292,7 @@ class JDAnalysisResult(BaseModel):
     """Expected LLM output for prompts/jd_analyzer.md. job_id and
     `description` are NOT included here - the agent fills those in itself
     from its own inputs, never from the LLM."""
+
     title: str = "Unstructured Job"
     department: Optional[str] = None
     level: Optional[str] = None

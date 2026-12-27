@@ -8,6 +8,7 @@ development and the test suite - must behave the same way, otherwise
 signup/login semantics silently change depending on whether DATABASE_URL
 is set.
 """
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -66,14 +67,18 @@ class TestInMemoryUserRepositoryEmailCase:
 class TestAuthServiceEmailCase:
     @pytest.fixture
     def service(self):
-        return AuthService(user_repository=InMemoryUserRepository(), settings=AppSettings())
+        return AuthService(
+            user_repository=InMemoryUserRepository(), settings=AppSettings()
+        )
 
     @pytest.mark.asyncio
     async def test_login_accepts_different_casing_from_signup(self, service):
         signed_up, _, _ = await service.signup(
             email="Alice@Example.com", password="password123", user_type="candidate"
         )
-        logged_in, _, _ = await service.login(email="alice@example.com", password="password123")
+        logged_in, _, _ = await service.login(
+            email="alice@example.com", password="password123"
+        )
         assert logged_in.user_id == signed_up.user_id
 
     @pytest.mark.asyncio
@@ -96,13 +101,18 @@ class TestAuthRoutesEmailCase:
     def test_signup_then_login_with_different_casing(self, client):
         signup = client.post(
             "/auth/signup",
-            json={"email": "Alice@Example.com", "password": "password123", "user_type": "candidate"},
+            json={
+                "email": "Alice@Example.com",
+                "password": "password123",
+                "user_type": "candidate",
+            },
         )
         assert signup.status_code == 200, signup.text
         assert signup.json()["user"]["email"] == "alice@example.com"
 
         login = client.post(
-            "/auth/login", json={"email": "alice@example.com", "password": "password123"}
+            "/auth/login",
+            json={"email": "alice@example.com", "password": "password123"},
         )
         assert login.status_code == 200, login.text
         assert login.json()["user"]["user_id"] == signup.json()["user"]["user_id"]
@@ -110,12 +120,20 @@ class TestAuthRoutesEmailCase:
     def test_duplicate_signup_with_different_casing_conflicts(self, client):
         first = client.post(
             "/auth/signup",
-            json={"email": "alice@example.com", "password": "password123", "user_type": "candidate"},
+            json={
+                "email": "alice@example.com",
+                "password": "password123",
+                "user_type": "candidate",
+            },
         )
         assert first.status_code == 200, first.text
 
         second = client.post(
             "/auth/signup",
-            json={"email": "ALICE@example.com", "password": "password123", "user_type": "candidate"},
+            json={
+                "email": "ALICE@example.com",
+                "password": "password123",
+                "user_type": "candidate",
+            },
         )
         assert second.status_code == 409, second.text

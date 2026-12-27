@@ -2,18 +2,19 @@
 correctly reject invalid fields - this is the "agent/schema validation"
 layer from Step 7 ("is the score in range? is severity a valid value?"),
 distinct from provider-level JSON validity and from agent business logic."""
+
 import pytest
 from pydantic import ValidationError
 
 from schemas.llm_outputs import (
-    TechnicalEvaluationResult,
     BehavioralEvaluationResult,
-    ClaimVerificationResult,
-    IntegrityCheckResult,
-    IntegrityFlagResult,
     BiasCheckResult,
     BiasFlagResult,
+    ClaimVerificationResult,
     CompetencyJudgment,
+    IntegrityCheckResult,
+    IntegrityFlagResult,
+    TechnicalEvaluationResult,
 )
 
 
@@ -75,7 +76,11 @@ class TestClaimVerificationResultValidation:
 
 class TestIntegrityCheckResultValidation:
     def test_valid_flag_passes(self):
-        flag = IntegrityFlagResult(flag_type="answer_inconsistency", severity="high", evidence_question_numbers=[1, 2])
+        flag = IntegrityFlagResult(
+            flag_type="answer_inconsistency",
+            severity="high",
+            evidence_question_numbers=[1, 2],
+        )
         result = IntegrityCheckResult(flags=[flag], overall_integrity="flagged")
         assert result.overall_integrity == "flagged"
         assert result.flags[0].severity == "high"
@@ -90,12 +95,18 @@ class TestIntegrityCheckResultValidation:
 
     def test_evidence_question_numbers_must_be_ints(self):
         with pytest.raises(ValidationError):
-            IntegrityFlagResult(flag_type="other", evidence_question_numbers=["not-a-number"])
+            IntegrityFlagResult(
+                flag_type="other", evidence_question_numbers=["not-a-number"]
+            )
 
 
 class TestBiasCheckResultValidation:
     def test_valid_flag_passes(self):
-        flag = BiasFlagResult(bias_type="personality_assumption", severity="low", evidence_source="behavioral_evaluation")
+        flag = BiasFlagResult(
+            bias_type="personality_assumption",
+            severity="low",
+            evidence_source="behavioral_evaluation",
+        )
         result = BiasCheckResult(flags=[flag], fairness_status="flagged")
         assert result.flags[0].evidence_source == "behavioral_evaluation"
 

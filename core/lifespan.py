@@ -27,6 +27,7 @@ reachable turns a transient provider outage into a service that cannot
 start at all, and burns paid API quota on every deploy. The existing
 `/health` endpoint keeps its documented property of making no provider call.
 """
+
 from __future__ import annotations
 
 import contextlib
@@ -60,36 +61,36 @@ def _parse_sql_statements(sql_text: str) -> list[str]:
     current_stmt = []
     in_do_block = False
 
-    for line in sql_text.split('\n'):
+    for line in sql_text.split("\n"):
         # Remove single-line comments
-        if '--' in line:
-            line = line[:line.index('--')]
+        if "--" in line:
+            line = line[: line.index("--")]
 
         line = line.strip()
         if not line:
             continue
 
         # Track if we're inside a DO $$ block
-        if line.startswith('DO $$'):
+        if line.startswith("DO $$"):
             in_do_block = True
 
         current_stmt.append(line)
 
         # For DO blocks, only end on $$ delimiter, not on semicolon
         if in_do_block:
-            if line.endswith('$$;'):
+            if line.endswith("$$;"):
                 in_do_block = False
-                stmt = ' '.join(current_stmt).strip()
+                stmt = " ".join(current_stmt).strip()
                 if stmt:
-                    stmt = stmt.rstrip(';').strip()
+                    stmt = stmt.rstrip(";").strip()
                     statements.append(stmt)
                 current_stmt = []
         # Normal statements end with semicolon
-        elif line.endswith(';'):
-            stmt = ' '.join(current_stmt).strip()
-            if stmt and stmt != ';':
+        elif line.endswith(";"):
+            stmt = " ".join(current_stmt).strip()
+            if stmt and stmt != ";":
                 # Remove trailing semicolon for execute()
-                stmt = stmt.rstrip(';').strip()
+                stmt = stmt.rstrip(";").strip()
                 statements.append(stmt)
             current_stmt = []
 
@@ -111,7 +112,9 @@ async def _initialize_database_schema(container: ServiceContainer) -> None:
         return
 
     try:
-        schema_path = Path(__file__).parent.parent / "repositories" / "postgres" / "schema.sql"
+        schema_path = (
+            Path(__file__).parent.parent / "repositories" / "postgres" / "schema.sql"
+        )
         schema_sql = schema_path.read_text()
         statements = _parse_sql_statements(schema_sql)
 
@@ -125,17 +128,25 @@ async def _initialize_database_schema(container: ServiceContainer) -> None:
                         continue
                     await conn.execute(stmt)
                     logger.debug(
-                        "executed schema statement %d/%d", i, len(statements),
-                        extra={"event": "schema_stmt", "stmt_num": i, "total": len(statements)},
+                        "executed schema statement %d/%d",
+                        i,
+                        len(statements),
+                        extra={
+                            "event": "schema_stmt",
+                            "stmt_num": i,
+                            "total": len(statements),
+                        },
                     )
 
         logger.info(
-            "database schema initialized: %d statements", len(statements),
+            "database schema initialized: %d statements",
+            len(statements),
             extra={"event": "schema_init", "statement_count": len(statements)},
         )
     except Exception as exc:
         logger.warning(
-            "failed to initialize database schema (development will continue): %s", exc,
+            "failed to initialize database schema (development will continue): %s",
+            exc,
             extra={"event": "schema_init_failed"},
         )
         # In development, warn but don't fail - database may not be ready yet
@@ -156,7 +167,9 @@ def validate_startup_configuration(
     problems: list[str] = []
 
     # "Auth is enabled" must not be a claim the service cannot honour.
-    if settings.auth_enabled and isinstance(container.auth_provider, AnonymousAuthProvider):
+    if settings.auth_enabled and isinstance(
+        container.auth_provider, AnonymousAuthProvider
+    ):
         problems.append(
             "AUTH_ENABLED=true but no AuthProvider is installed - the service "
             "would authenticate every request as anonymous while reporting "
@@ -183,9 +196,8 @@ def validate_startup_configuration(
                 "account. "
             )
         problems.append(
-            problem
-            + "Set JWT_SECRET_KEY to a real secret, e.g. "
-            "python3 -c \"import secrets; print(secrets.token_urlsafe(32))\"."
+            problem + "Set JWT_SECRET_KEY to a real secret, e.g. "
+            'python3 -c "import secrets; print(secrets.token_urlsafe(32))".'
         )
 
     # Ephemeral persistence in production is data loss, not a degraded mode.
@@ -224,8 +236,8 @@ def validate_startup_configuration(
                 "BYOK_ENCRYPTION_KEY is set but is not a valid urlsafe-base64 "
                 "32-byte Fernet key - BYOK will behave as if the variable is "
                 "unset until this is corrected. Generate one with: "
-                "python3 -c \"from cryptography.fernet import Fernet; "
-                "print(Fernet.generate_key().decode())\"."
+                'python3 -c "from cryptography.fernet import Fernet; '
+                'print(Fernet.generate_key().decode())".'
             )
 
 
@@ -251,8 +263,13 @@ def build_lifespan(settings: AppSettings):
         logger.info(
             "startup complete: %s",
             settings.public_summary(),
-            extra={"event": "startup", **settings.public_summary(),
-                   "persistence": "ephemeral" if container.persistence_is_ephemeral else "durable"},
+            extra={
+                "event": "startup",
+                **settings.public_summary(),
+                "persistence": (
+                    "ephemeral" if container.persistence_is_ephemeral else "durable"
+                ),
+            },
         )
 
         try:
@@ -261,8 +278,10 @@ def build_lifespan(settings: AppSettings):
             # Shutdown must complete even if a component's close fails, so
             # that the remaining components are still released - aclose()
             # isolates each one internally.
-            logger.info("shutdown: releasing application dependencies",
-                        extra={"event": "shutdown"})
+            logger.info(
+                "shutdown: releasing application dependencies",
+                extra={"event": "shutdown"},
+            )
             await container.aclose()
 
     return lifespan

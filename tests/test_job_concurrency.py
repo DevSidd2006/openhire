@@ -1,4 +1,5 @@
 """Exercise shared request locks with controlled repository interleavings."""
+
 import asyncio
 from types import SimpleNamespace
 
@@ -33,10 +34,14 @@ class PausingJobRepository(InMemoryJobRepository):
 
 async def request_services(repo, *job_ids):
     for job_id in job_ids:
-        await repo.save(JobRecord(
-            job_id=job_id,
-            job=JobDescription(job_id=job_id, title="Original", description="Sample role"),
-        ))
+        await repo.save(
+            JobRecord(
+                job_id=job_id,
+                job=JobDescription(
+                    job_id=job_id, title="Original", description="Sample role"
+                ),
+            )
+        )
     container = SimpleNamespace(
         job_repository=repo,
         rubric_repository=None,
@@ -46,7 +51,9 @@ async def request_services(repo, *job_ids):
     )
     app = SimpleNamespace(state=SimpleNamespace(container=container))
     # Resolve separately, just as two HTTP requests do.
-    return tuple(get_job_service(Request({"type": "http", "app": app})) for _ in range(2))
+    return tuple(
+        get_job_service(Request({"type": "http", "app": app})) for _ in range(2)
+    )
 
 
 @pytest.mark.asyncio
@@ -92,7 +99,8 @@ async def test_update_and_archive_share_the_request_lock(archive_first):
     first, second = await request_services(repo, "job_1")
     async with asyncio.TaskGroup() as tasks:
         tasks.create_task(
-            first.archive_job("job_1") if archive_first
+            first.archive_job("job_1")
+            if archive_first
             else first.update_job("job_1", {"title": "Updated"})
         )
         await asyncio.wait_for(repo.entered.get(), 1)
@@ -124,6 +132,8 @@ async def test_validation_failure_releases_lock_for_next_request():
     with pytest.raises(JobPatchValidationError):
         await first.update_job("job_1", {"openings": None})
 
-    updated = await asyncio.wait_for(second.update_job("job_1", {"title": "Updated"}), 1)
+    updated = await asyncio.wait_for(
+        second.update_job("job_1", {"title": "Updated"}), 1
+    )
     assert updated.job.title == "Updated"
     assert updated.job.openings == 1

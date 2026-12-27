@@ -16,6 +16,7 @@ identity/role system Chunk 1 already flagged as blocked on the auth/database
 teammate. `require_authenticated` gates these routes exactly as every other
 route in this backend is gated, and no more.
 """
+
 from typing import Optional
 
 from pydantic import BaseModel

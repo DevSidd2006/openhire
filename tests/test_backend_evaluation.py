@@ -18,6 +18,7 @@ depending on real `asyncio.create_task` timing. One test
 `AsyncTaskEvaluationDispatcher` to prove the HTTP request itself never
 blocks on the pipeline.
 """
+
 import asyncio
 import json
 
@@ -45,6 +46,7 @@ from services.interview_service import InterviewService
 # Test-only deterministic dispatcher
 # ---------------------------------------------------------------------------
 
+
 class RecordingDispatcher:
     """Captures scheduled work instead of running it immediately - a test
     calls `await run_all()` to execute it deterministically. Satisfies the
@@ -66,34 +68,51 @@ class RecordingDispatcher:
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _job(comps=None, job_id="job_eval"):
     comps = comps or {"Python": 0.5, "SQL": 0.5}
     return JobDescription(
-        job_id=job_id, title="Backend Engineer", description="Test role",
+        job_id=job_id,
+        title="Backend Engineer",
+        description="Test role",
         required_skills=["Python", "SQL"],
         competencies=[Competency(name=n, weight=w) for n, w in comps.items()],
     )
 
 
 def _resume(candidate_id="cand_eval"):
-    return ParsedResume(candidate_id=candidate_id, candidate_name="Test Candidate",
-                        skills=["Python", "SQL"])
+    return ParsedResume(
+        candidate_id=candidate_id,
+        candidate_name="Test Candidate",
+        skills=["Python", "SQL"],
+    )
 
 
 def _matching_score(candidate_id="cand_eval", job_id="job_eval") -> MatchingScore:
     return MatchingScore(
-        match_id="match_eval_1", candidate_id=candidate_id, job_id=job_id,
-        match_score=0.9, skill_matches=["Python", "SQL"], experience_match=0.9,
-        skill_gap=0.1, explanation="strong match", shortlist_recommendation=True,
+        match_id="match_eval_1",
+        candidate_id=candidate_id,
+        job_id=job_id,
+        match_score=0.9,
+        skill_matches=["Python", "SQL"],
+        experience_match=0.9,
+        skill_gap=0.1,
+        explanation="strong match",
+        shortlist_recommendation=True,
         confidence=0.9,
     )
 
 
 def _question_json(text, qtype="initial", difficulty="medium"):
-    return json.dumps({
-        "question_text": text, "question_type": qtype, "difficulty": difficulty,
-        "reason": "x", "expected_duration_seconds": 60,
-    })
+    return json.dumps(
+        {
+            "question_text": text,
+            "question_type": qtype,
+            "difficulty": difficulty,
+            "reason": "x",
+            "expected_duration_seconds": 60,
+        }
+    )
 
 
 def _intro_json(text="Welcome! Tell me about yourself."):
@@ -101,10 +120,16 @@ def _intro_json(text="Welcome! Tell me about yourself."):
 
 
 def _eval_json(score=8.0, confidence=0.9, status="supported"):
-    return json.dumps({
-        "score": score, "confidence": confidence, "evidence_status": status,
-        "is_vague": False, "missing_detail": None, "explanation": "x",
-    })
+    return json.dumps(
+        {
+            "score": score,
+            "confidence": confidence,
+            "evidence_status": status,
+            "is_vague": False,
+            "missing_detail": None,
+            "explanation": "x",
+        }
+    )
 
 
 def _scripted_interviewer(*question_texts):
@@ -150,24 +175,40 @@ class _Harness:
         )
 
     async def seed_shortlisted_application(
-        self, *, application_id="app_eval", candidate_id="cand_eval", job_id="job_eval",
+        self,
+        *,
+        application_id="app_eval",
+        candidate_id="cand_eval",
+        job_id="job_eval",
     ) -> Application:
         application = Application(
-            application_id=application_id, job_id=job_id, candidate_id=candidate_id,
+            application_id=application_id,
+            job_id=job_id,
+            candidate_id=candidate_id,
             status=ApplicationStatus.SHORTLISTED,
             matching_score=_matching_score(candidate_id, job_id),
         )
         return await self.applications.save(application)
 
     async def seed_sealed_session(
-        self, *, application_id=None, candidate_id="cand_eval", job_id="job_eval", max_questions=1,
+        self,
+        *,
+        application_id=None,
+        candidate_id="cand_eval",
+        job_id="job_eval",
+        max_questions=1,
     ) -> str:
         session_id, runner = await self.interview_service.create_session(
-            job_description=_job(job_id=job_id), parsed_resume=_resume(candidate_id),
-            candidate_id=candidate_id, max_questions=max_questions, application_id=application_id,
+            job_description=_job(job_id=job_id),
+            parsed_resume=_resume(candidate_id),
+            candidate_id=candidate_id,
+            max_questions=max_questions,
+            application_id=application_id,
         )
         while not runner.is_finished():
-            result = await self.interview_service.submit_answer(session_id, "A detailed real answer.")
+            result = await self.interview_service.submit_answer(
+                session_id, "A detailed real answer."
+            )
             if result.next_question is None:
                 break
         assert runner.status.value == "sealed"
@@ -189,6 +230,7 @@ def client(app):
 # 1/4/5/6. Creation, real pipeline invocation, success, result persistence
 # ---------------------------------------------------------------------------
 
+
 class TestEvaluationCreationAndSuccess:
     @pytest.mark.asyncio
     async def test_trigger_creates_a_pending_job_without_running_it(self):
@@ -202,7 +244,9 @@ class TestEvaluationCreationAndSuccess:
         assert harness.dispatcher.scheduled  # something was scheduled, not run
 
     @pytest.mark.asyncio
-    async def test_running_the_scheduled_evaluation_produces_a_real_completed_report(self):
+    async def test_running_the_scheduled_evaluation_produces_a_real_completed_report(
+        self,
+    ):
         """Step 4/5/6: the REAL agents ran (MockLLMProvider, deterministic),
         and the result is a genuine CandidateReport, persisted."""
         harness = _Harness()
@@ -222,7 +266,9 @@ class TestEvaluationCreationAndSuccess:
         assert stored.completed_at is not None
 
     @pytest.mark.asyncio
-    async def test_evaluation_job_correctly_links_application_interview_candidate_job(self):
+    async def test_evaluation_job_correctly_links_application_interview_candidate_job(
+        self,
+    ):
         """Step 18."""
         harness = _Harness()
         await harness.seed_shortlisted_application(application_id="app_link")
@@ -239,6 +285,7 @@ class TestEvaluationCreationAndSuccess:
 # ---------------------------------------------------------------------------
 # 7/8/9. Idempotency: duplicate trigger, already running, already completed
 # ---------------------------------------------------------------------------
+
 
 class TestIdempotency:
     @pytest.mark.asyncio
@@ -304,6 +351,7 @@ class TestIdempotency:
 # 10. Retry after failure
 # ---------------------------------------------------------------------------
 
+
 class TestRetry:
     @pytest.mark.asyncio
     async def test_retry_reruns_a_failed_evaluation_to_completion(self):
@@ -356,6 +404,7 @@ class TestRetry:
 # 11/12/13. Agent failure, provider failure, malformed result
 # ---------------------------------------------------------------------------
 
+
 class TestFailureHandling:
     @pytest.mark.asyncio
     async def test_required_agent_failure_fails_the_whole_evaluation(self):
@@ -366,11 +415,15 @@ class TestFailureHandling:
 
         class _BrokenTechnicalEvaluator:
             async def run(self, **kwargs):
-                return {"result": {"technical_evaluation": None, "error": "LLM exploded"}}
+                return {
+                    "result": {"technical_evaluation": None, "error": "LLM exploded"}
+                }
 
-        harness = _Harness(agent_factories=EvaluationAgentFactories(
-            technical_evaluator=lambda: _BrokenTechnicalEvaluator(),
-        ))
+        harness = _Harness(
+            agent_factories=EvaluationAgentFactories(
+                technical_evaluator=lambda: _BrokenTechnicalEvaluator(),
+            )
+        )
         await harness.seed_shortlisted_application()
         session_id = await harness.seed_sealed_session(application_id="app_eval")
 
@@ -392,9 +445,11 @@ class TestFailureHandling:
             async def run(self, **kwargs):
                 raise RuntimeError("provider connection reset")
 
-        harness = _Harness(agent_factories=EvaluationAgentFactories(
-            behavioral_evaluator=lambda: _CrashingAgent(),
-        ))
+        harness = _Harness(
+            agent_factories=EvaluationAgentFactories(
+                behavioral_evaluator=lambda: _CrashingAgent(),
+            )
+        )
         await harness.seed_shortlisted_application()
         session_id = await harness.seed_sealed_session(application_id="app_eval")
 
@@ -412,11 +467,18 @@ class TestFailureHandling:
 
         class _BrokenIntegrity:
             async def run(self, **kwargs):
-                return {"result": {"integrity_evaluation": None, "error": "integrity LLM failed"}}
+                return {
+                    "result": {
+                        "integrity_evaluation": None,
+                        "error": "integrity LLM failed",
+                    }
+                }
 
-        harness = _Harness(agent_factories=EvaluationAgentFactories(
-            integrity=lambda: _BrokenIntegrity(),
-        ))
+        harness = _Harness(
+            agent_factories=EvaluationAgentFactories(
+                integrity=lambda: _BrokenIntegrity(),
+            )
+        )
         await harness.seed_shortlisted_application()
         session_id = await harness.seed_sealed_session(application_id="app_eval")
 
@@ -438,9 +500,11 @@ class TestFailureHandling:
             async def run(self, **kwargs):
                 return {"result": {"unexpected_key": "not what was asked for"}}
 
-        harness = _Harness(agent_factories=EvaluationAgentFactories(
-            scoring=lambda: _MalformedScoringAgent(),
-        ))
+        harness = _Harness(
+            agent_factories=EvaluationAgentFactories(
+                scoring=lambda: _MalformedScoringAgent(),
+            )
+        )
         await harness.seed_shortlisted_application()
         session_id = await harness.seed_sealed_session(application_id="app_eval")
 
@@ -472,6 +536,7 @@ class TestFailureHandling:
 # 14. Transcript unavailable
 # ---------------------------------------------------------------------------
 
+
 class TestTranscriptUnavailable:
     @pytest.mark.asyncio
     async def test_trigger_refuses_when_transcript_not_yet_persisted(self):
@@ -489,7 +554,12 @@ class TestTranscriptUnavailable:
         harness.transcripts.save = broken_save  # type: ignore[assignment]
         session_id = await harness.seed_sealed_session(application_id="app_eval")
 
-        assert await harness.transcripts.get((await harness.sessions.get(session_id)).interview_id) is None
+        assert (
+            await harness.transcripts.get(
+                (await harness.sessions.get(session_id)).interview_id
+            )
+            is None
+        )
 
         with pytest.raises(ConflictError):
             await harness.evaluation_service.trigger_evaluation(session_id)
@@ -499,8 +569,11 @@ class TestTranscriptUnavailable:
         harness = _Harness()
         await harness.seed_shortlisted_application()
         session_id, _ = await harness.interview_service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_eval",
-            application_id="app_eval", max_questions=5,
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_eval",
+            application_id="app_eval",
+            max_questions=5,
         )
         with pytest.raises(ConflictError):
             await harness.evaluation_service.trigger_evaluation(session_id)
@@ -516,13 +589,14 @@ class TestTranscriptUnavailable:
 # 15. Evaluation persistence failure
 # ---------------------------------------------------------------------------
 
+
 class TestEvaluationPersistenceFailure:
     @pytest.mark.asyncio
     async def test_a_repository_save_failure_during_run_does_not_crash_the_task(self):
         harness = _Harness()
         await harness.seed_shortlisted_application()
         session_id = await harness.seed_sealed_session(application_id="app_eval")
-        job = await harness.evaluation_service.trigger_evaluation(session_id)
+        await harness.evaluation_service.trigger_evaluation(session_id)
 
         real_save = harness.evaluations.save
         calls = {"n": 0}
@@ -543,6 +617,7 @@ class TestEvaluationPersistenceFailure:
 # 16. Background execution: the HTTP request never blocks on the pipeline
 # ---------------------------------------------------------------------------
 
+
 class TestBackgroundExecutionIsReal:
     def test_finish_returns_pending_and_completes_shortly_after(self, client, app):
         """Uses the REAL AsyncTaskEvaluationDispatcher (the app's default) -
@@ -551,11 +626,16 @@ class TestBackgroundExecutionIsReal:
         candidate_id, job_id = "cand_http_eval", "job_http_eval"
 
         job_payload = {
-            "job_id": job_id, "title": "Backend Engineer", "description": "Test role",
+            "job_id": job_id,
+            "title": "Backend Engineer",
+            "description": "Test role",
             "competencies": [{"name": "Python", "weight": 1.0}],
         }
-        resume_payload = {"candidate_id": candidate_id, "candidate_name": "Test Candidate",
-                          "skills": ["Python"]}
+        resume_payload = {
+            "candidate_id": candidate_id,
+            "candidate_name": "Test Candidate",
+            "skills": ["Python"],
+        }
 
         # Seed an already-shortlisted application directly through the
         # container's repository, exactly as a real ApplicationService run
@@ -568,29 +648,50 @@ class TestBackgroundExecutionIsReal:
         import asyncio as _asyncio
 
         async def _seed():
-            await app.state.container.candidate_repository.save(CandidateRecord(
-                candidate_id=candidate_id, user_id="user_anonymous",
-                resume=ParsedResume(candidate_id=candidate_id, candidate_name="Test Candidate", skills=["Python"]),
-            ))
-            await app.state.container.application_repository.save(Application(
-                application_id="app_http_eval", job_id=job_id, candidate_id=candidate_id,
-                status=ApplicationStatus.SHORTLISTED,
-                matching_score=_matching_score(candidate_id, job_id),
-            ))
+            await app.state.container.candidate_repository.save(
+                CandidateRecord(
+                    candidate_id=candidate_id,
+                    user_id="user_anonymous",
+                    resume=ParsedResume(
+                        candidate_id=candidate_id,
+                        candidate_name="Test Candidate",
+                        skills=["Python"],
+                    ),
+                )
+            )
+            await app.state.container.application_repository.save(
+                Application(
+                    application_id="app_http_eval",
+                    job_id=job_id,
+                    candidate_id=candidate_id,
+                    status=ApplicationStatus.SHORTLISTED,
+                    matching_score=_matching_score(candidate_id, job_id),
+                )
+            )
 
         _asyncio.run(_seed())
 
-        created = client.post("/sessions", json={
-            "candidate_id": candidate_id, "job_id": job_id,
-            "job_description": job_payload, "parsed_resume": resume_payload,
-            "max_questions": 1, "application_id": "app_http_eval",
-        })
+        created = client.post(
+            "/sessions",
+            json={
+                "candidate_id": candidate_id,
+                "job_id": job_id,
+                "job_description": job_payload,
+                "parsed_resume": resume_payload,
+                "max_questions": 1,
+                "application_id": "app_http_eval",
+            },
+        )
         assert created.status_code == 201
         sid = created.json()["session_id"]
 
-        intro = client.post(f"/sessions/{sid}/answers", json={"answer_text": "Hi, nice to meet you."})
+        intro = client.post(
+            f"/sessions/{sid}/answers", json={"answer_text": "Hi, nice to meet you."}
+        )
         assert intro.status_code == 200
-        response = client.post(f"/sessions/{sid}/answers", json={"answer_text": "A real answer."})
+        response = client.post(
+            f"/sessions/{sid}/answers", json={"answer_text": "A real answer."}
+        )
         body = response.json()
         assert body["status"] == "sealed"
         assert body["transcript_persisted"] is True
@@ -621,6 +722,7 @@ class TestBackgroundExecutionIsReal:
 # 17. Evaluation APIs
 # ---------------------------------------------------------------------------
 
+
 class TestEvaluationApi:
     def _seed_and_run(self, app):
         """Synchronous helper for HTTP-layer tests: swaps in a
@@ -648,17 +750,26 @@ class TestEvaluationApi:
                 transcript_repository=app.state.container.transcript_repository,
                 interviewer_factory=_scripted_interviewer("Q1?"),
             )
-            await app.state.container.application_repository.save(Application(
-                application_id="app_api_eval", job_id="job_api_eval", candidate_id="cand_api_eval",
-                status=ApplicationStatus.SHORTLISTED,
-                matching_score=_matching_score("cand_api_eval", "job_api_eval"),
-            ))
+            await app.state.container.application_repository.save(
+                Application(
+                    application_id="app_api_eval",
+                    job_id="job_api_eval",
+                    candidate_id="cand_api_eval",
+                    status=ApplicationStatus.SHORTLISTED,
+                    matching_score=_matching_score("cand_api_eval", "job_api_eval"),
+                )
+            )
             session_id, runner = await interview_service.create_session(
-                job_description=_job(job_id="job_api_eval"), parsed_resume=_resume("cand_api_eval"),
-                candidate_id="cand_api_eval", max_questions=1, application_id="app_api_eval",
+                job_description=_job(job_id="job_api_eval"),
+                parsed_resume=_resume("cand_api_eval"),
+                candidate_id="cand_api_eval",
+                max_questions=1,
+                application_id="app_api_eval",
             )
             while not runner.is_finished():
-                result = await interview_service.submit_answer(session_id, "A detailed answer.")
+                result = await interview_service.submit_answer(
+                    session_id, "A detailed answer."
+                )
                 if result.next_question is None:
                     break
             job = await harness_service.trigger_evaluation(session_id)
@@ -682,16 +793,25 @@ class TestEvaluationApi:
 
     def test_get_session_evaluation_returns_null_before_triggered(self, client, app):
         app.state.interviewer_factory = _scripted_interviewer("Q1?", "Q2?")
-        created = client.post("/sessions", json={
-            "candidate_id": "cand_pending_eval", "job_id": "job_pending_eval",
-            "job_description": {
-                "job_id": "job_pending_eval", "title": "T", "description": "D",
-                "competencies": [{"name": "Python", "weight": 1.0}],
+        created = client.post(
+            "/sessions",
+            json={
+                "candidate_id": "cand_pending_eval",
+                "job_id": "job_pending_eval",
+                "job_description": {
+                    "job_id": "job_pending_eval",
+                    "title": "T",
+                    "description": "D",
+                    "competencies": [{"name": "Python", "weight": 1.0}],
+                },
+                "parsed_resume": {
+                    "candidate_id": "cand_pending_eval",
+                    "candidate_name": "N",
+                    "skills": ["Python"],
+                },
+                "max_questions": 5,
             },
-            "parsed_resume": {"candidate_id": "cand_pending_eval", "candidate_name": "N",
-                              "skills": ["Python"]},
-            "max_questions": 5,
-        })
+        )
         sid = created.json()["session_id"]
         response = client.get(f"/sessions/{sid}/evaluation")
         assert response.status_code == 200
@@ -721,8 +841,11 @@ class TestEvaluationApi:
 # 19. Authorization boundary (inert while AUTH_ENABLED=false, as elsewhere)
 # ---------------------------------------------------------------------------
 
+
 class TestAuthorizationBoundary:
-    def test_evaluation_endpoints_work_under_the_default_anonymous_principal(self, client):
+    def test_evaluation_endpoints_work_under_the_default_anonymous_principal(
+        self, client
+    ):
         """require_authenticated is attached to every evaluation route,
         exactly like every other route in this backend - inert while
         AUTH_ENABLED=false. Role-based redaction of a completed report is a

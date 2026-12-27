@@ -1,4 +1,5 @@
 """Integration tests for Gemini Live HTTP, WebSocket control channel, and lifecycle."""
+
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -9,12 +10,6 @@ from fastapi.testclient import TestClient
 
 import config.settings
 from api.app import create_app
-from api.models import CreateSessionRequest
-from api.models_live_interview import (
-    LiveFinishRequest,
-    LiveSessionResponse,
-    LiveTokenRequest,
-)
 from core.config import AppSettings, get_settings
 from core.container import ServiceContainer
 from core.security import JWTAuthProvider
@@ -32,7 +27,6 @@ from repositories.memory import (
     InMemoryTranscriptRepository,
     InMemoryUserRepository,
 )
-from schemas.live_interview import LiveInterviewStatus
 from schemas.resume import ParsedResume
 from schemas.rubric import AnchoredCompetency, JobRubric, RubricStatus
 from services.auth_service import AuthService
@@ -122,7 +116,9 @@ def client(test_app):
     with TestClient(test_app) as c:
         # Pre-seed approved rubric for test job
         job_id = "job_live_001"
-        test_app.state.container.rubric_repository._rubrics[f"rub_{job_id}"] = _anchored_rubric(job_id)
+        test_app.state.container.rubric_repository._rubrics[f"rub_{job_id}"] = (
+            _anchored_rubric(job_id)
+        )
         yield c
 
 
@@ -153,7 +149,9 @@ def _sample_payload(
     }
 
 
-def _transcript_event(sequence: int, speaker: str = "candidate", text: str = "Hello", **kwargs) -> dict[str, Any]:
+def _transcript_event(
+    sequence: int, speaker: str = "candidate", text: str = "Hello", **kwargs
+) -> dict[str, Any]:
     return {
         "event_id": f"evt-{sequence}",
         "sequence": sequence,
@@ -177,7 +175,9 @@ def test_create_live_session_success(client: TestClient) -> None:
     assert "session_id" in data
 
 
-def test_create_live_session_disabled(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_create_live_session_disabled(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(config.settings, "GEMINI_LIVE_ENABLED", False)
     response = client.post("/live-sessions", json=_sample_payload())
     assert response.status_code == 503
@@ -185,7 +185,9 @@ def test_create_live_session_disabled(client: TestClient, monkeypatch: pytest.Mo
     assert data["error"] == "gemini_live_disabled"
 
 
-def test_create_live_session_unconfigured(test_app, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_create_live_session_unconfigured(
+    test_app, monkeypatch: pytest.MonkeyPatch
+) -> None:
     test_app.state.gemini_live_token_factory = None
     monkeypatch.setattr(config.settings, "GEMINI_API_KEY", "")
     with TestClient(test_app) as client:
@@ -291,19 +293,23 @@ def test_control_websocket_lifecycle_and_sequence_ack(client: TestClient) -> Non
         assert ack2 == {"type": "event_ack", "sequence": 2}
 
         # Progress reporting
-        ws.send_json({
-            "type": "competency_progress",
-            "call_id": "call-1",
-            "progress": {"competency": "Python", "evidence_state": "supported"},
-        })
+        ws.send_json(
+            {
+                "type": "competency_progress",
+                "call_id": "call-1",
+                "progress": {"competency": "Python", "evidence_state": "supported"},
+            }
+        )
         prog_ack = ws.receive_json()
         assert prog_ack == {"type": "tool_ack", "call_id": "call-1"}
 
         # Latency metric
-        ws.send_json({
-            "type": "latency_metric",
-            "metric": {"name": "connection_setup", "duration_ms": 120.5},
-        })
+        ws.send_json(
+            {
+                "type": "latency_metric",
+                "metric": {"name": "connection_setup", "duration_ms": 120.5},
+            }
+        )
         assert ws.receive_json() == {"type": "metric_ack"}
 
         # Resumption handle
@@ -331,23 +337,32 @@ def test_control_websocket_completion_decision_enforces_wrap_up_gate(
         ws.receive_json()
 
         # Send competency progress for Python
-        ws.send_json({
-            "type": "competency_progress",
-            "call_id": "c1",
-            "progress": {"competency": "Python", "evidence_state": "supported"},
-        })
+        ws.send_json(
+            {
+                "type": "competency_progress",
+                "call_id": "c1",
+                "progress": {"competency": "Python", "evidence_state": "supported"},
+            }
+        )
         assert ws.receive_json()["type"] == "tool_ack"
 
         # Send competency progress for System Design
-        ws.send_json({
-            "type": "competency_progress",
-            "call_id": "c2",
-            "progress": {"competency": "System Design", "evidence_state": "supported"},
-        })
+        ws.send_json(
+            {
+                "type": "competency_progress",
+                "call_id": "c2",
+                "progress": {
+                    "competency": "System Design",
+                    "evidence_state": "supported",
+                },
+            }
+        )
         assert ws.receive_json()["type"] == "tool_ack"
 
         # Request completion before wrap_up_at: all competencies supported, but wrap_up_at not reached
-        ws.send_json({"type": "completion_request", "call_id": "comp-1", "reason": "all_done"})
+        ws.send_json(
+            {"type": "completion_request", "call_id": "comp-1", "reason": "all_done"}
+        )
         decision = ws.receive_json()
         assert decision["type"] == "completion_decision"
         assert decision["call_id"] == "comp-1"
@@ -371,7 +386,9 @@ def test_finish_endpoint_with_pending_events_fallback(client: TestClient) -> Non
     # Client socket dropped, finishes via REST with unacknowledged events in body
     events = [
         _transcript_event(1, "interviewer", "Can you explain concurrency in Python?"),
-        _transcript_event(2, "candidate", "We use asyncio for I/O and multiprocessing for CPU."),
+        _transcript_event(
+            2, "candidate", "We use asyncio for I/O and multiprocessing for CPU."
+        ),
     ]
     finish_res = client.post(
         f"/live-sessions/{session_id}/finish",
@@ -415,7 +432,9 @@ def test_ownership_enforcement_with_auth() -> None:
         auth_provider=JWTAuthProvider(auth_service),
         persistence_is_ephemeral=True,
     )
-    container.rubric_repository._rubrics["rub_job_live_001"] = _anchored_rubric("job_live_001")
+    container.rubric_repository._rubrics["rub_job_live_001"] = _anchored_rubric(
+        "job_live_001"
+    )
     app = create_app(settings)
     app.state.container = container
     app.dependency_overrides[get_settings] = lambda: settings
@@ -427,21 +446,33 @@ def test_ownership_enforcement_with_auth() -> None:
     # Create candidate 1 and 2
     u1 = client.post(
         "/auth/signup",
-        json={"email": "c1@example.com", "password": "password123", "user_type": "candidate"},
+        json={
+            "email": "c1@example.com",
+            "password": "password123",
+            "user_type": "candidate",
+        },
     ).json()
     token1 = u1["access_token"]
     user_id_1 = u1["user"]["user_id"]
 
     u2 = client.post(
         "/auth/signup",
-        json={"email": "c2@example.com", "password": "password123", "user_type": "candidate"},
+        json={
+            "email": "c2@example.com",
+            "password": "password123",
+            "user_type": "candidate",
+        },
     ).json()
     token2 = u2["access_token"]
-    user_id_2 = u2["user"]["user_id"]
+    u2["user"]["user_id"]
 
     rec = client.post(
         "/auth/signup",
-        json={"email": "rec@example.com", "password": "password123", "user_type": "recruiter"},
+        json={
+            "email": "rec@example.com",
+            "password": "password123",
+            "user_type": "recruiter",
+        },
     ).json()
     rec_token = rec["access_token"]
 

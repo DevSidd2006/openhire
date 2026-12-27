@@ -2,11 +2,12 @@
 Leaderboard Agent.
 Ranks multiple candidates by score.
 """
-from typing import Any, Dict, List
+
 import uuid
+from typing import Any, Dict, List
 
 from agents.base import BaseAgent
-from schemas.scoring import CandidateLeaderboard, LeaderboardEntry, CandidateReport
+from schemas.scoring import CandidateLeaderboard, CandidateReport, LeaderboardEntry
 
 
 class LeaderboardAgent(BaseAgent):
@@ -19,8 +20,8 @@ class LeaderboardAgent(BaseAgent):
         self,
         reports: List[CandidateReport],
         job_id: str,
-        incomplete_candidates: List[str] = None,
-        **kwargs
+        incomplete_candidates: List[str] | None = None,
+        **kwargs,
     ) -> Dict[str, Any]:
         """
         Create leaderboard from candidate reports.
@@ -49,16 +50,18 @@ class LeaderboardAgent(BaseAgent):
         try:
             # Sort by weighted score
             sorted_reports = sorted(
-                reports,
-                key=lambda r: r.scores.weighted_final_score,
-                reverse=True
+                reports, key=lambda r: r.scores.weighted_final_score, reverse=True
             )
 
             # Create leaderboard entries
             entries = []
             for rank, report in enumerate(sorted_reports, 1):
                 # Calculate percentile
-                percentile = ((len(sorted_reports) - rank) / len(sorted_reports)) * 100 if sorted_reports else 0.0
+                percentile = (
+                    ((len(sorted_reports) - rank) / len(sorted_reports)) * 100
+                    if sorted_reports
+                    else 0.0
+                )
 
                 is_selected = rank <= openings
                 selection_status = "selected" if is_selected else "waitlisted"
@@ -91,7 +94,9 @@ class LeaderboardAgent(BaseAgent):
                 job_id=job_id,
                 openings=openings,
                 total_candidates=len(reports),
-                strong_candidates=len([e for e in entries if e.recommendation == "strong_candidate"]),
+                strong_candidates=len(
+                    [e for e in entries if e.recommendation == "strong_candidate"]
+                ),
                 candidates=len([e for e in entries if e.recommendation == "candidate"]),
                 requires_review=len([e for e in entries if e.requires_human_review]),
                 entries=entries,
@@ -99,7 +104,9 @@ class LeaderboardAgent(BaseAgent):
                 selected_candidates=selected_candidates,
                 selected_candidate_ids=selected_candidate_ids,
                 incomplete_candidates=incomplete_candidates,
-                explanation=self._generate_summary(entries, incomplete_candidates, openings),
+                explanation=self._generate_summary(
+                    entries, incomplete_candidates, openings
+                ),
             )
 
             return {"leaderboard": leaderboard}
@@ -109,7 +116,10 @@ class LeaderboardAgent(BaseAgent):
             return {"leaderboard": None, "error": str(e)}
 
     def _generate_summary(
-        self, entries: List[LeaderboardEntry], incomplete_candidates: List[str] = None, openings: int = 1
+        self,
+        entries: List[LeaderboardEntry],
+        incomplete_candidates: List[str] | None = None,
+        openings: int = 1,
     ) -> str:
         """Generate leaderboard summary."""
         incomplete_candidates = incomplete_candidates or []
@@ -134,9 +144,13 @@ class LeaderboardAgent(BaseAgent):
         ]
 
         if len(entries) > 1:
-            lines.append(f"Second: {entries[1].candidate_name} (Score: {entries[1].weighted_score:.1f}/10)")
+            lines.append(
+                f"Second: {entries[1].candidate_name} (Score: {entries[1].weighted_score:.1f}/10)"
+            )
         if len(entries) > 2:
-            lines.append(f"Third: {entries[2].candidate_name} (Score: {entries[2].weighted_score:.1f}/10)")
+            lines.append(
+                f"Third: {entries[2].candidate_name} (Score: {entries[2].weighted_score:.1f}/10)"
+            )
 
         if incomplete_candidates:
             lines.append(

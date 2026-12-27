@@ -12,6 +12,7 @@ signature and impossible to override for one test without mutating global
 app state. Declaring dependencies makes them appear in the signature, in the
 OpenAPI schema, and in FastAPI's `dependency_overrides` map.
 """
+
 from __future__ import annotations
 
 from fastapi import Request, WebSocket
@@ -21,12 +22,12 @@ from core.config import AppSettings, get_settings
 from core.container import ServiceContainer, build_default_container
 from core.errors import ConfigurationError
 from repositories.interfaces import (
-    RubricRepository,
     ApplicationRepository,
     AuditLogRepository,
     CandidateRepository,
     EvaluationRepository,
     JobRepository,
+    RubricRepository,
     SessionRepository,
     TranscriptRepository,
     UserRepository,
@@ -38,11 +39,11 @@ from services.background_scoring import BackgroundScoringService
 from services.bug_report_service import BugReportService
 from services.candidate_service import CandidateService
 from services.evaluation_service import EvaluationService
+from services.gemini_live_token import GeminiLiveTokenService
 from services.interview_report import InterviewReportGenerator
 from services.interview_service import InterviewService
 from services.job_service import JobService
 from services.live_interview_service import LiveInterviewService
-from services.gemini_live_token import GeminiLiveTokenService
 from services.llm_credential_service import LLMCredentialService
 from services.matching_service import MatchingService
 from services.oauth_ticket_store import OAuthTicketStore
@@ -132,6 +133,8 @@ def get_audit_log_repository(request: Request) -> AuditLogRepository:
 def get_oauth_ticket_store(request: Request) -> OAuthTicketStore:
     """Process-wide single-use guard for LinkedIn OAuth tickets."""
     return _container_from_app(request.app).oauth_ticket_store
+
+
 def get_scoring_service(request: Request) -> BackgroundScoringService:
     """The one accumulated-score store shared by the scoring and report APIs."""
     return _container_from_app(request.app).scoring_service

@@ -7,6 +7,7 @@ that shifted between scoring runs would silently invalidate stored
 citations, so IDs are derived from a content hash plus an ordinal rather
 than from a UUID.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -21,7 +22,9 @@ class ResumeSpan(BaseModel):
     """One verbatim, citable fragment of a resume."""
 
     span_id: str
-    span_type: str  # summary | skills | responsibility | achievement | project | education
+    span_type: (
+        str  # summary | skills | responsibility | achievement | project | education
+    )
     text: str
 
 
@@ -53,7 +56,9 @@ def extract_spans(resume: ParsedResume) -> List[ResumeSpan]:
         raw.append(("project", f"{proj.name}: {proj.description}{tech}"))
 
     for edu in resume.education:
-        raw.append(("education", f"{edu.degree} in {edu.field_of_study}, {edu.institution}"))
+        raw.append(
+            ("education", f"{edu.degree} in {edu.field_of_study}, {edu.institution}")
+        )
 
     spans: List[ResumeSpan] = []
     for ordinal, (span_type, text) in enumerate(raw):

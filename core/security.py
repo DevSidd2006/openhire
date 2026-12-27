@@ -45,6 +45,7 @@ never logged, never placed on `request.state` in raw form, and never
 returned in an error body. The dependency yields a `Principal`, not a
 token, so a handler cannot accidentally forward one.
 """
+
 from __future__ import annotations
 
 from enum import Enum

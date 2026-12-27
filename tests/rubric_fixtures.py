@@ -4,6 +4,7 @@ Matching is rubric-driven and a job with no APPROVED rubric is deliberately
 not scorable, so any test that drives the pipeline through matching has to
 supply one.
 """
+
 from schemas.rubric import AnchoredCompetency, JobRubric, RubricStatus
 
 _ANCHORS = {
@@ -24,16 +25,22 @@ def approved_rubric(job_id: str = "job_001", version: int = 1) -> JobRubric:
         status=RubricStatus.APPROVED,
         competencies=[
             AnchoredCompetency(
-                name="Python", definition="Writes production Python",
-                weight=0.4, anchors=_ANCHORS,
+                name="Python",
+                definition="Writes production Python",
+                weight=0.4,
+                anchors=_ANCHORS,
             ),
             AnchoredCompetency(
-                name="System design", definition="Designs maintainable systems",
-                weight=0.35, anchors=_ANCHORS,
+                name="System design",
+                definition="Designs maintainable systems",
+                weight=0.35,
+                anchors=_ANCHORS,
             ),
             AnchoredCompetency(
-                name="Ownership", definition="Drives work to completion",
-                weight=0.25, anchors=_ANCHORS,
+                name="Ownership",
+                definition="Drives work to completion",
+                weight=0.25,
+                anchors=_ANCHORS,
             ),
         ],
     )

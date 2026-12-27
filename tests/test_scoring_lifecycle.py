@@ -5,6 +5,7 @@ Re-initializing a session must not erase accumulated answers, and scoring an
 unknown session must be reported as missing rather than represented by a
 fabricated zero score.
 """
+
 import asyncio
 from types import SimpleNamespace
 
@@ -244,7 +245,8 @@ def test_provider_failure_through_http_is_503(client):
     service.mediator_agent = _BrokenMediator()
     client.app.dependency_overrides[get_scoring_service] = lambda: service
     _seed_session(
-        client, "session_provider_failure_http",
+        client,
+        "session_provider_failure_http",
         candidate_id="candidate_provider_failure_http",
         job_id="job_provider_failure_http",
     )
@@ -305,25 +307,39 @@ async def test_initialization_hides_unowned_session_before_pair_validation():
     candidates = InMemoryCandidateRepository()
     service = BackgroundScoringService()
     settings = AppSettings(auth_enabled=True)
-    await sessions.save(SessionRecord(
-        session_id="session_private", candidate_id="cand_private",
-        job_id="job_private", status=SessionStatus.CREATED,
-        application_id="application_private",
-    ))
-    await candidates.save(CandidateRecord(
-        candidate_id="cand_private", user_id="user_owner",
-        resume=ParsedResume(candidate_id="cand_private", candidate_name="Owner"),
-    ))
-    outsider = Principal(principal_type=PrincipalType.CANDIDATE, subject_id="user_other")
+    await sessions.save(
+        SessionRecord(
+            session_id="session_private",
+            candidate_id="cand_private",
+            job_id="job_private",
+            status=SessionStatus.CREATED,
+            application_id="application_private",
+        )
+    )
+    await candidates.save(
+        CandidateRecord(
+            candidate_id="cand_private",
+            user_id="user_owner",
+            resume=ParsedResume(candidate_id="cand_private", candidate_name="Owner"),
+        )
+    )
+    outsider = Principal(
+        principal_type=PrincipalType.CANDIDATE, subject_id="user_other"
+    )
     owner = Principal(principal_type=PrincipalType.CANDIDATE, subject_id="user_owner")
 
     async def initialize(session_id, candidate_id, job_id, principal):
         return await scoring_routes.initialize_scoring(
             request=scoring_routes.InitializeScoringRequest(
-                session_id=session_id, candidate_id=candidate_id, job_id=job_id,
+                session_id=session_id,
+                candidate_id=candidate_id,
+                job_id=job_id,
             ),
-            service=service, sessions=sessions, candidates=candidates,
-            principal=principal, settings=settings,
+            service=service,
+            sessions=sessions,
+            candidates=candidates,
+            principal=principal,
+            settings=settings,
         )
 
     with pytest.raises(NotFoundError) as missing:
@@ -334,7 +350,9 @@ async def test_initialization_hides_unowned_session_before_pair_validation():
 
     with pytest.raises(ConflictError):
         await initialize("session_private", "cand_wrong", "job_wrong", owner)
-    assert (await initialize("session_private", "cand_private", "job_private", owner))["status"] == "initialized"
+    assert (await initialize("session_private", "cand_private", "job_private", owner))[
+        "status"
+    ] == "initialized"
 
 
 @pytest.mark.asyncio
@@ -342,34 +360,54 @@ async def test_legacy_session_without_candidate_record_can_initialize():
     sessions = InMemorySessionRepository()
     candidates = InMemoryCandidateRepository()
     service = BackgroundScoringService()
-    principal = Principal(principal_type=PrincipalType.CANDIDATE, subject_id="user_legacy")
+    principal = Principal(
+        principal_type=PrincipalType.CANDIDATE, subject_id="user_legacy"
+    )
     settings = AppSettings(auth_enabled=True)
-    await sessions.save(SessionRecord(
-        session_id="session_legacy", candidate_id="cand_legacy",
-        job_id="job_legacy", status=SessionStatus.CREATED,
-    ))
+    await sessions.save(
+        SessionRecord(
+            session_id="session_legacy",
+            candidate_id="cand_legacy",
+            job_id="job_legacy",
+            status=SessionStatus.CREATED,
+        )
+    )
 
     result = await scoring_routes.initialize_scoring(
         request=scoring_routes.InitializeScoringRequest(
-            session_id="session_legacy", candidate_id="cand_legacy", job_id="job_legacy",
+            session_id="session_legacy",
+            candidate_id="cand_legacy",
+            job_id="job_legacy",
         ),
-        service=service, sessions=sessions, candidates=candidates,
-        principal=principal, settings=settings,
+        service=service,
+        sessions=sessions,
+        candidates=candidates,
+        principal=principal,
+        settings=settings,
     )
     assert result["status"] == "initialized"
 
-    await sessions.save(SessionRecord(
-        session_id="session_linked", candidate_id="cand_legacy",
-        job_id="job_legacy", status=SessionStatus.CREATED,
-        application_id="application_linked",
-    ))
+    await sessions.save(
+        SessionRecord(
+            session_id="session_linked",
+            candidate_id="cand_legacy",
+            job_id="job_legacy",
+            status=SessionStatus.CREATED,
+            application_id="application_linked",
+        )
+    )
     with pytest.raises(NotFoundError):
         await scoring_routes.initialize_scoring(
             request=scoring_routes.InitializeScoringRequest(
-                session_id="session_linked", candidate_id="cand_legacy", job_id="job_legacy",
+                session_id="session_linked",
+                candidate_id="cand_legacy",
+                job_id="job_legacy",
             ),
-            service=service, sessions=sessions, candidates=candidates,
-            principal=principal, settings=settings,
+            service=service,
+            sessions=sessions,
+            candidates=candidates,
+            principal=principal,
+            settings=settings,
         )
 
 
@@ -379,20 +417,32 @@ async def test_unowned_session_cannot_be_scored_read_finalized_or_cleared():
     candidates = InMemoryCandidateRepository()
     service = BackgroundScoringService()
     settings = AppSettings(auth_enabled=True)
-    await sessions.save(SessionRecord(
-        session_id="session_owned", candidate_id="cand_owned",
-        job_id="job_owned", status=SessionStatus.CREATED,
-        application_id="application_owned",
-    ))
-    await candidates.save(CandidateRecord(
-        candidate_id="cand_owned", user_id="user_owner",
-        resume=ParsedResume(candidate_id="cand_owned", candidate_name="Owner"),
-    ))
+    await sessions.save(
+        SessionRecord(
+            session_id="session_owned",
+            candidate_id="cand_owned",
+            job_id="job_owned",
+            status=SessionStatus.CREATED,
+            application_id="application_owned",
+        )
+    )
+    await candidates.save(
+        CandidateRecord(
+            candidate_id="cand_owned",
+            user_id="user_owner",
+            resume=ParsedResume(candidate_id="cand_owned", candidate_name="Owner"),
+        )
+    )
     await service.initialize_session("session_owned", "cand_owned", "job_owned")
-    outsider = Principal(principal_type=PrincipalType.CANDIDATE, subject_id="user_other")
+    outsider = Principal(
+        principal_type=PrincipalType.CANDIDATE, subject_id="user_other"
+    )
     kwargs = dict(
-        service=service, sessions=sessions, candidates=candidates,
-        principal=outsider, settings=settings,
+        service=service,
+        sessions=sessions,
+        candidates=candidates,
+        principal=outsider,
+        settings=settings,
     )
 
     class _BrokenMediator:
@@ -403,14 +453,23 @@ async def test_unowned_session_cannot_be_scored_read_finalized_or_cleared():
     operations = (
         lambda: scoring_routes.score_answer(
             request=scoring_routes.ScoreAnswerRequest(
-                session_id="session_owned", question_id="q1", question_text="Question",
-                answer_text="Answer", competency="Python", candidate_name="Owner",
-            ), **kwargs,
+                session_id="session_owned",
+                question_id="q1",
+                question_text="Question",
+                answer_text="Answer",
+                competency="Python",
+                candidate_name="Owner",
+            ),
+            **kwargs,
         ),
-        lambda: scoring_routes.get_session_summary(session_id="session_owned", **kwargs),
+        lambda: scoring_routes.get_session_summary(
+            session_id="session_owned", **kwargs
+        ),
         lambda: scoring_routes.get_session_scores(session_id="session_owned", **kwargs),
         lambda: scoring_routes.finalize_scoring(session_id="session_owned", **kwargs),
-        lambda: scoring_routes.clear_session_scores(session_id="session_owned", **kwargs),
+        lambda: scoring_routes.clear_session_scores(
+            session_id="session_owned", **kwargs
+        ),
     )
     for operation in operations:
         with pytest.raises(NotFoundError):
@@ -421,33 +480,56 @@ async def test_unowned_session_cannot_be_scored_read_finalized_or_cleared():
     class _WorkingMediator:
         async def analyze_response(self, **_kwargs):
             return SimpleNamespace(
-                clarity=8, completeness=9, relevance=7,
+                clarity=8,
+                completeness=9,
+                relevance=7,
                 areas_for_improvement=[],
             )
 
     service.mediator_agent = _WorkingMediator()
-    owner_kwargs = {**kwargs, "principal": Principal(
-        principal_type=PrincipalType.CANDIDATE, subject_id="user_owner",
-    )}
+    owner_kwargs = {
+        **kwargs,
+        "principal": Principal(
+            principal_type=PrincipalType.CANDIDATE,
+            subject_id="user_owner",
+        ),
+    }
     answer = await scoring_routes.score_answer(
         request=scoring_routes.ScoreAnswerRequest(
-            session_id="session_owned", question_id="q1", question_text="Question",
-            answer_text="Answer", competency="Python", candidate_name="Owner",
-        ), **owner_kwargs,
+            session_id="session_owned",
+            question_id="q1",
+            question_text="Question",
+            answer_text="Answer",
+            competency="Python",
+            candidate_name="Owner",
+        ),
+        **owner_kwargs,
     )
     assert answer["score"]["clarity"] == 8
-    assert (await scoring_routes.get_session_summary(
-        session_id="session_owned", **owner_kwargs,
-    ))["total_answers"] == 1
-    assert (await scoring_routes.get_session_scores(
-        session_id="session_owned", **owner_kwargs,
-    ))["total_answers"] == 1
-    assert (await scoring_routes.finalize_scoring(
-        session_id="session_owned", **owner_kwargs,
-    ))["total_answers"] == 1
-    assert (await scoring_routes.clear_session_scores(
-        session_id="session_owned", **owner_kwargs,
-    ))["status"] == "cleared"
+    assert (
+        await scoring_routes.get_session_summary(
+            session_id="session_owned",
+            **owner_kwargs,
+        )
+    )["total_answers"] == 1
+    assert (
+        await scoring_routes.get_session_scores(
+            session_id="session_owned",
+            **owner_kwargs,
+        )
+    )["total_answers"] == 1
+    assert (
+        await scoring_routes.finalize_scoring(
+            session_id="session_owned",
+            **owner_kwargs,
+        )
+    )["total_answers"] == 1
+    assert (
+        await scoring_routes.clear_session_scores(
+            session_id="session_owned",
+            **owner_kwargs,
+        )
+    )["status"] == "cleared"
     assert await service.get_session_scores("session_owned") is None
 
 

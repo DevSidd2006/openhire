@@ -1,4 +1,5 @@
 """Tests for POST/GET/DELETE /auth/me/llm-credential (BYOK)."""
+
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -75,7 +76,9 @@ def _mock_validation_ok():
 def _mock_validation_fails():
     return patch(
         "services.llm_credential_service.build_provider",
-        return_value=AsyncMock(generate=AsyncMock(side_effect=LLMPermanentError("bad key"))),
+        return_value=AsyncMock(
+            generate=AsyncMock(side_effect=LLMPermanentError("bad key"))
+        ),
     )
 
 
@@ -85,7 +88,9 @@ async def test_get_with_no_credential_returns_204(client_and_auth):
     _user, token, _r = await auth_service.signup(
         email="candidate@example.com", password="password123", user_type="candidate"
     )
-    response = client.get("/auth/me/llm-credential", headers={"Authorization": f"Bearer {token}"})
+    response = client.get(
+        "/auth/me/llm-credential", headers={"Authorization": f"Bearer {token}"}
+    )
     assert response.status_code == 204
 
 
@@ -98,7 +103,11 @@ async def test_recruiter_can_save_credential(client_and_auth):
     with _mock_validation_ok():
         response = client.put(
             "/auth/me/llm-credential",
-            json={"provider": "gemini", "api_key": "sk-test", "model": "gemini-flash-lite-latest"},
+            json={
+                "provider": "gemini",
+                "api_key": "sk-test",
+                "model": "gemini-flash-lite-latest",
+            },
             headers={"Authorization": f"Bearer {token}"},
         )
     assert response.status_code == 200
@@ -121,7 +130,11 @@ async def test_candidate_save_then_get_never_echoes_the_key(client_and_auth):
     with _mock_validation_ok():
         put_response = client.put(
             "/auth/me/llm-credential",
-            json={"provider": "gemini", "api_key": "sk-realkey123", "model": "gemini-2.5-flash"},
+            json={
+                "provider": "gemini",
+                "api_key": "sk-realkey123",
+                "model": "gemini-2.5-flash",
+            },
             headers={"Authorization": f"Bearer {token}"},
         )
     assert put_response.status_code == 200, put_response.text
@@ -131,7 +144,9 @@ async def test_candidate_save_then_get_never_echoes_the_key(client_and_auth):
     assert "api_key" not in body
     assert "sk-realkey123" not in put_response.text
 
-    get_response = client.get("/auth/me/llm-credential", headers={"Authorization": f"Bearer {token}"})
+    get_response = client.get(
+        "/auth/me/llm-credential", headers={"Authorization": f"Bearer {token}"}
+    )
     assert get_response.status_code == 200
     assert get_response.json()["key_hint"] == "...y123"
     assert "sk-realkey123" not in get_response.text
@@ -146,12 +161,18 @@ async def test_invalid_key_returns_400_and_writes_nothing(client_and_auth):
     with _mock_validation_fails():
         response = client.put(
             "/auth/me/llm-credential",
-            json={"provider": "gemini", "api_key": "sk-badkey", "model": "gemini-2.5-flash"},
+            json={
+                "provider": "gemini",
+                "api_key": "sk-badkey",
+                "model": "gemini-2.5-flash",
+            },
             headers={"Authorization": f"Bearer {token}"},
         )
     assert response.status_code == 400
 
-    get_response = client.get("/auth/me/llm-credential", headers={"Authorization": f"Bearer {token}"})
+    get_response = client.get(
+        "/auth/me/llm-credential", headers={"Authorization": f"Bearer {token}"}
+    )
     assert get_response.status_code == 204
 
 
@@ -164,13 +185,21 @@ async def test_delete_removes_the_credential(client_and_auth):
     with _mock_validation_ok():
         client.put(
             "/auth/me/llm-credential",
-            json={"provider": "gemini", "api_key": "sk-realkey123", "model": "gemini-2.5-flash"},
+            json={
+                "provider": "gemini",
+                "api_key": "sk-realkey123",
+                "model": "gemini-2.5-flash",
+            },
             headers={"Authorization": f"Bearer {token}"},
         )
-    delete_response = client.delete("/auth/me/llm-credential", headers={"Authorization": f"Bearer {token}"})
+    delete_response = client.delete(
+        "/auth/me/llm-credential", headers={"Authorization": f"Bearer {token}"}
+    )
     assert delete_response.status_code == 204
 
-    get_response = client.get("/auth/me/llm-credential", headers={"Authorization": f"Bearer {token}"})
+    get_response = client.get(
+        "/auth/me/llm-credential", headers={"Authorization": f"Bearer {token}"}
+    )
     assert get_response.status_code == 204
 
 
@@ -183,7 +212,11 @@ async def test_test_key_in_place_success_does_not_persist(client_and_auth):
     with _mock_validation_ok():
         response = client.post(
             "/auth/me/llm-credential/test",
-            json={"provider": "gemini", "api_key": "sk-test123", "model": "gemini-flash-lite-latest"},
+            json={
+                "provider": "gemini",
+                "api_key": "sk-test123",
+                "model": "gemini-flash-lite-latest",
+            },
             headers={"Authorization": f"Bearer {token}"},
         )
     assert response.status_code == 200
@@ -194,7 +227,9 @@ async def test_test_key_in_place_success_does_not_persist(client_and_auth):
     assert "valid and working" in data["message"]
 
     # Key was NOT persisted
-    get_res = client.get("/auth/me/llm-credential", headers={"Authorization": f"Bearer {token}"})
+    get_res = client.get(
+        "/auth/me/llm-credential", headers={"Authorization": f"Bearer {token}"}
+    )
     assert get_res.status_code == 204
 
 
@@ -207,7 +242,11 @@ async def test_test_key_in_place_failure_returns_success_false(client_and_auth):
     with _mock_validation_fails():
         response = client.post(
             "/auth/me/llm-credential/test",
-            json={"provider": "gemini", "api_key": "sk-bad123", "model": "gemini-flash-lite-latest"},
+            json={
+                "provider": "gemini",
+                "api_key": "sk-bad123",
+                "model": "gemini-flash-lite-latest",
+            },
             headers={"Authorization": f"Bearer {token}"},
         )
     assert response.status_code == 200
@@ -240,7 +279,11 @@ async def test_test_saved_key_success(client_and_auth):
         # First save a key
         client.put(
             "/auth/me/llm-credential",
-            json={"provider": "gemini", "api_key": "sk-saved123", "model": "gemini-flash-lite-latest"},
+            json={
+                "provider": "gemini",
+                "api_key": "sk-saved123",
+                "model": "gemini-flash-lite-latest",
+            },
             headers={"Authorization": f"Bearer {token}"},
         )
         # Test saved key with empty body

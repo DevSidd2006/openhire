@@ -9,6 +9,7 @@ ranks candidates by their COMPLETED INTERVIEW evaluation. This module's
 `/match-leaderboard` ranks applicants by their RESUME score, before any
 interview has happened.
 """
+
 from __future__ import annotations
 
 from typing import List, Optional
@@ -42,6 +43,7 @@ router = APIRouter(prefix="/jobs", tags=["rubrics"])
 # --------------------------------------------------------------------------
 # Wire models
 # --------------------------------------------------------------------------
+
 
 class CitedSpanView(BaseModel):
     """A quoted fragment of the resume that justified a score."""
@@ -107,6 +109,7 @@ class RubricVersionsResponse(BaseModel):
 # --------------------------------------------------------------------------
 # Rubric lifecycle
 # --------------------------------------------------------------------------
+
 
 @router.post(
     "/{job_id}/rubric/draft",
@@ -210,6 +213,7 @@ async def approve_rubric(
 # Screening leaderboard
 # --------------------------------------------------------------------------
 
+
 @router.get("/{job_id}/match-leaderboard", response_model=MatchLeaderboardResponse)
 async def get_match_leaderboard(
     job_id: str,
@@ -255,7 +259,9 @@ async def get_match_leaderboard(
                 # informational; only a missing score is non-rankable.
                 needs_review.append(row)
 
-    ranked.sort(key=lambda r: r.match_score if r.match_score is not None else -1.0, reverse=True)
+    ranked.sort(
+        key=lambda r: r.match_score if r.match_score is not None else -1.0, reverse=True
+    )
     for position, row in enumerate(ranked, start=1):
         row.rank = position
 
@@ -279,7 +285,9 @@ async def get_match_leaderboard(
     )
 
 
-async def _build_row(application, candidates: CandidateRepository) -> LeaderboardRowView:
+async def _build_row(
+    application, candidates: CandidateRepository
+) -> LeaderboardRowView:
     """Render one application, resolving cited span ids back to their text."""
     score = application.matching_score
 
@@ -298,10 +306,14 @@ async def _build_row(application, candidates: CandidateRepository) -> Leaderboar
         email = r.email
         skills = list(r.skills) if r.skills else []
         total_experience_years = r.total_experience_years
-        education = [
-            f"{e.degree} ({e.institution})" if e.institution else e.degree
-            for e in r.education
-        ] if r.education else []
+        education = (
+            [
+                f"{e.degree} ({e.institution})" if e.institution else e.degree
+                for e in r.education
+            ]
+            if r.education
+            else []
+        )
 
     verdict_views: List[CompetencyVerdictView] = []
     for verdict in (score.competency_verdicts if score else []):

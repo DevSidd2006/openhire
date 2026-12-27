@@ -19,6 +19,7 @@ yields None, never 0.0. A 0.0 is indistinguishable from a genuinely poor
 candidate, so swallowing an outage here would turn infrastructure trouble
 into a wave of bad ranks.
 """
+
 from __future__ import annotations
 
 from typing import Optional
@@ -27,7 +28,7 @@ from core.logging import get_logger, log_context
 from schemas.job import JobDescription
 from schemas.resume import ParsedResume
 from services.resume_spans import extract_spans
-from services.semantic_matching import EmbeddingUnavailableError, SemanticMatcher
+from services.semantic_matching import SemanticMatcher
 
 logger = get_logger("services.semantic_screening")
 
@@ -50,7 +51,9 @@ def render_job_text(job: JobDescription) -> str:
     if job.preferred_skills:
         parts.append("Preferred skills: " + ", ".join(job.preferred_skills))
     if job.required_qualifications:
-        parts.append("Required qualifications: " + "; ".join(job.required_qualifications))
+        parts.append(
+            "Required qualifications: " + "; ".join(job.required_qualifications)
+        )
     if job.responsibilities:
         parts.append("Responsibilities: " + "; ".join(job.responsibilities))
     return "\n".join(p for p in parts if p)
@@ -70,9 +73,7 @@ class SemanticScreeningService:
             self._matcher = SemanticMatcher()
         return self._matcher
 
-    async def score(
-        self, job: JobDescription, resume: ParsedResume
-    ) -> Optional[float]:
+    async def score(self, job: JobDescription, resume: ParsedResume) -> Optional[float]:
         """Similarity of `resume` to `job` in [0, 1], or None if unavailable.
 
         None means "not computed" - an embedding outage, or a resume or job

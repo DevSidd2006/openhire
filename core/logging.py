@@ -20,6 +20,7 @@ transcript, or a credential. Interview content is candidate data; the API
 logs identifiers and outcomes only, exactly as api/routes/interview.py
 already does.
 """
+
 from __future__ import annotations
 
 import json
@@ -75,7 +76,10 @@ class JsonFormatter(logging.Formatter):
     """
 
     _RESERVED = set(logging.LogRecord("", 0, "", 0, "", (), None).__dict__) | {
-        "asctime", "message", "request_id", "taskName",
+        "asctime",
+        "message",
+        "request_id",
+        "taskName",
     }
 
     def format(self, record: logging.LogRecord) -> str:

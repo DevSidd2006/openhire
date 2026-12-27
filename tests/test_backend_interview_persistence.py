@@ -21,6 +21,7 @@ No agent, provider, or engine file is modified by this chunk, and none of
 these tests need a real LLM: everything goes through `ScriptedLLMProvider`
 or the default mock provider, exactly like every other test in this suite.
 """
+
 import asyncio
 import json
 
@@ -48,24 +49,35 @@ from utils.interview_session import (
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _job(comps=None, job_id="job_persist"):
     comps = comps or {"Python": 0.5, "SQL": 0.5}
     return JobDescription(
-        job_id=job_id, title="Backend Engineer", description="Test role",
+        job_id=job_id,
+        title="Backend Engineer",
+        description="Test role",
         competencies=[Competency(name=n, weight=w) for n, w in comps.items()],
     )
 
 
 def _resume(candidate_id="cand_persist"):
-    return ParsedResume(candidate_id=candidate_id, candidate_name="Test Candidate",
-                        skills=["Python", "SQL"])
+    return ParsedResume(
+        candidate_id=candidate_id,
+        candidate_name="Test Candidate",
+        skills=["Python", "SQL"],
+    )
 
 
 def _question_json(text, qtype="initial", difficulty="medium"):
-    return json.dumps({
-        "question_text": text, "question_type": qtype, "difficulty": difficulty,
-        "reason": "x", "expected_duration_seconds": 60,
-    })
+    return json.dumps(
+        {
+            "question_text": text,
+            "question_type": qtype,
+            "difficulty": difficulty,
+            "reason": "x",
+            "expected_duration_seconds": 60,
+        }
+    )
 
 
 def _intro_json(text="Welcome! Tell me about yourself."):
@@ -73,10 +85,16 @@ def _intro_json(text="Welcome! Tell me about yourself."):
 
 
 def _eval_json(score=8.0, confidence=0.9, status="supported"):
-    return json.dumps({
-        "score": score, "confidence": confidence, "evidence_status": status,
-        "is_vague": False, "missing_detail": None, "explanation": "x",
-    })
+    return json.dumps(
+        {
+            "score": score,
+            "confidence": confidence,
+            "evidence_status": status,
+            "is_vague": False,
+            "missing_detail": None,
+            "explanation": "x",
+        }
+    )
 
 
 def _scripted_interviewer(*question_texts, hang_seconds=None):
@@ -88,12 +106,15 @@ def _scripted_interviewer(*question_texts, hang_seconds=None):
     )
 
 
-def _service(*, registry=None, sessions=None, transcripts=None, interviewer_factory=None):
+def _service(
+    *, registry=None, sessions=None, transcripts=None, interviewer_factory=None
+):
     return InterviewService(
         registry=registry or SessionRegistry(),
         session_repository=sessions or InMemorySessionRepository(),
         transcript_repository=transcripts or InMemoryTranscriptRepository(),
-        interviewer_factory=interviewer_factory or _scripted_interviewer("Q1?", "Q2?", "Q3?"),
+        interviewer_factory=interviewer_factory
+        or _scripted_interviewer("Q1?", "Q2?", "Q3?"),
     )
 
 
@@ -103,20 +124,30 @@ async def _answer_intro(service, session_id, text="Hi, nice to meet you."):
 
 def _job_payload(job_id="job_http"):
     return {
-        "job_id": job_id, "title": "Backend Engineer", "description": "Test role",
-        "competencies": [{"name": "Python", "weight": 0.5}, {"name": "SQL", "weight": 0.5}],
+        "job_id": job_id,
+        "title": "Backend Engineer",
+        "description": "Test role",
+        "competencies": [
+            {"name": "Python", "weight": 0.5},
+            {"name": "SQL", "weight": 0.5},
+        ],
     }
 
 
 def _resume_payload(candidate_id="cand_http"):
-    return {"candidate_id": candidate_id, "candidate_name": "Test Candidate",
-            "skills": ["Python", "SQL"]}
+    return {
+        "candidate_id": candidate_id,
+        "candidate_name": "Test Candidate",
+        "skills": ["Python", "SQL"],
+    }
 
 
 def _create_payload(candidate_id="cand_http", job_id="job_http", **extra):
     payload = {
-        "candidate_id": candidate_id, "job_id": job_id,
-        "job_description": _job_payload(job_id), "parsed_resume": _resume_payload(candidate_id),
+        "candidate_id": candidate_id,
+        "job_id": job_id,
+        "job_description": _job_payload(job_id),
+        "parsed_resume": _resume_payload(candidate_id),
     }
     payload.update(extra)
     return payload
@@ -181,13 +212,16 @@ def _simulate_restart(app) -> None:
 # 1/4. Session creation persistence - full state, not just a summary
 # ---------------------------------------------------------------------------
 
+
 class TestSessionCreationPersistence:
     @pytest.mark.asyncio
     async def test_created_session_record_embeds_full_state_and_snapshot(self):
         sessions = InMemorySessionRepository()
         service = _service(sessions=sessions)
         session_id, runner = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
         )
 
         record = await sessions.get(session_id)
@@ -206,20 +240,26 @@ class TestSessionCreationPersistence:
         sessions = InMemorySessionRepository()
         service = _service(sessions=sessions)
         session_id, runner = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
         )
         await _answer_intro(service, session_id)
         await service.submit_answer(session_id, "A detailed answer about Python.")
 
         record = await sessions.get(session_id)
         assert len(record.state.exchanges) == 2
-        assert record.state.exchanges[1][1].answer_text == "A detailed answer about Python."
+        assert (
+            record.state.exchanges[1][1].answer_text
+            == "A detailed answer about Python."
+        )
         assert record.questions_answered == 1
 
 
 # ---------------------------------------------------------------------------
 # 2/3/14. Session retrieval, restoration/recovery, registry vs persisted state
 # ---------------------------------------------------------------------------
+
 
 class TestSessionRestoration:
     @pytest.mark.asyncio
@@ -228,7 +268,9 @@ class TestSessionRestoration:
         registry = SessionRegistry()
         service = _service(registry=registry, sessions=sessions)
         session_id, original_runner = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
         )
         await _answer_intro(service, session_id)
         await service.submit_answer(session_id, "First answer.")
@@ -252,33 +294,48 @@ class TestSessionRestoration:
         sessions = InMemorySessionRepository()
         service = _service(registry=SessionRegistry(), sessions=sessions)
         session_id, _ = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
             max_questions=3,
         )
         await _answer_intro(service, session_id)
         await service.submit_answer(session_id, "Answer one.")
 
         restored_service = _service(registry=SessionRegistry(), sessions=sessions)
-        result = await restored_service.submit_answer(session_id, "Answer two, after restart.")
+        result = await restored_service.submit_answer(
+            session_id, "Answer two, after restart."
+        )
 
-        assert result.question.question_text != "Q1?"  # answered the SECOND question, not a new "first"
+        assert (
+            result.question.question_text != "Q1?"
+        )  # answered the SECOND question, not a new "first"
         record = await sessions.get(session_id)
         assert record.state.questions_answered == 2
         assert [a.answer_text for _, a in record.state.exchanges] == [
             "Hi, nice to meet you.",
-            "Answer one.", "Answer two, after restart.",
+            "Answer one.",
+            "Answer two, after restart.",
         ]
 
     @pytest.mark.asyncio
-    async def test_get_runner_restores_a_sealed_session_and_rebuilds_its_transcript(self):
+    async def test_get_runner_restores_a_sealed_session_and_rebuilds_its_transcript(
+        self,
+    ):
         """Step 7/8: a SEALED session must be restorable too (e.g. so a
         client can still GET it, or so a failed transcript write can still
         be retried) - and `_seal()` (unmodified) is what rebuilds the
         transcript, not a second implementation."""
         sessions = InMemorySessionRepository()
-        service = _service(registry=SessionRegistry(), sessions=sessions, interviewer_factory=_scripted_interviewer("Q1?"))
+        service = _service(
+            registry=SessionRegistry(),
+            sessions=sessions,
+            interviewer_factory=_scripted_interviewer("Q1?"),
+        )
         session_id, runner = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
             max_questions=1,
         )
         await _answer_intro(service, session_id)
@@ -305,7 +362,9 @@ class TestSessionRestoration:
         original_job = _job({"Python": 1.0})
         service = _service(registry=SessionRegistry(), sessions=sessions)
         session_id, _ = await service.create_session(
-            job_description=original_job, parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=original_job,
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
         )
 
         restored_service = _service(registry=SessionRegistry(), sessions=sessions)
@@ -314,7 +373,9 @@ class TestSessionRestoration:
         assert restored.job_description == original_job
 
     @pytest.mark.asyncio
-    async def test_unknown_session_id_is_still_not_found_after_restoration_is_added(self):
+    async def test_unknown_session_id_is_still_not_found_after_restoration_is_added(
+        self,
+    ):
         service = _service()
         with pytest.raises(SessionNotFoundError):
             await service.get_runner("never-existed")
@@ -327,9 +388,14 @@ class TestSessionRestoration:
         from repositories.interfaces import SessionRecord
 
         sessions = InMemorySessionRepository()
-        await sessions.save(SessionRecord(
-            session_id="bare", candidate_id="c1", job_id="j1", status=SessionStatus.ACTIVE,
-        ))
+        await sessions.save(
+            SessionRecord(
+                session_id="bare",
+                candidate_id="c1",
+                job_id="j1",
+                status=SessionStatus.ACTIVE,
+            )
+        )
         service = _service(sessions=sessions)
         with pytest.raises(SessionNotFoundError):
             await service.get_runner("bare")
@@ -344,7 +410,9 @@ class TestSessionRestoration:
         sessions = InMemorySessionRepository()
         service = _service(registry=registry, sessions=sessions)
         session_id, live_runner = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
         )
 
         resolved = await service.get_runner(session_id)
@@ -355,6 +423,7 @@ class TestSessionRestoration:
 # 12/13. FAILED-state persistence (a genuine Chunk-1 gap this chunk closes)
 # ---------------------------------------------------------------------------
 
+
 class TestFailedStatePersistence:
     @pytest.mark.asyncio
     async def test_a_failed_evaluation_persists_the_failed_status(self):
@@ -363,17 +432,30 @@ class TestFailedStatePersistence:
         in storage. Now the transition is captured before the exception
         propagates."""
         sessions = InMemorySessionRepository()
-        broken_interviewer = lambda: InterviewerAgent(
-            llm_provider=ScriptedLLMProvider(script=[_intro_json(), _question_json("Q1?"), RuntimeError("LLM exploded")])
-        )
+
+        def broken_interviewer():
+            return InterviewerAgent(
+                llm_provider=ScriptedLLMProvider(
+                    script=[
+                        _intro_json(),
+                        _question_json("Q1?"),
+                        RuntimeError("LLM exploded"),
+                    ]
+                )
+            )
+
         service = _service(sessions=sessions, interviewer_factory=broken_interviewer)
         session_id, runner = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
         )
         await _answer_intro(service, session_id)
 
         with pytest.raises(InterviewSessionError):
-            await service.submit_answer(session_id, "This answer's evaluation will fail.")
+            await service.submit_answer(
+                session_id, "This answer's evaluation will fail."
+            )
 
         assert runner.status == SessionStatus.FAILED
         record = await sessions.get(session_id)
@@ -384,6 +466,7 @@ class TestFailedStatePersistence:
 # 9. Application -> Interview linkage on the persisted record
 # ---------------------------------------------------------------------------
 
+
 class TestApplicationLinkagePersistence:
     @pytest.mark.asyncio
     async def test_application_id_is_stored_and_survives_every_later_save(self):
@@ -391,9 +474,13 @@ class TestApplicationLinkagePersistence:
         knows nothing about applications, so a naive re-save on every turn
         would silently reset application_id back to None."""
         sessions = InMemorySessionRepository()
-        service = _service(sessions=sessions, interviewer_factory=_scripted_interviewer("Q1?", "Q2?"))
+        service = _service(
+            sessions=sessions, interviewer_factory=_scripted_interviewer("Q1?", "Q2?")
+        )
         session_id, _ = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
             application_id="app_xyz",
         )
         assert (await sessions.get(session_id)).application_id == "app_xyz"
@@ -406,7 +493,9 @@ class TestApplicationLinkagePersistence:
         sessions = InMemorySessionRepository()
         service = _service(sessions=sessions)
         session_id, _ = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
         )
         assert (await sessions.get(session_id)).application_id is None
 
@@ -414,6 +503,7 @@ class TestApplicationLinkagePersistence:
 # ---------------------------------------------------------------------------
 # 6. Voice-answer persistence and restoration
 # ---------------------------------------------------------------------------
+
 
 class TestVoiceAnswerPersistence:
     @pytest.mark.asyncio
@@ -424,7 +514,9 @@ class TestVoiceAnswerPersistence:
         sessions = InMemorySessionRepository()
         service = _service(sessions=sessions)
         session_id, runner = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
         )
         # Simulate what utils/voice_turn.py already does: call the runner's
         # OWN submit_answer directly (voice orchestration, unmodified),
@@ -442,7 +534,9 @@ class TestVoiceAnswerPersistence:
         sessions = InMemorySessionRepository()
         service = _service(registry=SessionRegistry(), sessions=sessions)
         session_id, runner = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
         )
         await runner.submit_answer("Hi, nice to meet you.")
         await runner.submit_answer("Spoken answer.")
@@ -457,9 +551,12 @@ class TestVoiceAnswerPersistence:
 # 7/8. Transcript persistence, failure, and retry - including after restart
 # ---------------------------------------------------------------------------
 
+
 class TestTranscriptPersistenceAcrossRestart:
     @pytest.mark.asyncio
-    async def test_retry_after_restart_recovers_a_transcript_write_that_failed_live(self):
+    async def test_retry_after_restart_recovers_a_transcript_write_that_failed_live(
+        self,
+    ):
         """The strongest version of Chunk 1's retry guarantee: even if the
         ORIGINAL process crashed before a retry could happen, a fresh
         process can still recover the transcript, because the full
@@ -468,11 +565,14 @@ class TestTranscriptPersistenceAcrossRestart:
         sessions = InMemorySessionRepository()
         transcripts = InMemoryTranscriptRepository()
         service = _service(
-            sessions=sessions, transcripts=transcripts,
+            sessions=sessions,
+            transcripts=transcripts,
             interviewer_factory=_scripted_interviewer("Q1?"),
         )
         session_id, runner = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
             max_questions=1,
         )
         await _answer_intro(service, session_id)
@@ -483,15 +583,21 @@ class TestTranscriptPersistenceAcrossRestart:
         transcripts.save = broken_save  # type: ignore[assignment]
         await service.submit_answer(session_id, "The only answer.")
         assert runner.status == SessionStatus.SEALED
-        assert await transcripts.get(runner.interview_id) is None  # write failed, as expected
+        assert (
+            await transcripts.get(runner.interview_id) is None
+        )  # write failed, as expected
 
         # "Restart": fresh registry, repository recovers, and this is a
         # brand-new InterviewService (no in-memory knowledge of the failure).
         transcripts.save = InMemoryTranscriptRepository.save.__get__(transcripts)
-        restored_service = _service(registry=SessionRegistry(), sessions=sessions, transcripts=transcripts)
+        restored_service = _service(
+            registry=SessionRegistry(), sessions=sessions, transcripts=transcripts
+        )
         restored = await restored_service.get_runner(session_id)
 
-        recovered = await restored_service.retry_transcript_persistence(session_id, restored)
+        recovered = await restored_service.retry_transcript_persistence(
+            session_id, restored
+        )
         assert recovered is True
         stored = await transcripts.get(runner.interview_id)
         assert stored is not None and stored.is_sealed is True
@@ -502,6 +608,7 @@ class TestTranscriptPersistenceAcrossRestart:
 # 11/15. Concurrency: duplicate finish, submit-vs-finish race, restore race
 # ---------------------------------------------------------------------------
 
+
 class TestConcurrency:
     @pytest.mark.asyncio
     async def test_two_concurrent_finish_requests_seal_exactly_once(self):
@@ -511,7 +618,9 @@ class TestConcurrency:
         interviewer_factory = _scripted_interviewer("Q1?", "Q2?", hang_seconds=0.02)
         service = _service(interviewer_factory=interviewer_factory)
         session_id, runner = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
         )
 
         results = await asyncio.gather(
@@ -542,7 +651,9 @@ class TestConcurrency:
         interviewer_factory = _scripted_interviewer("Q1?", "Q2?", hang_seconds=0.02)
         service = _service(interviewer_factory=interviewer_factory)
         session_id, runner = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
         )
 
         results = await asyncio.gather(
@@ -567,7 +678,9 @@ class TestConcurrency:
         assert runner.get_transcript().is_sealed is True
 
     @pytest.mark.asyncio
-    async def test_concurrent_restoration_of_the_same_session_converges_on_one_runner(self):
+    async def test_concurrent_restoration_of_the_same_session_converges_on_one_runner(
+        self,
+    ):
         """SessionRegistry.restore_session must never let two concurrent
         rehydrations both win - exactly one canonical runner object per
         session_id, or the runner's own concurrency guarantees (its lock,
@@ -576,7 +689,9 @@ class TestConcurrency:
         sessions = InMemorySessionRepository()
         service = _service(sessions=sessions)
         session_id, _ = await service.create_session(
-            job_description=_job(), parsed_resume=_resume(), candidate_id="cand_persist",
+            job_description=_job(),
+            parsed_resume=_resume(),
+            candidate_id="cand_persist",
         )
 
         fresh_registry = SessionRegistry()
@@ -584,7 +699,8 @@ class TestConcurrency:
         service_b = _service(registry=fresh_registry, sessions=sessions)
 
         runner_a, runner_b = await asyncio.gather(
-            service_a.get_runner(session_id), service_b.get_runner(session_id),
+            service_a.get_runner(session_id),
+            service_b.get_runner(session_id),
         )
         assert runner_a is runner_b
 
@@ -593,23 +709,32 @@ class TestConcurrency:
 # 16. Existing API compatibility - the documented routes, unchanged
 # ---------------------------------------------------------------------------
 
+
 class TestExistingApiCompatibility:
     def test_full_session_lifecycle_through_the_http_api_is_unaffected(self, client):
-        created = client.post("/sessions", json=_create_payload(job_id="job_compat", candidate_id="cand_compat"))
+        created = client.post(
+            "/sessions",
+            json=_create_payload(job_id="job_compat", candidate_id="cand_compat"),
+        )
         assert created.status_code == 201
         sid = created.json()["session_id"]
 
         state = client.get(f"/sessions/{sid}")
         assert state.status_code == 200
 
-        answer = client.post(f"/sessions/{sid}/answers", json={"answer_text": "An answer."})
+        answer = client.post(
+            f"/sessions/{sid}/answers", json={"answer_text": "An answer."}
+        )
         assert answer.status_code == 200
 
         finish = client.post(f"/sessions/{sid}/finish")
         assert finish.status_code in (200, 409)  # 409 if it had already auto-sealed
 
     def test_get_after_simulated_restart_returns_the_same_session(self, client, app):
-        created = client.post("/sessions", json=_create_payload(job_id="job_compat2", candidate_id="cand_compat2"))
+        created = client.post(
+            "/sessions",
+            json=_create_payload(job_id="job_compat2", candidate_id="cand_compat2"),
+        )
         sid = created.json()["session_id"]
 
         _simulate_restart(app)
@@ -618,19 +743,28 @@ class TestExistingApiCompatibility:
         assert state.status_code == 200
         assert state.json()["session_id"] == sid
 
-    def test_answers_after_simulated_restart_continue_the_same_interview(self, client, app):
+    def test_answers_after_simulated_restart_continue_the_same_interview(
+        self, client, app
+    ):
         app.state.interviewer_factory = _scripted_interviewer("Q1?", "Q2?", "Q3?")
         created = client.post(
             "/sessions",
-            json=_create_payload(job_id="job_compat3", candidate_id="cand_compat3", max_questions=3),
+            json=_create_payload(
+                job_id="job_compat3", candidate_id="cand_compat3", max_questions=3
+            ),
         )
         sid = created.json()["session_id"]
-        client.post(f"/sessions/{sid}/answers", json={"answer_text": "Hi, nice to meet you."})
+        client.post(
+            f"/sessions/{sid}/answers", json={"answer_text": "Hi, nice to meet you."}
+        )
         client.post(f"/sessions/{sid}/answers", json={"answer_text": "First answer."})
 
         _simulate_restart(app)
 
-        second = client.post(f"/sessions/{sid}/answers", json={"answer_text": "Second answer, after restart."})
+        second = client.post(
+            f"/sessions/{sid}/answers",
+            json={"answer_text": "Second answer, after restart."},
+        )
         assert second.status_code == 200
         state = client.get(f"/sessions/{sid}").json()
         assert state["progress"]["questions_answered"] == 2
@@ -643,6 +777,9 @@ class TestExistingApiCompatibility:
     def test_application_bridge_from_chunk_2_is_unaffected(self, client):
         """CreateSessionResponse.application_id stays None when omitted -
         Chunk 3 adds no new required field to the request or response."""
-        created = client.post("/sessions", json=_create_payload(job_id="job_compat4", candidate_id="cand_compat4"))
+        created = client.post(
+            "/sessions",
+            json=_create_payload(job_id="job_compat4", candidate_id="cand_compat4"),
+        )
         assert created.status_code == 201
         assert created.json()["application_id"] is None

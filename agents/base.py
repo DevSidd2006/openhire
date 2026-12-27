@@ -1,20 +1,20 @@
 """
 Base agent class for all evaluation agents.
 """
+
 import asyncio
 import uuid
 from abc import ABC, abstractmethod
-from typing import Any, Callable, Dict, Optional, TypeVar
 from datetime import datetime
-import json
+from typing import Any, Callable, Dict, Optional, TypeVar
 
 from pydantic import ValidationError
 
-from utils.logging import get_logger
-from schemas.audit import AuditLog
-from providers import get_llm_provider, LLMProvider
-from providers.base import LLMPermanentError, LLMTransientError
 from config.settings import MAX_RETRIES, TIMEOUT_SECONDS
+from providers import LLMProvider, get_llm_provider
+from providers.base import LLMPermanentError, LLMTransientError
+from schemas.audit import AuditLog
+from utils.logging import get_logger
 
 T = TypeVar("T")
 
@@ -43,7 +43,7 @@ class BaseAgent(ABC):
         self.logger = get_logger(f"agent.{name}")
 
     @abstractmethod
-    async def execute(self, **kwargs) -> Dict[str, Any]:
+    async def execute(self, *args: Any, **kwargs: Any) -> Dict[str, Any]:
         """Execute agent logic. Must be implemented by subclasses."""
         pass
 
@@ -63,12 +63,16 @@ class BaseAgent(ABC):
             result = await self.execute(**kwargs)
 
             end_time = datetime.now().isoformat()
-            duration = (datetime.fromisoformat(end_time) - datetime.fromisoformat(start_time)).total_seconds()
+            duration = (
+                datetime.fromisoformat(end_time) - datetime.fromisoformat(start_time)
+            ).total_seconds()
 
             audit_log.status = "success"
             audit_log.end_time = end_time
             audit_log.duration_seconds = duration
-            audit_log.output_keys = list(result.keys()) if isinstance(result, dict) else []
+            audit_log.output_keys = (
+                list(result.keys()) if isinstance(result, dict) else []
+            )
             audit_log.input_keys = list(kwargs.keys())
 
             self.logger.info(f"Completed successfully in {duration:.2f}s")
@@ -77,7 +81,9 @@ class BaseAgent(ABC):
         except Exception as e:
             self.logger.error(f"Execution failed: {str(e)}", exc_info=True)
             end_time = datetime.now().isoformat()
-            duration = (datetime.fromisoformat(end_time) - datetime.fromisoformat(start_time)).total_seconds()
+            duration = (
+                datetime.fromisoformat(end_time) - datetime.fromisoformat(start_time)
+            ).total_seconds()
 
             audit_log.status = "failed"
             audit_log.end_time = end_time
@@ -96,7 +102,11 @@ class BaseAgent(ABC):
     ) -> str:
         """Call LLM to generate text, with timeout + retry (P0-6)."""
         return await self._call_with_retry(
-            self.llm_provider.generate, prompt, max_retries=max_retries, timeout_seconds=timeout_seconds, **kwargs
+            self.llm_provider.generate,
+            prompt,
+            max_retries=max_retries,
+            timeout_seconds=timeout_seconds,
+            **kwargs,
         )
 
     async def call_llm_structured(
@@ -124,6 +134,7 @@ class BaseAgent(ABC):
         the validated model instance (not the raw dict) is returned. Without
         `validate`, behavior is unchanged: the raw dict is returned as-is.
         """
+
         async def _generate_and_validate(*a, **kw):
             raw = await self.llm_provider.generate_structured(*a, **kw)
             if validate is None:
@@ -176,7 +187,9 @@ class BaseAgent(ABC):
         last_error: Optional[Exception] = None
         for attempt in range(1, retries + 1):
             try:
-                return await asyncio.wait_for(provider_fn(*args, **kwargs), timeout=timeout)
+                return await asyncio.wait_for(
+                    provider_fn(*args, **kwargs), timeout=timeout
+                )
             except asyncio.TimeoutError as e:
                 last_error = e
                 self.logger.warning(
@@ -207,8 +220,9 @@ class BaseAgent(ABC):
     def load_prompt(self, filename: str) -> str:
         """Load prompt template from file."""
         from config.settings import PROMPTS_DIR
+
         prompt_file = PROMPTS_DIR / filename
         if not prompt_file.exists():
             raise FileNotFoundError(f"Prompt file not found: {prompt_file}")
-        with open(prompt_file, 'r') as f:
+        with open(prompt_file, "r") as f:
             return f.read()

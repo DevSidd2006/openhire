@@ -11,10 +11,10 @@ as absent rather than disguised as a low score; and keyword stuffing fails,
 because a bare skills line cannot support a Proficient-or-above anchor that
 requires demonstrated application.
 """
+
 from __future__ import annotations
 
 from typing import Set
-
 
 from schemas.rubric import CompetencyVerdict, EvidenceSufficiency
 

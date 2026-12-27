@@ -2,6 +2,7 @@
 provider explicitly (not via the ContextVar, which does not exist by the
 time a background-scheduled evaluation runs — see core/llm_context.py's
 docstring on 'the boundary, stated plainly')."""
+
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -19,11 +20,13 @@ async def test_resolve_llm_provider_for_job_returns_recruiter_credential_when_sa
     from services.evaluation_service import _resolve_llm_provider_for_job
 
     job_repo = InMemoryJobRepository()
-    await job_repo.save(JobRecord(
-        job_id="job_1",
-        job=JobDescription(job_id="job_1", title="t", description="d"),
-        created_by_user_id="user_recruiter_1",
-    ))
+    await job_repo.save(
+        JobRecord(
+            job_id="job_1",
+            job=JobDescription(job_id="job_1", title="t", description="d"),
+            created_by_user_id="user_recruiter_1",
+        )
+    )
     credential_repo = InMemoryLLMCredentialRepository()
     credential_service = LLMCredentialService(
         credential_repository=credential_repo, encryption_key=_ENCRYPTION_KEY
@@ -37,7 +40,9 @@ async def test_resolve_llm_provider_for_job_returns_recruiter_credential_when_sa
         )
 
     provider = await _resolve_llm_provider_for_job(
-        job_id="job_1", job_repository=job_repo, llm_credential_service=credential_service
+        job_id="job_1",
+        job_repository=job_repo,
+        llm_credential_service=credential_service,
     )
     assert provider is not None
 
@@ -47,16 +52,21 @@ async def test_resolve_llm_provider_for_job_returns_none_when_recruiter_has_no_c
     from services.evaluation_service import _resolve_llm_provider_for_job
 
     job_repo = InMemoryJobRepository()
-    await job_repo.save(JobRecord(
-        job_id="job_2",
-        job=JobDescription(job_id="job_2", title="t", description="d"),
-        created_by_user_id="user_recruiter_2",
-    ))
+    await job_repo.save(
+        JobRecord(
+            job_id="job_2",
+            job=JobDescription(job_id="job_2", title="t", description="d"),
+            created_by_user_id="user_recruiter_2",
+        )
+    )
     credential_service = LLMCredentialService(
-        credential_repository=InMemoryLLMCredentialRepository(), encryption_key=_ENCRYPTION_KEY
+        credential_repository=InMemoryLLMCredentialRepository(),
+        encryption_key=_ENCRYPTION_KEY,
     )
     provider = await _resolve_llm_provider_for_job(
-        job_id="job_2", job_repository=job_repo, llm_credential_service=credential_service
+        job_id="job_2",
+        job_repository=job_repo,
+        llm_credential_service=credential_service,
     )
     assert provider is None
 
@@ -78,9 +88,12 @@ async def test_resolve_llm_provider_for_job_returns_none_for_unknown_job():
 
     job_repo = InMemoryJobRepository()
     credential_service = LLMCredentialService(
-        credential_repository=InMemoryLLMCredentialRepository(), encryption_key=_ENCRYPTION_KEY
+        credential_repository=InMemoryLLMCredentialRepository(),
+        encryption_key=_ENCRYPTION_KEY,
     )
     provider = await _resolve_llm_provider_for_job(
-        job_id="job_nonexistent", job_repository=job_repo, llm_credential_service=credential_service
+        job_id="job_nonexistent",
+        job_repository=job_repo,
+        llm_credential_service=credential_service,
     )
     assert provider is None

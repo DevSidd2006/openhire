@@ -28,6 +28,7 @@ existing matching/shortlisting code already justify. `matching_score` reuses
 representation); `session_id` is the bridge to the existing, unmodified
 `/sessions` API from Chunk 1.
 """
+
 from __future__ import annotations
 
 from datetime import datetime, timezone

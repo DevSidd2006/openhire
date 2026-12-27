@@ -65,6 +65,7 @@ as a non-fatal `warning` on the job; the evaluation still COMPLETES with a
 real report, exactly as `node_generate_reports` already tolerates a missing
 bias_audit/integrity_evaluation/resume_audits for any candidate.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -166,7 +167,9 @@ async def _resolve_llm_provider_for_job(
     job_record = await job_repository.get(job_id)
     if job_record is None or not job_record.created_by_user_id:
         return None
-    return await llm_credential_service.resolve_provider_for_user(job_record.created_by_user_id)
+    return await llm_credential_service.resolve_provider_for_user(
+        job_record.created_by_user_id
+    )
 
 
 class EvaluationService:
@@ -273,18 +276,26 @@ class EvaluationService:
             # session's evaluation - return their job, schedule nothing.
             logger.info(
                 "evaluation already exists for session, not re-triggering",
-                extra=log_context(event="evaluation_trigger_deduplicated",
-                                  session_id=session_id, evaluation_id=job.evaluation_id,
-                                  status=job.status.value),
+                extra=log_context(
+                    event="evaluation_trigger_deduplicated",
+                    session_id=session_id,
+                    evaluation_id=job.evaluation_id,
+                    status=job.status.value,
+                ),
             )
             return job
 
         logger.info(
             "evaluation job created and scheduled",
-            extra=log_context(event="evaluation_created", session_id=session_id,
-                              evaluation_id=job.evaluation_id),
+            extra=log_context(
+                event="evaluation_created",
+                session_id=session_id,
+                evaluation_id=job.evaluation_id,
+            ),
         )
-        self._dispatcher.schedule(job.evaluation_id, lambda: self._run(job.evaluation_id))
+        self._dispatcher.schedule(
+            job.evaluation_id, lambda: self._run(job.evaluation_id)
+        )
         return job
 
     async def retry_evaluation(self, evaluation_id: str) -> EvaluationJob:
@@ -308,10 +319,16 @@ class EvaluationService:
                 internal_detail=f"evaluation_id={evaluation_id!r} status={job.status.value!r}",
             )
 
-        reset = job.model_copy(update={
-            "status": EvaluationStatus.PENDING, "error": None, "warnings": [],
-            "result": None, "started_at": None, "completed_at": None,
-        })
+        reset = job.model_copy(
+            update={
+                "status": EvaluationStatus.PENDING,
+                "error": None,
+                "warnings": [],
+                "result": None,
+                "started_at": None,
+                "completed_at": None,
+            }
+        )
         stored = await self._evaluations.save(reset)
         logger.info(
             "evaluation retry scheduled",
@@ -333,7 +350,9 @@ class EvaluationService:
             )
         return job
 
-    async def get_evaluation_for_session(self, session_id: str) -> Optional[EvaluationJob]:
+    async def get_evaluation_for_session(
+        self, session_id: str
+    ) -> Optional[EvaluationJob]:
         """None means "not triggered yet" - a normal, valid state (the
         interview may still be in progress, or its transcript may not have
         persisted yet), not an error. Distinct from `get_evaluation`, which
@@ -357,12 +376,17 @@ class EvaluationService:
         if job is None:
             logger.error(
                 "PERSISTENCE_FAILURE evaluation job vanished before it could run",
-                extra=log_context(event="evaluation_missing", evaluation_id=evaluation_id),
+                extra=log_context(
+                    event="evaluation_missing", evaluation_id=evaluation_id
+                ),
             )
             return
 
         running = job.model_copy(
-            update={"status": EvaluationStatus.RUNNING, "started_at": datetime.now(timezone.utc)}
+            update={
+                "status": EvaluationStatus.RUNNING,
+                "started_at": datetime.now(timezone.utc),
+            }
         )
         await self._evaluations.save(running)
 
@@ -375,7 +399,10 @@ class EvaluationService:
             matching_score = await self._resolve_matching_score(running)
 
             if session_record is None or transcript is None:
-                await self._finish_failed(running, "session record or transcript disappeared before evaluation ran")
+                await self._finish_failed(
+                    running,
+                    "session record or transcript disappeared before evaluation ran",
+                )
                 return
             if matching_score is None:
                 await self._finish_failed(
@@ -390,7 +417,9 @@ class EvaluationService:
                 job_repository=self._jobs,
                 llm_credential_service=self._llm_credential_service,
             )
-            token = set_context_provider(job_provider) if job_provider is not None else None
+            token = (
+                set_context_provider(job_provider) if job_provider is not None else None
+            )
             try:
                 report, warnings, fatal_reason = await self._run_agents(
                     job_description=session_record.job_description,
@@ -407,41 +436,57 @@ class EvaluationService:
                 await self._finish_failed(running, fatal_reason, warnings=warnings)
                 return
 
-            completed = running.model_copy(update={
-                "status": EvaluationStatus.COMPLETED,
-                "result": report,
-                "warnings": warnings,
-                "error": None,
-                "completed_at": datetime.now(timezone.utc),
-            })
+            completed = running.model_copy(
+                update={
+                    "status": EvaluationStatus.COMPLETED,
+                    "result": report,
+                    "warnings": warnings,
+                    "error": None,
+                    "completed_at": datetime.now(timezone.utc),
+                }
+            )
             await self._evaluations.save(completed)
             logger.info(
                 "evaluation completed",
-                extra=log_context(event="evaluation_completed", evaluation_id=evaluation_id,
-                                  warning_count=len(warnings)),
+                extra=log_context(
+                    event="evaluation_completed",
+                    evaluation_id=evaluation_id,
+                    warning_count=len(warnings),
+                ),
             )
         except Exception as exc:  # noqa: BLE001 - a background task must never raise
             await self._finish_failed(running, str(exc), unexpected=True)
 
     async def _finish_failed(
-        self, job: EvaluationJob, reason: str, *, warnings: Optional[List[str]] = None, unexpected: bool = False,
+        self,
+        job: EvaluationJob,
+        reason: str,
+        *,
+        warnings: Optional[List[str]] = None,
+        unexpected: bool = False,
     ) -> None:
-        failed = job.model_copy(update={
-            "status": EvaluationStatus.FAILED,
-            "error": reason,
-            "warnings": warnings or [],
-            "completed_at": datetime.now(timezone.utc),
-        })
+        failed = job.model_copy(
+            update={
+                "status": EvaluationStatus.FAILED,
+                "error": reason,
+                "warnings": warnings or [],
+                "completed_at": datetime.now(timezone.utc),
+            }
+        )
         await self._evaluations.save(failed)
         log = logger.error if unexpected else logger.warning
         log(
             "evaluation failed: %s",
             reason,
             exc_info=unexpected,
-            extra=log_context(event="evaluation_failed", evaluation_id=job.evaluation_id),
+            extra=log_context(
+                event="evaluation_failed", evaluation_id=job.evaluation_id
+            ),
         )
 
-    async def _resolve_matching_score(self, job: EvaluationJob) -> Optional[MatchingScore]:
+    async def _resolve_matching_score(
+        self, job: EvaluationJob
+    ) -> Optional[MatchingScore]:
         if job.application_id is None:
             return None
         application = await self._applications.get(job.application_id)
@@ -483,64 +528,97 @@ class EvaluationService:
           stage 4 (after 3):     report_generator - node_generate_reports
         """
         technical_evaluator = (
-            self._agents.technical_evaluator() if self._agents.technical_evaluator
+            self._agents.technical_evaluator()
+            if self._agents.technical_evaluator
             else TechnicalEvaluatorAgent()
         )
         behavioral_evaluator = (
-            self._agents.behavioral_evaluator() if self._agents.behavioral_evaluator
+            self._agents.behavioral_evaluator()
+            if self._agents.behavioral_evaluator
             else BehavioralEvaluatorAgent()
         )
         resume_auditor = (
-            self._agents.resume_auditor() if self._agents.resume_auditor else ResumeAuditorAgent()
+            self._agents.resume_auditor()
+            if self._agents.resume_auditor
+            else ResumeAuditorAgent()
         )
         integrity_agent = (
             self._agents.integrity() if self._agents.integrity else IntegrityAgent()
         )
         bias_checker = (
-            self._agents.bias_checker() if self._agents.bias_checker else BiasCheckerAgent()
+            self._agents.bias_checker()
+            if self._agents.bias_checker
+            else BiasCheckerAgent()
         )
-        scoring_agent = self._agents.scoring() if self._agents.scoring else ScoringAgent()
+        scoring_agent = (
+            self._agents.scoring() if self._agents.scoring else ScoringAgent()
+        )
         report_generator = (
-            self._agents.report_generator() if self._agents.report_generator
+            self._agents.report_generator()
+            if self._agents.report_generator
             else ReportGeneratorAgent()
         )
 
         warnings: List[str] = []
 
         # -- stage 1: concurrent, matches node_run_parallel_evaluations ---
-        technical_result, behavioral_result, resume_audit_result, integrity_result = await asyncio.gather(
-            technical_evaluator.run(
-                run_id=run_id, job_description=job_description, parsed_resume=parsed_resume,
-                interview_transcript=transcript,
-            ),
-            behavioral_evaluator.run(
-                run_id=run_id, job_description=job_description, parsed_resume=parsed_resume,
-                interview_transcript=transcript,
-            ),
-            resume_auditor.run(
-                run_id=run_id, parsed_resume=parsed_resume, interview_transcript=transcript,
-            ),
-            integrity_agent.run(
-                run_id=run_id, parsed_resume=parsed_resume, interview_transcript=transcript,
-            ),
+        technical_result, behavioral_result, resume_audit_result, integrity_result = (
+            await asyncio.gather(
+                technical_evaluator.run(
+                    run_id=run_id,
+                    job_description=job_description,
+                    parsed_resume=parsed_resume,
+                    interview_transcript=transcript,
+                ),
+                behavioral_evaluator.run(
+                    run_id=run_id,
+                    job_description=job_description,
+                    parsed_resume=parsed_resume,
+                    interview_transcript=transcript,
+                ),
+                resume_auditor.run(
+                    run_id=run_id,
+                    parsed_resume=parsed_resume,
+                    interview_transcript=transcript,
+                ),
+                integrity_agent.run(
+                    run_id=run_id,
+                    parsed_resume=parsed_resume,
+                    interview_transcript=transcript,
+                ),
+            )
         )
 
-        technical_evaluation: Optional[TechnicalEvaluation] = _unwrap(technical_result).get("technical_evaluation")
+        technical_evaluation: Optional[TechnicalEvaluation] = _unwrap(
+            technical_result
+        ).get("technical_evaluation")
         if technical_evaluation is None:
-            return None, warnings, (
-                f"technical evaluation failed: "
-                f"{_agent_error(technical_result, _unwrap(technical_result))}"
+            return (
+                None,
+                warnings,
+                (
+                    f"technical evaluation failed: "
+                    f"{_agent_error(technical_result, _unwrap(technical_result))}"
+                ),
             )
 
-        behavioral_evaluation: Optional[BehavioralEvaluation] = _unwrap(behavioral_result).get("behavioral_evaluation")
+        behavioral_evaluation: Optional[BehavioralEvaluation] = _unwrap(
+            behavioral_result
+        ).get("behavioral_evaluation")
         if behavioral_evaluation is None:
-            return None, warnings, (
-                f"behavioral evaluation failed: "
-                f"{_agent_error(behavioral_result, _unwrap(behavioral_result))}"
+            return (
+                None,
+                warnings,
+                (
+                    f"behavioral evaluation failed: "
+                    f"{_agent_error(behavioral_result, _unwrap(behavioral_result))}"
+                ),
             )
 
         resume_audit_unwrapped = _unwrap(resume_audit_result)
-        claim_verifications: Optional[List[ClaimVerification]] = resume_audit_unwrapped.get("claim_verifications")
+        claim_verifications: Optional[List[ClaimVerification]] = (
+            resume_audit_unwrapped.get("claim_verifications")
+        )
         if claim_verifications is None:
             warnings.append(
                 f"resume audit failed (non-fatal): "
@@ -548,7 +626,9 @@ class EvaluationService:
             )
 
         integrity_unwrapped = _unwrap(integrity_result)
-        integrity_evaluation: Optional[IntegrityEvaluation] = integrity_unwrapped.get("integrity_evaluation")
+        integrity_evaluation: Optional[IntegrityEvaluation] = integrity_unwrapped.get(
+            "integrity_evaluation"
+        )
         if integrity_evaluation is None:
             warnings.append(
                 f"integrity check failed (non-fatal): "
@@ -557,7 +637,9 @@ class EvaluationService:
 
         # -- stage 2: matches node_run_bias_check --------------------------
         bias_result = await bias_checker.run(
-            run_id=run_id, candidate_id=candidate_id, job_id=job_description.job_id,
+            run_id=run_id,
+            candidate_id=candidate_id,
+            job_id=job_description.job_id,
             interview_transcript=transcript,
             technical_score=technical_evaluation.technical_score,
             behavioral_score=behavioral_evaluation.behavioral_score,
@@ -565,36 +647,58 @@ class EvaluationService:
             # evaluator-rationale text bias check audits (P0-5) - the exact
             # same evidence-section construction, not a reimplementation.
             evaluation_sections=_build_evaluation_sections(
-                technical_evaluation, behavioral_evaluation, claim_verifications, integrity_evaluation,
+                technical_evaluation,
+                behavioral_evaluation,
+                claim_verifications,
+                integrity_evaluation,
             ),
         )
         bias_unwrapped = _unwrap(bias_result)
         bias_audit: Optional[BiasAudit] = bias_unwrapped.get("bias_audit")
         if bias_audit is None:
-            warnings.append(f"bias check failed (non-fatal): {_agent_error(bias_result, bias_unwrapped)}")
+            warnings.append(
+                f"bias check failed (non-fatal): {_agent_error(bias_result, bias_unwrapped)}"
+            )
 
         # -- stage 3: matches node_score_candidates ------------------------
         scoring_result = await scoring_agent.run(
-            run_id=run_id, job_description=job_description,
-            technical_evaluation=technical_evaluation, behavioral_evaluation=behavioral_evaluation,
-            matching_score=matching_score, candidate_id=candidate_id,
+            run_id=run_id,
+            job_description=job_description,
+            technical_evaluation=technical_evaluation,
+            behavioral_evaluation=behavioral_evaluation,
+            matching_score=matching_score,
+            candidate_id=candidate_id,
         )
         scoring_unwrapped = _unwrap(scoring_result)
         candidate_scores = scoring_unwrapped.get("candidate_scores")
         if candidate_scores is None:
-            return None, warnings, f"scoring failed: {_agent_error(scoring_result, scoring_unwrapped)}"
+            return (
+                None,
+                warnings,
+                f"scoring failed: {_agent_error(scoring_result, scoring_unwrapped)}",
+            )
 
         # -- stage 4: matches node_generate_reports ------------------------
         report_result = await report_generator.run(
-            run_id=run_id, candidate_scores=candidate_scores, parsed_resume=parsed_resume,
-            technical_evaluation=technical_evaluation, behavioral_evaluation=behavioral_evaluation,
-            bias_audit=bias_audit, integrity_evaluation=integrity_evaluation,
+            run_id=run_id,
+            candidate_scores=candidate_scores,
+            parsed_resume=parsed_resume,
+            technical_evaluation=technical_evaluation,
+            behavioral_evaluation=behavioral_evaluation,
+            bias_audit=bias_audit,
+            integrity_evaluation=integrity_evaluation,
             resume_audits=claim_verifications,
         )
         report_unwrapped = _unwrap(report_result)
-        candidate_report: Optional[CandidateReport] = report_unwrapped.get("candidate_report")
+        candidate_report: Optional[CandidateReport] = report_unwrapped.get(
+            "candidate_report"
+        )
         if candidate_report is None:
-            return None, warnings, f"report generation failed: {_agent_error(report_result, report_unwrapped)}"
+            return (
+                None,
+                warnings,
+                f"report generation failed: {_agent_error(report_result, report_unwrapped)}",
+            )
 
         return candidate_report, warnings, None
 

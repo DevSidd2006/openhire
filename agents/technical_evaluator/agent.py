@@ -2,11 +2,12 @@
 Technical Evaluator Agent.
 Evaluates technical competencies from interview responses.
 """
-from typing import Any, Dict
+
 import uuid
+from typing import Any, Dict
 
 from agents.base import BaseAgent
-from schemas.evaluation import TechnicalEvaluation, CompetencyScore
+from schemas.evaluation import CompetencyScore, TechnicalEvaluation
 from schemas.interview import InterviewTranscript
 from schemas.job import JobDescription
 from schemas.llm_outputs import TechnicalEvaluationResult
@@ -25,7 +26,7 @@ class TechnicalEvaluatorAgent(BaseAgent):
         job_description: JobDescription,
         parsed_resume: ParsedResume,
         interview_transcript: InterviewTranscript,
-        **kwargs
+        **kwargs,
     ) -> Dict[str, Any]:
         """
         Evaluate technical competencies.
@@ -99,7 +100,9 @@ class TechnicalEvaluatorAgent(BaseAgent):
                         confidence=judgment.confidence,
                         evidence=[evidence_item] if evidence_item else [],
                         explanation=judgment.explanation or "Technical evaluation",
-                        evidence_status="supported" if evidence_item else "insufficient",
+                        evidence_status=(
+                            "supported" if evidence_item else "insufficient"
+                        ),
                     )
                 )
 

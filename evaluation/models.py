@@ -9,6 +9,7 @@ technical evaluator case needs a job/resume/transcript/simulated-LLM-script)
 and different check parameters - a fixed schema here would just become an
 untyped dict by another name for half of them anyway.
 """
+
 from enum import Enum
 from typing import Any, Dict, List, Optional
 
@@ -19,6 +20,7 @@ class EvaluationCase(BaseModel):
     """One golden-dataset case (P6 Phase 2). Loaded from
     evaluation/cases/<agent>.json - see evaluation/cases/README.md (in the
     module docstring of runner.py) for the file format."""
+
     case_id: str
     agent: str
     description: str
@@ -41,6 +43,7 @@ class Verdict(str, Enum):
     --max-calls budget was already exhausted. Deliberately distinct from
     FAIL/ERROR: a SKIPPED case says nothing about whether the agent/prompt
     is correct, and must never be counted toward a pass rate."""
+
     PASS = "pass"
     FAIL = "fail"
     ERROR = "error"
@@ -49,6 +52,7 @@ class Verdict(str, Enum):
 
 class MetricOutcome(BaseModel):
     """The result of one metric check within one case."""
+
     metric: str
     passed: bool
     detail: str = ""
@@ -56,6 +60,7 @@ class MetricOutcome(BaseModel):
 
 class EvaluationResult(BaseModel):
     """Result of running one EvaluationCase (P6 Phase 3)."""
+
     case_id: str
     agent: str
     verdict: Verdict

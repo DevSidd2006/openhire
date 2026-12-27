@@ -1,9 +1,10 @@
 """
 Logging utilities for the system.
 """
+
 import logging
 import sys
-from pathlib import Path
+
 from config.settings import DEBUG, OUTPUTS_DIR
 
 # Create logs directory

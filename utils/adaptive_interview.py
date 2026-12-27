@@ -17,19 +17,21 @@ never chooses WHICH competency to target, WHAT action to take, or WHETHER to
 finish - those are exactly the decisions NextQuestionDecision carries, and
 every one of them is produced and checked by the code below.
 """
+
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 from config.settings import MAX_FOLLOW_UPS_PER_COMPETENCY, MIN_CONFIDENCE_FOR_COVERAGE
-from schemas.evaluation import EvidenceItem
+from schemas.evaluation import EvidenceItem, EvidenceType
 from schemas.interview import (
     CompetencySignal,
     InterviewAnswer,
     InterviewQuestion,
     InterviewState,
     NextQuestionDecision,
+    QuestionAction,
 )
 from schemas.job import Competency, JobDescription
 from schemas.llm_outputs import AnswerEvaluationResult
@@ -91,12 +93,15 @@ def is_duplicate_question(question_text: str, state: InterviewState) -> bool:
     """True if `question_text` matches (after normalization) any question
     already asked in this interview."""
     normalized = normalize_question_text(question_text)
-    return any(normalized == normalize_question_text(t) for t in previously_asked_texts(state))
+    return any(
+        normalized == normalize_question_text(t) for t in previously_asked_texts(state)
+    )
 
 
 # ---------------------------------------------------------------------------
 # Competency prioritization (P3 Phase 6 / Phase 11)
 # ---------------------------------------------------------------------------
+
 
 def questions_asked_for_competency(state: InterviewState, competency: str) -> int:
     """Derived from `exchanges` (plus a pending `current_question`) rather
@@ -104,7 +109,10 @@ def questions_asked_for_competency(state: InterviewState, competency: str) -> in
     the actual question history (P3 Phase 2: avoid duplicating transcript
     data)."""
     count = sum(1 for q, _ in state.exchanges if q.competency == competency)
-    if state.current_question is not None and state.current_question.competency == competency:
+    if (
+        state.current_question is not None
+        and state.current_question.competency == competency
+    ):
         count += 1
     return count
 
@@ -162,7 +170,11 @@ def competency_priority(comp: Competency, state: InterviewState) -> float:
     (diversity - P3 Phase 6: "question diversity")."""
     asked = questions_asked_for_competency(state, comp.name)
     diversity_penalty = 0.05 * asked
-    score = comp.weight * _importance_multiplier(comp) * _uncertainty_factor(state, comp.name)
+    score = (
+        comp.weight
+        * _importance_multiplier(comp)
+        * _uncertainty_factor(state, comp.name)
+    )
     return max(0.0, score - diversity_penalty)
 
 
@@ -173,7 +185,9 @@ def is_competency_exhausted(state: InterviewState, competency: str) -> bool:
     return state.follow_up_counts.get(competency, 0) >= MAX_FOLLOW_UPS_PER_COMPETENCY
 
 
-def select_target_competency(state: InterviewState, job: JobDescription) -> Optional[str]:
+def select_target_competency(
+    state: InterviewState, job: JobDescription
+) -> Optional[str]:
     """Pick the single best competency to target next, or None if nothing
     remains worth asking about (every competency is either well-supported
     or has exhausted its follow-up budget while still insufficient).
@@ -181,7 +195,9 @@ def select_target_competency(state: InterviewState, job: JobDescription) -> Opti
     Deterministic tie-break: highest priority score wins; ties broken by
     rubric weight, then by name - so the same state+job always yields the
     same choice (P3 Phase 11: predictable/testable)."""
-    candidates = [c for c in job.competencies if not is_competency_exhausted(state, c.name)]
+    candidates = [
+        c for c in job.competencies if not is_competency_exhausted(state, c.name)
+    ]
     scored = [(competency_priority(c, state), c) for c in candidates]
     scored = [(score, c) for score, c in scored if score > 0.0]
     if not scored:
@@ -194,7 +210,10 @@ def select_target_competency(state: InterviewState, job: JobDescription) -> Opti
 # Action selection (P3 Phase 7)
 # ---------------------------------------------------------------------------
 
-def _decide_action_for_competency(state: InterviewState, competency: str) -> str:
+
+def _decide_action_for_competency(
+    state: InterviewState, competency: str
+) -> QuestionAction:
     """Given a chosen target competency, decide HOW to ask about it next.
     Only called for a competency select_target_competency actually returned,
     so it is never exhausted here."""
@@ -243,6 +262,7 @@ def _difficulty_for(state: InterviewState, competency: str) -> str:
 # Termination (P3 Phase 10)
 # ---------------------------------------------------------------------------
 
+
 def check_termination(
     state: InterviewState,
     job: JobDescription,
@@ -285,6 +305,7 @@ def check_termination(
 # Top-level decision (P3 Phase 4 / 5)
 # ---------------------------------------------------------------------------
 
+
 def decide_next_action(
     state: InterviewState,
     job: JobDescription,
@@ -299,7 +320,8 @@ def decide_next_action(
     validate_decision()/apply_decision() without needing their own
     branching on top of it."""
     reason = check_termination(
-        state, job,
+        state,
+        job,
         force_reason=force_reason,
         elapsed_seconds=elapsed_seconds,
         time_budget_seconds=time_budget_seconds,
@@ -350,7 +372,10 @@ def _reason_for(action: str, competency: str, state: InterviewState) -> str:
 # Validation (P3 Phase 4 / 5 - "Python validates")
 # ---------------------------------------------------------------------------
 
-def validate_decision(decision: NextQuestionDecision, state: InterviewState, job: JobDescription) -> None:
+
+def validate_decision(
+    decision: NextQuestionDecision, state: InterviewState, job: JobDescription
+) -> None:
     """Raise AdaptiveInterviewError if `decision` is not one the engine may
     act on. Called on every decision (including the ones this module's own
     decide_next_action() produces) as defense in depth, and is what makes
@@ -363,7 +388,9 @@ def validate_decision(decision: NextQuestionDecision, state: InterviewState, job
 
     if decision.action == "finish":
         if decision.termination_reason is None:
-            raise AdaptiveInterviewError("A finish decision must carry a termination_reason")
+            raise AdaptiveInterviewError(
+                "A finish decision must carry a termination_reason"
+            )
         allowed = check_termination(state, job, force_reason=None)
         # A finish decision is only allowed if termination criteria are
         # ACTUALLY met right now, or the reason itself is a forced/explicit
@@ -377,12 +404,16 @@ def validate_decision(decision: NextQuestionDecision, state: InterviewState, job
         return
 
     if decision.target_competency is None:
-        raise AdaptiveInterviewError(f"Action {decision.action!r} requires a target_competency")
+        raise AdaptiveInterviewError(
+            f"Action {decision.action!r} requires a target_competency"
+        )
     if decision.target_competency not in competency_names:
         raise AdaptiveInterviewError(
             f"Unknown competency {decision.target_competency!r} - not in job rubric {sorted(competency_names)}"
         )
-    if decision.action in _DEPTH_ACTIONS and is_competency_exhausted(state, decision.target_competency):
+    if decision.action in _DEPTH_ACTIONS and is_competency_exhausted(
+        state, decision.target_competency
+    ):
         raise AdaptiveInterviewError(
             f"Competency {decision.target_competency!r} has exhausted its follow-up budget"
         )
@@ -392,7 +423,10 @@ def validate_decision(decision: NextQuestionDecision, state: InterviewState, job
 # State transitions (P3 Phase 5)
 # ---------------------------------------------------------------------------
 
-def start_question(state: InterviewState, question: InterviewQuestion, decision: NextQuestionDecision) -> InterviewState:
+
+def start_question(
+    state: InterviewState, question: InterviewQuestion, decision: NextQuestionDecision
+) -> InterviewState:
     """Apply an accepted decision + the question generated for it to the
     state. Pure: returns a new InterviewState rather than mutating the
     input, so a rejected/discarded question never leaves a partial trace."""
@@ -407,14 +441,18 @@ def start_question(state: InterviewState, question: InterviewQuestion, decision:
 
     follow_up_counts = dict(state.follow_up_counts)
     if decision.action in _DEPTH_ACTIONS and question.competency:
-        follow_up_counts[question.competency] = follow_up_counts.get(question.competency, 0) + 1
+        follow_up_counts[question.competency] = (
+            follow_up_counts.get(question.competency, 0) + 1
+        )
 
-    return state.model_copy(update={
-        "current_question": question,
-        "questions_asked": state.questions_asked + 1,
-        "covered_competencies": covered,
-        "follow_up_counts": follow_up_counts,
-    })
+    return state.model_copy(
+        update={
+            "current_question": question,
+            "questions_asked": state.questions_asked + 1,
+            "covered_competencies": covered,
+            "follow_up_counts": follow_up_counts,
+        }
+    )
 
 
 def build_answer_evidence(
@@ -428,7 +466,9 @@ def build_answer_evidence(
     real question/answer pair - never from an LLM-supplied text (mirrors
     utils.evidence.resolve_transcript_evidence's guarantee, specialized for
     the single-exchange case an adaptive turn always has)."""
-    evidence_type = "supporting" if evaluation.evidence_status == "supported" else "insufficient"
+    evidence_type: EvidenceType = (
+        "supporting" if evaluation.evidence_status == "supported" else "insufficient"
+    )
     return create_transcript_evidence(
         text=answer.answer_text,
         question_id=question.question_id,
@@ -442,7 +482,9 @@ def build_answer_evidence(
     )
 
 
-def _updated_running_score(state: InterviewState, competency: str, evaluation: AnswerEvaluationResult) -> float:
+def _updated_running_score(
+    state: InterviewState, competency: str, evaluation: AnswerEvaluationResult
+) -> float:
     """Confidence-weighted running average across every answer seen so far
     for this competency. Simple by design (P3 Phase 6 rules out anything
     beyond deterministic, explainable prioritization) - not a Bayesian
@@ -454,7 +496,9 @@ def _updated_running_score(state: InterviewState, competency: str, evaluation: A
     total_weight = prior_confidence + evaluation.confidence
     if total_weight <= 0:
         return evaluation.score
-    return (prior_score * prior_confidence + evaluation.score * evaluation.confidence) / total_weight
+    return (
+        prior_score * prior_confidence + evaluation.score * evaluation.confidence
+    ) / total_weight
 
 
 def record_answer(
@@ -480,34 +524,47 @@ def record_answer(
             f"question {question.question_id!r}"
         )
 
-    new_confidence = max(state.competency_confidence.get(competency, 0.0), evaluation.confidence)
+    new_confidence = max(
+        state.competency_confidence.get(competency, 0.0), evaluation.confidence
+    )
     new_score = _updated_running_score(state, competency, evaluation)
 
     competency_scores = {**state.competency_scores, competency: new_score}
     competency_confidence = {**state.competency_confidence, competency: new_confidence}
-    evidence_coverage = {**state.evidence_coverage, competency: evaluation.evidence_status}
+    evidence_coverage = {
+        **state.evidence_coverage,
+        competency: evaluation.evidence_status,
+    }
     competency_signals = {
         **state.competency_signals,
-        competency: CompetencySignal(is_vague=evaluation.is_vague, missing_detail=evaluation.missing_detail),
+        competency: CompetencySignal(
+            is_vague=evaluation.is_vague, missing_detail=evaluation.missing_detail
+        ),
     }
 
-    return state.model_copy(update={
-        "current_question": None,
-        "exchanges": state.exchanges + [(question, answer)],
-        "questions_answered": state.questions_answered + 1,
-        "competency_scores": competency_scores,
-        "competency_confidence": competency_confidence,
-        "evidence_coverage": evidence_coverage,
-        "competency_signals": competency_signals,
-    })
+    return state.model_copy(
+        update={
+            "current_question": None,
+            "exchanges": state.exchanges + [(question, answer)],
+            "questions_answered": state.questions_answered + 1,
+            "competency_scores": competency_scores,
+            "competency_confidence": competency_confidence,
+            "evidence_coverage": evidence_coverage,
+            "competency_signals": competency_signals,
+        }
+    )
 
 
-def apply_finish(state: InterviewState, decision: NextQuestionDecision) -> InterviewState:
+def apply_finish(
+    state: InterviewState, decision: NextQuestionDecision
+) -> InterviewState:
     """Apply a validated FINISH decision - the only place is_completed and
     termination_reason are ever set."""
     if decision.action != "finish":
         raise AdaptiveInterviewError("apply_finish called with a non-finish decision")
-    return state.model_copy(update={
-        "is_completed": True,
-        "termination_reason": decision.termination_reason,
-    })
+    return state.model_copy(
+        update={
+            "is_completed": True,
+            "termination_reason": decision.termination_reason,
+        }
+    )

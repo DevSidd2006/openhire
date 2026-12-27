@@ -3,6 +3,7 @@
 The draft is never auto-approved: a rubric decides every ranking on its job,
 so an unreviewed one is a loophole in its own right.
 """
+
 import pytest
 
 from agents.rubric_generator.agent import RubricGeneratorAgent
@@ -29,15 +30,33 @@ def _job():
 
 
 def _payload():
-    anchors = {"1": "none", "2": "emerging", "3": "proficient", "4": "strong", "5": "exceptional"}
+    anchors = {
+        "1": "none",
+        "2": "emerging",
+        "3": "proficient",
+        "4": "strong",
+        "5": "exceptional",
+    }
     return {
         "competencies": [
-            {"name": "Python engineering", "definition": "Writes production Python",
-             "weight": 0.4, "anchors": anchors},
-            {"name": "Kubernetes operations", "definition": "Runs clusters",
-             "weight": 0.35, "anchors": anchors},
-            {"name": "Ownership", "definition": "Drives work to completion",
-             "weight": 0.25, "anchors": anchors},
+            {
+                "name": "Python engineering",
+                "definition": "Writes production Python",
+                "weight": 0.4,
+                "anchors": anchors,
+            },
+            {
+                "name": "Kubernetes operations",
+                "definition": "Runs clusters",
+                "weight": 0.35,
+                "anchors": anchors,
+            },
+            {
+                "name": "Ownership",
+                "definition": "Drives work to completion",
+                "weight": 0.25,
+                "anchors": anchors,
+            },
         ]
     }
 
@@ -82,7 +101,11 @@ async def test_normalization_preserves_relative_emphasis():
     agent = RubricGeneratorAgent(llm_provider=_StubLLM(payload))
     result = await agent.execute(job_description=_job())
     weights = {c.name: c.weight for c in result["rubric"].competencies}
-    assert weights["Python engineering"] > weights["Kubernetes operations"] > weights["Ownership"]
+    assert (
+        weights["Python engineering"]
+        > weights["Kubernetes operations"]
+        > weights["Ownership"]
+    )
 
 
 @pytest.mark.asyncio

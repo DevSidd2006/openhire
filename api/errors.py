@@ -23,6 +23,7 @@ The pre-existing domain handlers (`SessionNotFoundError`,
 `InvalidRequestError`, `InterviewSessionError`) keep their exact status
 codes and body shapes, because clients and tests depend on them.
 """
+
 from fastapi.exceptions import RequestValidationError
 from fastapi.requests import Request
 from fastapi.responses import JSONResponse
@@ -101,19 +102,25 @@ def register_exception_handlers(app) -> None:
         return JSONResponse(
             status_code=404,
             content=_error_body(
-                "session_not_found", "No session found for the given session_id", request
+                "session_not_found",
+                "No session found for the given session_id",
+                request,
             ),
         )
 
     @app.exception_handler(InvalidRequestError)
-    async def _invalid_request(request: Request, exc: InvalidRequestError) -> JSONResponse:
+    async def _invalid_request(
+        request: Request, exc: InvalidRequestError
+    ) -> JSONResponse:
         return JSONResponse(
             status_code=400,
             content=_error_body("invalid_request", str(exc), request),
         )
 
     @app.exception_handler(RequestValidationError)
-    async def _validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+    async def _validation_error(
+        request: Request, exc: RequestValidationError
+    ) -> JSONResponse:
         # Logged at INFO, not WARNING: a malformed request from a client is
         # normal traffic, not an incident, and logging it louder than that
         # trains operators to ignore the level.
@@ -132,7 +139,9 @@ def register_exception_handlers(app) -> None:
         )
 
     @app.exception_handler(InterviewSessionError)
-    async def _session_error(request: Request, exc: InterviewSessionError) -> JSONResponse:
+    async def _session_error(
+        request: Request, exc: InterviewSessionError
+    ) -> JSONResponse:
         runner = getattr(request.state, "runner", None)
         status_code = _session_error_to_http_status(exc, runner)
         if status_code == 500:
@@ -152,7 +161,8 @@ def register_exception_handlers(app) -> None:
             )
             detail = "This operation is not valid for the session's current state."
         return JSONResponse(
-            status_code=status_code, content=_error_body("session_error", detail, request)
+            status_code=status_code,
+            content=_error_body("session_error", detail, request),
         )
 
     @app.exception_handler(AppError)
@@ -194,5 +204,7 @@ def register_exception_handlers(app) -> None:
         )
         return JSONResponse(
             status_code=500,
-            content=_error_body("internal_error", "An unexpected error occurred.", request),
+            content=_error_body(
+                "internal_error", "An unexpected error occurred.", request
+            ),
         )

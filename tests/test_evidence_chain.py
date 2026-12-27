@@ -4,13 +4,15 @@ These use a scripted fake LLM provider (never a real API call) so we control
 exactly what the "LLM" claims and can assert the agent only turns that claim
 into evidence when it's actually traceable to the sealed transcript.
 """
+
 import json
+
 import pytest
 
-from agents.technical_evaluator.agent import TechnicalEvaluatorAgent
 from agents.behavioral_evaluator.agent import BehavioralEvaluatorAgent
-from agents.resume_auditor.agent import ResumeAuditorAgent
 from agents.integrity.agent import IntegrityAgent
+from agents.resume_auditor.agent import ResumeAuditorAgent
+from agents.technical_evaluator.agent import TechnicalEvaluatorAgent
 from tests.fakes import SingleResponseLLMProvider
 
 
@@ -19,21 +21,25 @@ class TestTechnicalEvaluatorEvidence:
     async def test_evidence_resolves_to_real_question_id(
         self, sample_job_description, sample_parsed_resume, sample_interview_transcript
     ):
-        fake = SingleResponseLLMProvider(json.dumps({
-            "technical_score": 8.0,
-            "competency_scores": {
-                "Python": {
-                    "score": 9.0,
-                    "confidence": 0.9,
-                    "evidence_question_number": 1,
-                    "explanation": "Demonstrated real async experience",
-                },
-            },
-            "strengths": ["Async programming"],
-            "weaknesses": [],
-            "explanation": "Strong technical showing",
-            "confidence": 0.85,
-        }))
+        fake = SingleResponseLLMProvider(
+            json.dumps(
+                {
+                    "technical_score": 8.0,
+                    "competency_scores": {
+                        "Python": {
+                            "score": 9.0,
+                            "confidence": 0.9,
+                            "evidence_question_number": 1,
+                            "explanation": "Demonstrated real async experience",
+                        },
+                    },
+                    "strengths": ["Async programming"],
+                    "weaknesses": [],
+                    "explanation": "Strong technical showing",
+                    "confidence": 0.85,
+                }
+            )
+        )
         agent = TechnicalEvaluatorAgent(llm_provider=fake)
 
         result = await agent.execute(
@@ -65,16 +71,24 @@ class TestTechnicalEvaluatorEvidence:
         """If the LLM never mentions evidence_question_number, we don't
         invent a question_id - the CompetencyScore is kept (there IS a score
         and explanation) but with no fabricated evidence."""
-        fake = SingleResponseLLMProvider(json.dumps({
-            "technical_score": 7.0,
-            "competency_scores": {
-                "Python": {"score": 7.0, "confidence": 0.6, "explanation": "General impression"},
-            },
-            "strengths": [],
-            "weaknesses": [],
-            "explanation": "ok",
-            "confidence": 0.6,
-        }))
+        fake = SingleResponseLLMProvider(
+            json.dumps(
+                {
+                    "technical_score": 7.0,
+                    "competency_scores": {
+                        "Python": {
+                            "score": 7.0,
+                            "confidence": 0.6,
+                            "explanation": "General impression",
+                        },
+                    },
+                    "strengths": [],
+                    "weaknesses": [],
+                    "explanation": "ok",
+                    "confidence": 0.6,
+                }
+            )
+        )
         agent = TechnicalEvaluatorAgent(llm_provider=fake)
 
         result = await agent.execute(
@@ -91,25 +105,29 @@ class TestBehavioralEvaluatorEvidence:
     async def test_evidence_resolves_to_real_question_id(
         self, sample_job_description, sample_parsed_resume, sample_interview_transcript
     ):
-        fake = SingleResponseLLMProvider(json.dumps({
-            "behavioral_score": 7.5,
-            "communication": 7.5,
-            "problem_solving": 7.5,
-            "teamwork": 7.0,
-            "adaptability": 7.0,
-            "competency_scores": {
-                "System Design": {
-                    "score": 6.5,
+        fake = SingleResponseLLMProvider(
+            json.dumps(
+                {
+                    "behavioral_score": 7.5,
+                    "communication": 7.5,
+                    "problem_solving": 7.5,
+                    "teamwork": 7.0,
+                    "adaptability": 7.0,
+                    "competency_scores": {
+                        "System Design": {
+                            "score": 6.5,
+                            "confidence": 0.7,
+                            "evidence_question_number": 2,
+                            "explanation": "Methodical debugging approach",
+                        },
+                    },
+                    "strengths": [],
+                    "weaknesses": [],
+                    "explanation": "ok",
                     "confidence": 0.7,
-                    "evidence_question_number": 2,
-                    "explanation": "Methodical debugging approach",
-                },
-            },
-            "strengths": [],
-            "weaknesses": [],
-            "explanation": "ok",
-            "confidence": 0.7,
-        }))
+                }
+            )
+        )
         agent = BehavioralEvaluatorAgent(llm_provider=fake)
 
         result = await agent.execute(
@@ -130,13 +148,17 @@ class TestResumeAuditorEvidenceAndJobId:
     async def test_supported_claim_gets_real_job_id_and_evidence(
         self, sample_parsed_resume, sample_interview_transcript
     ):
-        fake = SingleResponseLLMProvider(json.dumps({
-            "verification_status": "supported",
-            "confidence": 0.9,
-            "evidence_question_number": 1,
-            "explanation": "Matches the async project described",
-            "requires_human_review": False,
-        }))
+        fake = SingleResponseLLMProvider(
+            json.dumps(
+                {
+                    "verification_status": "supported",
+                    "confidence": 0.9,
+                    "evidence_question_number": 1,
+                    "explanation": "Matches the async project described",
+                    "requires_human_review": False,
+                }
+            )
+        )
         agent = ResumeAuditorAgent(llm_provider=fake)
 
         result = await agent.execute(
@@ -160,12 +182,16 @@ class TestResumeAuditorEvidenceAndJobId:
         """If the LLM asserts 'supported' but never points at a real
         exchange, we don't trust the unverifiable assertion - route to human
         review instead of publishing an ungrounded verdict."""
-        fake = SingleResponseLLMProvider(json.dumps({
-            "verification_status": "supported",
-            "confidence": 0.9,
-            "explanation": "Looks fine",
-            "requires_human_review": False,
-        }))
+        fake = SingleResponseLLMProvider(
+            json.dumps(
+                {
+                    "verification_status": "supported",
+                    "confidence": 0.9,
+                    "explanation": "Looks fine",
+                    "requires_human_review": False,
+                }
+            )
+        )
         agent = ResumeAuditorAgent(llm_provider=fake)
 
         result = await agent.execute(
@@ -183,21 +209,25 @@ class TestIntegrityEvidenceAndJobId:
     async def test_grounded_flag_kept_with_real_job_id(
         self, sample_parsed_resume, sample_interview_transcript
     ):
-        fake = SingleResponseLLMProvider(json.dumps({
-            "flags": [
+        fake = SingleResponseLLMProvider(
+            json.dumps(
                 {
-                    "flag_type": "answer_inconsistency",
-                    "severity": "medium",
-                    "confidence": 0.7,
-                    "evidence_question_numbers": [1, 2],
-                    "description": "Contradicts earlier claim",
-                    "requires_human_review": True,
+                    "flags": [
+                        {
+                            "flag_type": "answer_inconsistency",
+                            "severity": "medium",
+                            "confidence": 0.7,
+                            "evidence_question_numbers": [1, 2],
+                            "description": "Contradicts earlier claim",
+                            "requires_human_review": True,
+                        }
+                    ],
+                    "overall_integrity": "flagged",
+                    "explanation": "One inconsistency found",
+                    "confidence": 0.75,
                 }
-            ],
-            "overall_integrity": "flagged",
-            "explanation": "One inconsistency found",
-            "confidence": 0.75,
-        }))
+            )
+        )
         agent = IntegrityAgent(llm_provider=fake)
 
         result = await agent.execute(
@@ -213,24 +243,30 @@ class TestIntegrityEvidenceAndJobId:
         assert {e.question_id for e in flag.evidence} == {"eq_tech_001", "eq_sql_002"}
 
     @pytest.mark.asyncio
-    async def test_ungrounded_flag_is_dropped(self, sample_parsed_resume, sample_interview_transcript):
+    async def test_ungrounded_flag_is_dropped(
+        self, sample_parsed_resume, sample_interview_transcript
+    ):
         """A flag with no resolvable transcript evidence must not survive -
         we don't accuse a candidate without something concrete to point to."""
-        fake = SingleResponseLLMProvider(json.dumps({
-            "flags": [
+        fake = SingleResponseLLMProvider(
+            json.dumps(
                 {
-                    "flag_type": "suspicious_claim",
-                    "severity": "high",
-                    "confidence": 0.9,
-                    "evidence_question_numbers": [99],  # out of range
-                    "description": "Vague claim",
-                    "requires_human_review": True,
+                    "flags": [
+                        {
+                            "flag_type": "suspicious_claim",
+                            "severity": "high",
+                            "confidence": 0.9,
+                            "evidence_question_numbers": [99],  # out of range
+                            "description": "Vague claim",
+                            "requires_human_review": True,
+                        }
+                    ],
+                    "overall_integrity": "flagged",
+                    "explanation": "N/A",
+                    "confidence": 0.5,
                 }
-            ],
-            "overall_integrity": "flagged",
-            "explanation": "N/A",
-            "confidence": 0.5,
-        }))
+            )
+        )
         agent = IntegrityAgent(llm_provider=fake)
 
         result = await agent.execute(
@@ -247,7 +283,9 @@ class TestIntegrityResumeSummaryFormatting:
     turned into dozens of single-character lines instead of one real line.
     Fixed to lines.append(...)."""
 
-    def test_skills_line_is_one_line_not_exploded_into_characters(self, sample_parsed_resume):
+    def test_skills_line_is_one_line_not_exploded_into_characters(
+        self, sample_parsed_resume
+    ):
         agent = IntegrityAgent()
         summary = agent._format_resume_summary(sample_parsed_resume)
         lines = summary.split("\n")

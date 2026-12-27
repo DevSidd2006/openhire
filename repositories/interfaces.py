@@ -68,6 +68,7 @@ signatures. Only two repositories exist because only two are needed by code
 that exists; job, candidate, score and recruiter repositories belong to the
 chunk that introduces those endpoints.
 """
+
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
@@ -78,16 +79,16 @@ from typing import TYPE_CHECKING, Literal, Optional, Protocol, runtime_checkable
 from pydantic import BaseModel, ConfigDict, Field
 
 from schemas.application import Application
-from schemas.rubric import JobRubric
 from schemas.interview import InterviewState, InterviewTranscript
 from schemas.job import JobDescription
 from schemas.live_interview import LiveInterviewState
 from schemas.resume import ParsedResume
+from schemas.rubric import JobRubric
 from schemas.scoring import CandidateReport
 from utils.interview_session import SessionStatus
 
 if TYPE_CHECKING:
-    from utils.interview_session import InterviewSessionError, InterviewSessionRunner
+    from utils.interview_session import InterviewSessionRunner
 
 
 class RepositoryError(Exception):
@@ -162,7 +163,9 @@ class SessionRecord(BaseModel):
     live_state: Optional[LiveInterviewState] = None
 
     @classmethod
-    def from_runner(cls, session_id: str, runner: InterviewSessionRunner) -> "SessionRecord":
+    def from_runner(
+        cls, session_id: str, runner: InterviewSessionRunner
+    ) -> "SessionRecord":
         """Project a live runner onto its durable, RESTORABLE record.
 
         Read-only: it calls only the runner's existing accessors and never
@@ -324,7 +327,9 @@ class TranscriptRepository(ABC):
         """The transcript, or None."""
 
     @abstractmethod
-    async def get_for_candidate(self, candidate_id: str, job_id: str) -> list[InterviewTranscript]:
+    async def get_for_candidate(
+        self, candidate_id: str, job_id: str
+    ) -> list[InterviewTranscript]:
         """Transcripts for one candidate on one job.
 
         Both keys are required, not optional filters: this is the query the
@@ -455,13 +460,17 @@ class CandidateRepository(ABC):
         """The record, or None. Never raises for absence."""
 
     @abstractmethod
-    async def list_candidates(self, *, include_hidden: bool = False) -> list[CandidateRecord]:
+    async def list_candidates(
+        self, *, include_hidden: bool = False
+    ) -> list[CandidateRecord]:
         """All candidates, newest first. Admin-hidden candidates are excluded
         unless asked for, matching JobRepository.list_jobs' `include_archived`
         pattern."""
 
     @abstractmethod
-    async def set_hidden(self, candidate_id: str, is_hidden: bool) -> Optional[CandidateRecord]:
+    async def set_hidden(
+        self, candidate_id: str, is_hidden: bool
+    ) -> Optional[CandidateRecord]:
         """Set the admin moderation flag. Returns the updated record, or
         None if the candidate does not exist. Idempotent and reversible -
         setting the same value twice is not an error."""
@@ -636,7 +645,9 @@ class ApplicationRepository(ABC):
         calls this; it exists solely for `AdminService`."""
 
     @abstractmethod
-    async def set_hidden(self, application_id: str, is_hidden: bool) -> Optional[Application]:
+    async def set_hidden(
+        self, application_id: str, is_hidden: bool
+    ) -> Optional[Application]:
         """Set the admin moderation flag. Returns the updated application,
         or None if it does not exist. Idempotent and reversible."""
 
@@ -772,7 +783,9 @@ class EvaluationRepository(ABC):
         """
 
     @abstractmethod
-    async def get_many_for_sessions(self, session_ids: list[str]) -> dict[str, EvaluationJob]:
+    async def get_many_for_sessions(
+        self, session_ids: list[str]
+    ) -> dict[str, EvaluationJob]:
         """The evaluation job for each of the given session_ids that has
         one, keyed by session_id - a session with no evaluation triggered
         yet is simply absent from the returned dict, never an error.

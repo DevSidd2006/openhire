@@ -4,6 +4,7 @@ The durable lifecycle and transcript event models live in
 ``schemas.live_interview``.  This module only defines the narrow HTTP and
 control-WebSocket representations exposed to a browser.
 """
+
 from __future__ import annotations
 
 from datetime import datetime

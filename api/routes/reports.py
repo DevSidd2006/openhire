@@ -3,9 +3,11 @@ Interview Report API endpoints.
 
 Provides endpoints to generate and retrieve comprehensive interview reports.
 """
+
+from typing import Any, Dict, Optional
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
-from typing import Optional, Dict, Any
 
 from core.config import AppSettings
 from core.dependencies import (
@@ -18,8 +20,8 @@ from core.dependencies import (
 from core.errors import ForbiddenError
 from core.security import Principal, PrincipalType, require_authenticated
 from repositories.interfaces import CandidateRepository, SessionRepository
-from services.interview_report import InterviewReport, InterviewReportGenerator
 from services.background_scoring import BackgroundScoringService
+from services.interview_report import InterviewReport, InterviewReportGenerator
 
 router = APIRouter(prefix="/reports", tags=["reports"])
 
@@ -118,6 +120,7 @@ async def _get_fresh_report(
 
 class GenerateReportRequest(BaseModel):
     """Request to generate an interview report."""
+
     session_id: str
     candidate_name: str
     job_title: str

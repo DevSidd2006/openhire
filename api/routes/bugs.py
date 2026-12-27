@@ -10,6 +10,7 @@ GET the way api/routes/candidates.py has). Only a status change is
 recruiter-scoped, mirroring how shortlist/reject are gated in
 api/routes/applications.py.
 """
+
 from fastapi import APIRouter, Depends
 
 from api.models_bugs import (

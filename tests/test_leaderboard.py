@@ -1,6 +1,7 @@
 """Tests for LeaderboardAgent, focused on the all-candidates-incomplete edge
 case: zero scorable candidates must never crash leaderboard creation, and
 must never fabricate a ranking."""
+
 import pytest
 
 from agents.leaderboard.agent import LeaderboardAgent
@@ -50,7 +51,9 @@ class TestAllCandidatesIncomplete:
         """Degenerate case: nothing shortlisted at all, nothing incomplete
         either - still must not crash."""
         agent = LeaderboardAgent()
-        result = await agent.execute(reports=[], job_id="job_test_001", incomplete_candidates=[])
+        result = await agent.execute(
+            reports=[], job_id="job_test_001", incomplete_candidates=[]
+        )
         leaderboard = result["leaderboard"]
         assert leaderboard.entries == []
         assert leaderboard.incomplete_candidates == []

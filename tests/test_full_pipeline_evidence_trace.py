@@ -5,16 +5,17 @@ way from a specific transcript answer through to the leaderboard:
     candidate -> question -> answer -> evidence -> competency -> score -> report -> leaderboard
 
 Never makes a real API call (mock provider only)."""
-from tests.rubric_fixtures import approved_rubric
+
 import pytest
 
-from data import load_job_description, load_all_resumes, load_interview_transcript
+from data import load_all_resumes, load_interview_transcript, load_job_description
 from main import build_job_from_dict, build_resume_from_dict, build_transcript_from_dict
-from orchestration.graph import create_pipeline_graph, PipelineState
+from orchestration.graph import PipelineState, create_pipeline_graph
+from tests.rubric_fixtures import approved_rubric
 from utils.evidence import (
     validate_evidence_belongs_to_candidate,
-    validate_evidence_references_real_question,
     validate_evidence_ids_unique,
+    validate_evidence_references_real_question,
 )
 
 
@@ -39,9 +40,9 @@ def _build_state(run_id: str) -> PipelineState:
         candidates_resume_texts=[r.raw_text for r in parsed_resumes],
         interview_transcripts=interview_transcripts,
         job_description=None,
-            # Matching is rubric-driven; a job with no approved rubric
-            # is deliberately not scorable.
-            job_rubric=approved_rubric(),
+        # Matching is rubric-driven; a job with no approved rubric
+        # is deliberately not scorable.
+        job_rubric=approved_rubric(),
         parsed_resumes={},
         matching_scores={},
         shortlisted_candidates=[],
@@ -82,7 +83,9 @@ async def test_concrete_evidence_trace_survives_the_full_pipeline():
 
     # --- -> evidence (technical evaluator's Python competency) ---
     tech_eval = result["technical_evaluations"][candidate_id]
-    python_cs = next(cs for cs in tech_eval.competency_scores if cs.competency_name == "Python")
+    python_cs = next(
+        cs for cs in tech_eval.competency_scores if cs.competency_name == "Python"
+    )
     assert python_cs.evidence_status == "supported"
     assert len(python_cs.evidence) == 1
     evidence = python_cs.evidence[0]
@@ -101,14 +104,20 @@ async def test_concrete_evidence_trace_survives_the_full_pipeline():
 
     # --- -> competency -> score (ScoringAgent used this exact CompetencyScore) ---
     candidate_scores = result["candidate_scores"][candidate_id]
-    scored_python = next(cs for cs in candidate_scores.competency_scores if cs.competency_name == "Python")
+    scored_python = next(
+        cs
+        for cs in candidate_scores.competency_scores
+        if cs.competency_name == "Python"
+    )
     assert scored_python.evidence[0].evidence_id == evidence.evidence_id
     assert scored_python.score == python_cs.score
     assert 0.0 <= candidate_scores.weighted_final_score <= 10.0
 
     # --- -> report (same evidence object reachable from the final report) ---
     report = result["candidate_reports"][candidate_id]
-    reported_python = next(cs for cs in report.scores.competency_scores if cs.competency_name == "Python")
+    reported_python = next(
+        cs for cs in report.scores.competency_scores if cs.competency_name == "Python"
+    )
     assert reported_python.evidence[0].evidence_id == evidence.evidence_id
     assert reported_python.evidence[0].text == answer.answer_text
 

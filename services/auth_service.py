@@ -14,11 +14,12 @@ Methods provided:
   - update_profile(user_id, updates): Apply a partial profile update.
   - change_password(user_id, current_password, new_password): Verify and replace a password.
 """
+
 from __future__ import annotations
 
 import uuid
 from datetime import datetime, timedelta, timezone
-from typing import Optional, Tuple
+from typing import Tuple
 
 import bcrypt
 import jwt
@@ -39,13 +40,21 @@ _RECRUITER_ONLY_PROFILE_FIELDS = {"company_name", "company_website", "company_ro
 
 # Fields update_profile will never touch, even if a caller's dict happens to
 # contain them - authentication/authorization state is not "profile".
-_PROTECTED_ACCOUNT_FIELDS = {"user_id", "email", "password_hash", "user_type", "is_active"}
+_PROTECTED_ACCOUNT_FIELDS = {
+    "user_id",
+    "email",
+    "password_hash",
+    "user_type",
+    "is_active",
+}
 
 
 class AuthService:
     """Authentication and token management service."""
 
-    def __init__(self, *, user_repository: UserRepository, settings: AppSettings) -> None:
+    def __init__(
+        self, *, user_repository: UserRepository, settings: AppSettings
+    ) -> None:
         self._users = user_repository
         self._settings = settings
 
@@ -223,7 +232,9 @@ class AuthService:
                 internal_detail=f"user_id={user_id!r} not found",
             )
 
-        safe_updates = {k: v for k, v in updates.items() if k not in _PROTECTED_ACCOUNT_FIELDS}
+        safe_updates = {
+            k: v for k, v in updates.items() if k not in _PROTECTED_ACCOUNT_FIELDS
+        }
 
         if user.user_type != "recruiter":
             offending = _RECRUITER_ONLY_PROFILE_FIELDS & safe_updates.keys()
@@ -241,11 +252,15 @@ class AuthService:
 
         logger.info(
             "profile updated",
-            extra=log_context(event="profile_updated", user_id=user_id, fields=sorted(safe_updates)),
+            extra=log_context(
+                event="profile_updated", user_id=user_id, fields=sorted(safe_updates)
+            ),
         )
         return stored
 
-    async def change_password(self, user_id: str, current_password: str, new_password: str) -> None:
+    async def change_password(
+        self, user_id: str, current_password: str, new_password: str
+    ) -> None:
         """Verify the current password and replace it with a new hash.
 
         Raises:
@@ -262,14 +277,18 @@ class AuthService:
         if not self._verify_password(current_password, user.password_hash):
             logger.warning(
                 "password change attempt with wrong current password",
-                extra=log_context(event="password_change_invalid_current", user_id=user_id),
+                extra=log_context(
+                    event="password_change_invalid_current", user_id=user_id
+                ),
             )
             raise UnauthorizedError(
                 "Current password is incorrect.",
                 internal_detail=f"password verification failed for user {user_id!r}",
             )
 
-        updated = user.model_copy(update={"password_hash": self._hash_password(new_password)})
+        updated = user.model_copy(
+            update={"password_hash": self._hash_password(new_password)}
+        )
         await self._users.save(updated)
 
         logger.info(
@@ -325,7 +344,9 @@ class AuthService:
         if user is None or not user.is_active:
             logger.warning(
                 "refresh token for non-existent or inactive user",
-                extra=log_context(event="refresh_token_user_not_found", user_id=user_id),
+                extra=log_context(
+                    event="refresh_token_user_not_found", user_id=user_id
+                ),
             )
             raise UnauthorizedError(
                 "User account not found or is inactive.",
@@ -390,9 +411,7 @@ class AuthService:
         scopes = self._get_scopes_for_user_type(user_type)
 
         return Principal(
-            principal_type=principal_type,
-            subject_id=user_id,
-            scopes=scopes
+            principal_type=principal_type, subject_id=user_id, scopes=scopes
         )
 
     # -----------------------------------------------------------------------
@@ -423,7 +442,9 @@ class AuthService:
             True if password matches hash, False otherwise.
         """
         try:
-            return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
+            return bcrypt.checkpw(
+                password.encode("utf-8"), password_hash.encode("utf-8")
+            )
         except (ValueError, TypeError):
             # Invalid hash format
             return False
@@ -523,7 +544,9 @@ class AuthService:
             # disjoint role, so admin must also carry recruiter's scopes or
             # every recruiter:read/write-gated endpoint (e.g. the
             # post-interview leaderboard, bug-status triage) 403s an admin.
-            return frozenset(["admin:read", "admin:write", "recruiter:read", "recruiter:write"])
+            return frozenset(
+                ["admin:read", "admin:write", "recruiter:read", "recruiter:write"]
+            )
         else:
             return frozenset()
 

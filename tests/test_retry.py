@@ -1,6 +1,8 @@
 """Tests for P0-6: retry/timeout must actually be wired into LLM calls.
 Uses a scripted fake provider only - never a real API call."""
+
 import time
+
 import pytest
 
 from agents.base import BaseAgent
@@ -22,7 +24,9 @@ class TestSuccessNoRetry:
         fake = ScriptedLLMProvider(script=["ok"])
         agent = _ConcreteAgent(name="test", llm_provider=fake)
 
-        result = await agent.call_llm_generate("prompt", max_retries=3, timeout_seconds=1.0)
+        result = await agent.call_llm_generate(
+            "prompt", max_retries=3, timeout_seconds=1.0
+        )
 
         assert result == "ok"
         assert len(fake.calls) == 1
@@ -34,13 +38,17 @@ class TestTransientRetry:
         fake = ScriptedLLMProvider(script=[LLMTransientError("rate limited"), "ok"])
         agent = _ConcreteAgent(name="test", llm_provider=fake)
 
-        result = await agent.call_llm_generate("prompt", max_retries=3, timeout_seconds=1.0)
+        result = await agent.call_llm_generate(
+            "prompt", max_retries=3, timeout_seconds=1.0
+        )
 
         assert result == "ok"
         assert len(fake.calls) == 2
 
     @pytest.mark.asyncio
-    async def test_repeated_transient_failure_fails_clearly_after_exhausting_retries(self):
+    async def test_repeated_transient_failure_fails_clearly_after_exhausting_retries(
+        self,
+    ):
         fake = ScriptedLLMProvider(script=[LLMTransientError("still down")])
         agent = _ConcreteAgent(name="test", llm_provider=fake)
 

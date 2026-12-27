@@ -18,6 +18,7 @@ Built entirely on P2's existing evidence-validation primitives
 composes the existing checks into one reusable "find every violation"
 sweep that any evaluation adapter can call.
 """
+
 from typing import Any, List, Optional
 
 from schemas.evaluation import EvidenceItem
@@ -76,12 +77,18 @@ def check_evidence_grounding(
         if not item.text or not item.text.strip():
             violations.append(f"{item.evidence_id}: empty evidence text")
 
-        if candidate_id is not None and not validate_evidence_belongs_to_candidate(item, candidate_id):
+        if candidate_id is not None and not validate_evidence_belongs_to_candidate(
+            item, candidate_id
+        ):
             violations.append(
                 f"{item.evidence_id}: candidate_id mismatch (evidence={item.candidate_id!r}, expected={candidate_id!r})"
             )
 
-        if expected_job_id is not None and item.source_type == "transcript" and transcript is not None:
+        if (
+            expected_job_id is not None
+            and item.source_type == "transcript"
+            and transcript is not None
+        ):
             if transcript.job_id != expected_job_id:
                 violations.append(
                     f"{item.evidence_id}: transcript job_id ({transcript.job_id!r}) != expected ({expected_job_id!r})"
@@ -99,7 +106,11 @@ def check_evidence_grounding(
                 # what that answer actually said, never a paraphrase or
                 # invention.
                 real_answer = next(
-                    (a.answer_text for q, a in transcript.exchanges if q.question_id == item.question_id),
+                    (
+                        a.answer_text
+                        for q, a in transcript.exchanges
+                        if q.question_id == item.question_id
+                    ),
                     None,
                 )
                 if real_answer is not None and item.text != real_answer:

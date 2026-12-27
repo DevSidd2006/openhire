@@ -21,6 +21,7 @@ repositories/interfaces.py structurally, with no change to its methods or
 its class hierarchy - which is why `app.state.registry` remains exactly the
 seam it always was.
 """
+
 import asyncio
 import uuid
 from typing import Dict

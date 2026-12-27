@@ -5,9 +5,9 @@ even when a job has no approved rubric (that is the only reason it exists),
 and an embedding outage must produce None rather than 0.0, so infrastructure
 trouble never renders as a bottom-ranked candidate.
 """
+
 import pytest
 
-from schemas.application import ApplicationStatus
 from schemas.job import JobDescription
 from schemas.resume import Education, ParsedResume, WorkExperience
 from services.semantic_matching import EmbeddingUnavailableError
@@ -51,13 +51,14 @@ def _resume() -> ParsedResume:
         skills=["Python", "PostgreSQL", "Docker"],
         work_experience=[
             WorkExperience(
-                company="Payments Co", position="SDE II", start_year=2023,
-                is_current=True, achievements=["Cut p99 latency from 820ms to 180ms"],
+                company="Payments Co",
+                position="SDE II",
+                start_year=2023,
+                is_current=True,
+                achievements=["Cut p99 latency from 820ms to 180ms"],
             )
         ],
-        education=[
-            Education(institution="NIT", degree="B.Tech", field_of_study="CS")
-        ],
+        education=[Education(institution="NIT", degree="B.Tech", field_of_study="CS")],
     )
 
 

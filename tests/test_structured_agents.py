@@ -3,15 +3,16 @@ LLMProvider.generate_structured() - not the old generate() + manual
 json.loads() path - and that the final agent output is still correct. Uses
 SpyLLMProvider wrapping a real MockLLMProvider, so responses are the actual
 deterministic mock data, not hand-faked."""
+
 import pytest
 
-from agents.jd_analyzer.agent import JDAnalyzerAgent
-from agents.technical_evaluator.agent import TechnicalEvaluatorAgent
 from agents.behavioral_evaluator.agent import BehavioralEvaluatorAgent
-from agents.resume_auditor.agent import ResumeAuditorAgent
-from agents.integrity.agent import IntegrityAgent
 from agents.bias_checker.agent import BiasCheckerAgent
+from agents.integrity.agent import IntegrityAgent
 from agents.interviewer.agent import InterviewerAgent
+from agents.jd_analyzer.agent import JDAnalyzerAgent
+from agents.resume_auditor.agent import ResumeAuditorAgent
+from agents.technical_evaluator.agent import TechnicalEvaluatorAgent
 from providers.llm.mock import MockLLMProvider
 from tests.fakes import SpyLLMProvider
 
@@ -26,7 +27,9 @@ class TestJDAnalyzerUsesStructuredOutput:
         spy = _spy()
         agent = JDAnalyzerAgent(llm_provider=spy)
 
-        result = await agent.execute(job_description="Senior Python Developer role.", job_id="job_001")
+        result = await agent.execute(
+            job_description="Senior Python Developer role.", job_id="job_001"
+        )
 
         assert len(spy.generate_structured_calls) == 1
         assert spy.generate_calls == []
@@ -111,7 +114,9 @@ class TestIntegrityAgentUsesStructuredOutput:
 
 class TestBiasCheckerUsesStructuredOutput:
     @pytest.mark.asyncio
-    async def test_calls_generate_structured_not_generate(self, sample_interview_transcript):
+    async def test_calls_generate_structured_not_generate(
+        self, sample_interview_transcript
+    ):
         spy = _spy()
         agent = BiasCheckerAgent(llm_provider=spy)
 
@@ -119,7 +124,9 @@ class TestBiasCheckerUsesStructuredOutput:
             interview_transcript=sample_interview_transcript,
             candidate_id="cand_test_001",
             job_id="job_test_001",
-            evaluation_sections={"technical_evaluation": "Strong async knowledge demonstrated."},
+            evaluation_sections={
+                "technical_evaluation": "Strong async knowledge demonstrated."
+            },
         )
 
         assert len(spy.generate_structured_calls) == 1

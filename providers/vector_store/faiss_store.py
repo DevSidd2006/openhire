@@ -1,9 +1,10 @@
 """
 FAISS-based vector store implementation.
 """
-from typing import Any, Dict, List, Optional
+
 import json
 import os
+from typing import Any, Dict, List
 
 from providers.base import VectorStore
 
@@ -21,9 +22,12 @@ class FAISSVectorStore(VectorStore):
 
         try:
             import faiss
+
             self.faiss = faiss
         except ImportError:
-            raise ImportError("faiss-cpu required for FAISSVectorStore. Install with: pip install faiss-cpu")
+            raise ImportError(
+                "faiss-cpu required for FAISSVectorStore. Install with: pip install faiss-cpu"
+            )
 
         # Load or create index
         if os.path.exists(self.index_path):
@@ -34,7 +38,9 @@ class FAISSVectorStore(VectorStore):
             self.index = faiss.IndexFlatL2(dimension)
             self.metadata = {}
 
-    async def add(self, ids: List[str], texts: List[str], embeddings: List[List[float]]) -> None:
+    async def add(
+        self, ids: List[str], texts: List[str], embeddings: List[List[float]]
+    ) -> None:
         """Add items to the store."""
         import numpy as np
 
@@ -46,11 +52,16 @@ class FAISSVectorStore(VectorStore):
 
         # Store metadata
         for id_, text in zip(ids, texts):
-            self.metadata[id_] = {"text": text, "index": self.index.ntotal - len(ids) + list(ids).index(id_)}
+            self.metadata[id_] = {
+                "text": text,
+                "index": self.index.ntotal - len(ids) + list(ids).index(id_),
+            }
 
         self._persist()
 
-    async def search(self, query_embedding: List[float], top_k: int = 5) -> List[Dict[str, Any]]:
+    async def search(
+        self, query_embedding: List[float], top_k: int = 5
+    ) -> List[Dict[str, Any]]:
         """Search for similar items."""
         import numpy as np
 
@@ -58,14 +69,18 @@ class FAISSVectorStore(VectorStore):
             return []
 
         query_array = np.array([query_embedding], dtype=np.float32)
-        distances, indices = self.index.search(query_array, min(top_k, self.index.ntotal))
+        distances, indices = self.index.search(
+            query_array, min(top_k, self.index.ntotal)
+        )
 
         results = []
         for idx, distance in zip(indices[0], distances[0]):
             # Find metadata for this index
             for id_, meta in self.metadata.items():
                 if meta.get("index") == int(idx):
-                    results.append({"id": id_, "text": meta["text"], "distance": float(distance)})
+                    results.append(
+                        {"id": id_, "text": meta["text"], "distance": float(distance)}
+                    )
                     break
 
         return results
@@ -89,9 +104,7 @@ class FAISSVectorStore(VectorStore):
 
     async def clear(self) -> None:
         """Clear the entire store."""
-        import faiss
-
-        self.index = faiss.IndexFlatL2(self.dimension)
+        self.index = self.faiss.IndexFlatL2(self.dimension)
         self.metadata = {}
         self._persist()
 

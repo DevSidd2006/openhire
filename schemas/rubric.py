@@ -11,6 +11,7 @@ relative, and absolute scores are what make a leaderboard comparable across
 candidates scored at different times - a candidate scored today has to be
 rankable against one scored last month, which a cosine similarity is not.
 """
+
 from __future__ import annotations
 
 from enum import Enum
@@ -44,10 +45,14 @@ class AnchoredCompetency(BaseModel):
 
     @field_validator("anchors")
     @classmethod
-    def all_five_anchors_present_and_non_blank(cls, v: Dict[int, str]) -> Dict[int, str]:
+    def all_five_anchors_present_and_non_blank(
+        cls, v: Dict[int, str]
+    ) -> Dict[int, str]:
         missing = [lvl for lvl in ANCHOR_LEVELS if lvl not in v]
         if missing:
-            raise ValueError(f"anchors missing for level(s) {missing}; all of 1-5 required")
+            raise ValueError(
+                f"anchors missing for level(s) {missing}; all of 1-5 required"
+            )
         blank = [lvl for lvl in ANCHOR_LEVELS if not v[lvl].strip()]
         if blank:
             raise ValueError(f"anchor text is blank for level(s) {blank}")

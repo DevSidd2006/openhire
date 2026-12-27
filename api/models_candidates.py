@@ -7,6 +7,7 @@ responses - it is the candidate's own profile, so no narrowing view is
 needed the way `QuestionView` narrows `InterviewQuestion` for a candidate
 mid-interview.
 """
+
 from datetime import datetime
 from typing import List, Optional
 
@@ -16,10 +17,10 @@ from repositories.interfaces import CandidateRecord
 from schemas.resume import ParsedResume
 from schemas.types import NonEmptyStr
 
-
 # ---------------------------------------------------------------------------
 # POST /candidates
 # ---------------------------------------------------------------------------
+
 
 class RegisterCandidateRequest(BaseModel):
     """Raw resume text is parsed via the existing `ResumeParserAgent`
@@ -46,9 +47,12 @@ class CandidateResponse(BaseModel):
     @classmethod
     def from_record(cls, record: CandidateRecord) -> "CandidateResponse":
         return cls(
-            candidate_id=record.candidate_id, resume=record.resume,
-            used_fallback=record.used_fallback, parse_warning=record.parse_warning,
-            created_at=record.created_at, updated_at=record.updated_at,
+            candidate_id=record.candidate_id,
+            resume=record.resume,
+            used_fallback=record.used_fallback,
+            parse_warning=record.parse_warning,
+            created_at=record.created_at,
+            updated_at=record.updated_at,
             is_hidden=record.is_hidden,
         )
 
@@ -57,6 +61,7 @@ class CandidateResponse(BaseModel):
 # GET /candidates
 # ---------------------------------------------------------------------------
 
+
 class CandidateListResponse(BaseModel):
     candidates: List[CandidateResponse]
     total: int
@@ -64,13 +69,15 @@ class CandidateListResponse(BaseModel):
     @classmethod
     def from_records(cls, records: List[CandidateRecord]) -> "CandidateListResponse":
         return cls(
-            candidates=[CandidateResponse.from_record(r) for r in records], total=len(records)
+            candidates=[CandidateResponse.from_record(r) for r in records],
+            total=len(records),
         )
 
 
 # ---------------------------------------------------------------------------
 # PATCH /candidates/{candidate_id}
 # ---------------------------------------------------------------------------
+
 
 class UpdateCandidateRequest(BaseModel):
     """Two independent, composable operations - see
@@ -100,6 +107,7 @@ class UpdateCandidateRequest(BaseModel):
 # ---------------------------------------------------------------------------
 # POST /candidates/parse-resume-file
 # ---------------------------------------------------------------------------
+
 
 class ParseResumeFileResponse(BaseModel):
     """A PREVIEW only - nothing is persisted by this call. `parsed_resume`

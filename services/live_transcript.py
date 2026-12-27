@@ -1,4 +1,5 @@
 """Projection of finalized realtime events into the sealed transcript model."""
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -51,10 +52,7 @@ def project_live_transcript(
             timestamp_end=pending_candidate[-1].ended_at_ms / 1000,
             duration_seconds=max(
                 0,
-                (
-                    pending_candidate[-1].ended_at_ms
-                    - pending_candidate[0].started_at_ms
-                )
+                (pending_candidate[-1].ended_at_ms - pending_candidate[0].started_at_ms)
                 / 1000,
             ),
         )

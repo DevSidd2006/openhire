@@ -30,6 +30,7 @@ environment (see the P9 report). Its error classification mirrors
 providers/llm/groq.py's proven structure, but treat the first real call as
 the actual verification step.
 """
+
 from typing import Any, Dict, Optional
 
 from providers.base import (
@@ -69,8 +70,12 @@ def _classify(status_code: int, detail: str) -> Exception:
     an auth or malformed-request failure can never help, so it must fail
     fast rather than burn retries."""
     if status_code in (408, 429) or status_code >= 500:
-        return SpeechTransientError(f"Azure Speech transient failure (HTTP {status_code}): {detail}")
-    return SpeechPermanentError(f"Azure Speech request failed (HTTP {status_code}): {detail}")
+        return SpeechTransientError(
+            f"Azure Speech transient failure (HTTP {status_code}): {detail}"
+        )
+    return SpeechPermanentError(
+        f"Azure Speech request failed (HTTP {status_code}): {detail}"
+    )
 
 
 class AzureSpeechToText(AudioProcessor):
@@ -111,7 +116,9 @@ class AzureSpeechToText(AudioProcessor):
                     content=audio_data,
                 )
         except httpx.TimeoutException as exc:
-            raise SpeechTransientError(f"Azure Speech request timed out: {exc}") from exc
+            raise SpeechTransientError(
+                f"Azure Speech request timed out: {exc}"
+            ) from exc
         except httpx.HTTPError as exc:
             raise SpeechTransientError(f"Azure Speech connection error: {exc}") from exc
 
@@ -123,7 +130,9 @@ class AzureSpeechToText(AudioProcessor):
         try:
             payload = response.json()
         except ValueError as exc:
-            raise SpeechTransientError(f"Azure Speech returned malformed JSON: {exc}") from exc
+            raise SpeechTransientError(
+                f"Azure Speech returned malformed JSON: {exc}"
+            ) from exc
 
         status = payload.get("RecognitionStatus")
         if status in _NO_MATCH_STATUSES:

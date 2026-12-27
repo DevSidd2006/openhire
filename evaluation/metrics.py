@@ -14,8 +14,9 @@ Adding a metric = adding one function + one registry entry. A case's
 metric needs (see evaluation/cases/*.json), so new checks never require
 touching this file's callers.
 """
+
 import re
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict
 
 from evaluation.grounding import check_evidence_grounding
 from evaluation.models import EvaluationCase, MetricOutcome
@@ -57,6 +58,7 @@ def _outcome(metric: str, passed: bool, detail: str = "") -> MetricOutcome:
 # Generic structural metrics
 # ---------------------------------------------------------------------------
 
+
 def m_no_error(case, ctx, check) -> MetricOutcome:
     """The agent's own execute() reported no soft error (the
     {"...": None, "error": "..."} pattern every agent in this codebase
@@ -69,7 +71,11 @@ def m_schema_validity(case, ctx, check) -> MetricOutcome:
     """The primary output object exists (implies it already passed pydantic
     validation - a schema-invalid object could never have been constructed)."""
     output = ctx.get("output")
-    return _outcome("schema_validity", output is not None, "" if output is not None else "no output object produced")
+    return _outcome(
+        "schema_validity",
+        output is not None,
+        "" if output is not None else "no output object produced",
+    )
 
 
 def m_field_nonempty(case, ctx, check) -> MetricOutcome:
@@ -83,7 +89,11 @@ def m_field_equals(case, ctx, check) -> MetricOutcome:
     field = check["field"]
     expected = check["value"]
     actual = resolve_path(ctx, field)
-    return _outcome("field_equals", actual == expected, f"{field}: expected {expected!r}, got {actual!r}")
+    return _outcome(
+        "field_equals",
+        actual == expected,
+        f"{field}: expected {expected!r}, got {actual!r}",
+    )
 
 
 def m_field_in_range(case, ctx, check) -> MetricOutcome:
@@ -99,7 +109,9 @@ def m_list_contains(case, ctx, check) -> MetricOutcome:
     value = check["value"]
     items = resolve_path(ctx, field) or []
     ok = any(str(v).strip().lower() == str(value).strip().lower() for v in items)
-    return _outcome("list_contains", ok, f"{field} = {items!r}, expected to contain {value!r}")
+    return _outcome(
+        "list_contains", ok, f"{field} = {items!r}, expected to contain {value!r}"
+    )
 
 
 def m_list_not_contains(case, ctx, check) -> MetricOutcome:
@@ -111,7 +123,11 @@ def m_list_not_contains(case, ctx, check) -> MetricOutcome:
     items = resolve_path(ctx, field) or []
     items_lower = {str(v).strip().lower() for v in items}
     hit = [v for v in forbidden if str(v).strip().lower() in items_lower]
-    return _outcome("list_not_contains", not hit, f"{field} unexpectedly contains {hit!r}" if hit else "")
+    return _outcome(
+        "list_not_contains",
+        not hit,
+        f"{field} unexpectedly contains {hit!r}" if hit else "",
+    )
 
 
 def m_list_subset_of(case, ctx, check) -> MetricOutcome:
@@ -121,28 +137,42 @@ def m_list_subset_of(case, ctx, check) -> MetricOutcome:
     allowed = {str(v).strip().lower() for v in check.get("allowed", [])}
     items = resolve_path(ctx, field) or []
     extra = [v for v in items if str(v).strip().lower() not in allowed]
-    return _outcome("list_subset_of", not extra, f"{field} contains unexpected items {extra!r}" if extra else "")
+    return _outcome(
+        "list_subset_of",
+        not extra,
+        f"{field} contains unexpected items {extra!r}" if extra else "",
+    )
 
 
 def m_contains_text(case, ctx, check) -> MetricOutcome:
     field = check["field"]
     needle = check["value"].lower()
     value = str(resolve_path(ctx, field) or "").lower()
-    return _outcome("contains_text", needle in value, f"{field} does not contain {needle!r}")
+    return _outcome(
+        "contains_text", needle in value, f"{field} does not contain {needle!r}"
+    )
 
 
 def m_not_contains_text(case, ctx, check) -> MetricOutcome:
     field = check["field"]
     needle = check["value"].lower()
     value = str(resolve_path(ctx, field) or "").lower()
-    return _outcome("not_contains_text", needle not in value, f"{field} unexpectedly contains {needle!r}")
+    return _outcome(
+        "not_contains_text",
+        needle not in value,
+        f"{field} unexpectedly contains {needle!r}",
+    )
 
 
 def m_field_one_of(case, ctx, check) -> MetricOutcome:
     field = check["field"]
     allowed = check["values"]
     value = resolve_path(ctx, field)
-    return _outcome("field_one_of", value in allowed, f"{field} = {value!r}, expected one of {allowed!r}")
+    return _outcome(
+        "field_one_of",
+        value in allowed,
+        f"{field} = {value!r}, expected one of {allowed!r}",
+    )
 
 
 def m_length_equals(case, ctx, check) -> MetricOutcome:
@@ -150,7 +180,11 @@ def m_length_equals(case, ctx, check) -> MetricOutcome:
     expected = check["value"]
     value = resolve_path(ctx, field)
     actual_len = len(value) if value is not None else None
-    return _outcome("length_equals", actual_len == expected, f"len({field}) = {actual_len}, expected {expected}")
+    return _outcome(
+        "length_equals",
+        actual_len == expected,
+        f"len({field}) = {actual_len}, expected {expected}",
+    )
 
 
 def m_length_at_most(case, ctx, check) -> MetricOutcome:
@@ -158,7 +192,11 @@ def m_length_at_most(case, ctx, check) -> MetricOutcome:
     limit = check["value"]
     value = resolve_path(ctx, field)
     actual_len = len(value) if value is not None else 0
-    return _outcome("length_at_most", actual_len <= limit, f"len({field}) = {actual_len}, expected <= {limit}")
+    return _outcome(
+        "length_at_most",
+        actual_len <= limit,
+        f"len({field}) = {actual_len}, expected <= {limit}",
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -166,6 +204,7 @@ def m_length_at_most(case, ctx, check) -> MetricOutcome:
 # (e.g. "job_fit changed but weighted_final_score did not") rather than
 # something a single field-path lookup can express (P6 Phase 8/15/19/21).
 # ---------------------------------------------------------------------------
+
 
 def m_fact_true(case, ctx, check) -> MetricOutcome:
     fact = check["fact"]
@@ -183,12 +222,15 @@ def m_fact_equals(case, ctx, check) -> MetricOutcome:
     fact = check["fact"]
     expected = check["value"]
     value = ctx.get("facts", {}).get(fact)
-    return _outcome(f"fact:{fact}", value == expected, f"{fact} = {value!r}, expected {expected!r}")
+    return _outcome(
+        f"fact:{fact}", value == expected, f"{fact} = {value!r}, expected {expected!r}"
+    )
 
 
 # ---------------------------------------------------------------------------
 # Evidence grounding (P6 Phase 18 - the cross-agent invariant)
 # ---------------------------------------------------------------------------
+
 
 def m_evidence_grounded(case, ctx, check) -> MetricOutcome:
     """Every EvidenceItem reachable from `field` (a list of EvidenceItem, or
@@ -203,8 +245,12 @@ def m_evidence_grounded(case, ctx, check) -> MetricOutcome:
     job_id = check.get("job_id") or ctx.get("job_id")
 
     target = resolve_path(ctx, field)
-    violations = check_evidence_grounding(target, transcript=transcript, candidate_id=candidate_id, job_id=job_id)
-    return _outcome("evidence_grounded", not violations, "; ".join(violations) if violations else "")
+    violations = check_evidence_grounding(
+        target, transcript=transcript, candidate_id=candidate_id, job_id=job_id
+    )
+    return _outcome(
+        "evidence_grounded", not violations, "; ".join(violations) if violations else ""
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -232,7 +278,9 @@ METRICS: Dict[str, MetricFn] = {
 }
 
 
-def run_metric(case: EvaluationCase, ctx: Dict[str, Any], check: Dict[str, Any]) -> MetricOutcome:
+def run_metric(
+    case: EvaluationCase, ctx: Dict[str, Any], check: Dict[str, Any]
+) -> MetricOutcome:
     name = check.get("metric")
     fn = METRICS.get(name)
     if fn is None:

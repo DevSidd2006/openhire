@@ -47,18 +47,19 @@ Integrity and bias flags never enter this computation - candidate quality
 score and human-review concerns are kept conceptually separate, exactly as
 before this change.
 """
-from typing import Any, Dict, List, Tuple
+
 import uuid
+from typing import Any, Dict, List, Tuple
 
 from agents.base import BaseAgent
-from schemas.scoring import CandidateScores
 from schemas.evaluation import (
-    TechnicalEvaluation,
     BehavioralEvaluation,
-    MatchingScore,
     CompetencyScore,
+    MatchingScore,
+    TechnicalEvaluation,
 )
 from schemas.job import JobDescription
+from schemas.scoring import CandidateScores
 from utils.evidence import compute_evidence_backed_coverage
 
 
@@ -76,7 +77,7 @@ class ScoringAgent(BaseAgent):
         behavioral_evaluation: BehavioralEvaluation,
         matching_score: MatchingScore,
         candidate_id: str,
-        **kwargs
+        **kwargs,
     ) -> Dict[str, Any]:
         """
         Calculate final candidate score from the job's declared competency rubric.
@@ -130,15 +131,23 @@ class ScoringAgent(BaseAgent):
             else None
         )
 
-        rubric_score, rubric_coverage, matched_competencies, coverage_note = self._compute_rubric_score(
-            job_description, technical_evaluation, behavioral_evaluation, tech_score, behav_score
+        rubric_score, rubric_coverage, matched_competencies, coverage_note = (
+            self._compute_rubric_score(
+                job_description,
+                technical_evaluation,
+                behavioral_evaluation,
+                tech_score,
+                behav_score,
+            )
         )
 
         # weighted_final_score IS rubric_score - job_fit_score is reported
         # separately below but does not enter this computation (see module
         # docstring for why).
         weighted_final = rubric_score
-        job_fit_display = f"{job_fit_score:.1f}" if job_fit_score is not None else "unknown"
+        job_fit_display = (
+            f"{job_fit_score:.1f}" if job_fit_score is not None else "unknown"
+        )
 
         explanation = (
             f"Final score: {weighted_final:.1f}/10 = rubric_score (100% - weighted by the job's own "
@@ -170,7 +179,9 @@ class ScoringAgent(BaseAgent):
             evidence_backed_coverage=evidence_backed_coverage,
             percentile_rank=0.0,  # Will be calculated in leaderboard
             explanation=explanation,
-            confidence=min(technical_evaluation.confidence, behavioral_evaluation.confidence),
+            confidence=min(
+                technical_evaluation.confidence, behavioral_evaluation.confidence
+            ),
         )
 
         return {"candidate_scores": scores}
@@ -193,10 +204,10 @@ class ScoringAgent(BaseAgent):
             return (tech_score + behav_score) / 2, 0.0, [], note
 
         by_name: Dict[str, CompetencyScore] = {}
-        for cs in technical_evaluation.competency_scores:
-            by_name.setdefault(cs.competency_name.strip().lower(), cs)
-        for cs in behavioral_evaluation.competency_scores:
-            by_name.setdefault(cs.competency_name.strip().lower(), cs)
+        for score in technical_evaluation.competency_scores:
+            by_name.setdefault(score.competency_name.strip().lower(), score)
+        for score in behavioral_evaluation.competency_scores:
+            by_name.setdefault(score.competency_name.strip().lower(), score)
 
         matched: List[CompetencyScore] = []
         matched_weight = 0.0
@@ -228,7 +239,11 @@ class ScoringAgent(BaseAgent):
             return (tech_score + behav_score) / 2, 0.0, matched, note
 
         rubric_score = weighted_sum / matched_weight
-        note = f"({insufficient_count} competency score(s) excluded for insufficient evidence.) " if insufficient_count else ""
+        note = (
+            f"({insufficient_count} competency score(s) excluded for insufficient evidence.) "
+            if insufficient_count
+            else ""
+        )
         return rubric_score, coverage, matched, note
 
     def _normalize_score(self, score: float) -> float:

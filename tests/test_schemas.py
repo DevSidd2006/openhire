@@ -1,17 +1,18 @@
 """Tests for schema validation."""
+
 import pytest
 from pydantic import ValidationError
 
-from schemas.job import JobDescription, Competency
-from schemas.resume import ParsedResume, WorkExperience, Education
-from schemas.interview import InterviewTranscript, InterviewQuestion, InterviewAnswer
-from schemas.scoring import CandidateScores
 from api.models_jobs import CreateJobRequest, UpdateJobRequest
 from schemas.evaluation import (
-    TechnicalEvaluation,
     BehavioralEvaluation,
     CompetencyScore,
+    TechnicalEvaluation,
 )
+from schemas.interview import InterviewAnswer, InterviewQuestion, InterviewTranscript
+from schemas.job import Competency, JobDescription
+from schemas.resume import ParsedResume, WorkExperience
+from schemas.scoring import CandidateScores
 
 
 class TestJobDescription:
@@ -32,7 +33,7 @@ class TestJobDescription:
                 description="Test",
                 experience_years=1,
                 required_skills=[],
-                competencies=[]
+                competencies=[],
             )
 
     def test_competency_weights_sum_to_one(self, sample_job_description):
@@ -53,7 +54,7 @@ class TestJobDescription:
             description="Test",
             experience_years=1,
             required_skills=[],
-            competencies=competencies
+            competencies=competencies,
         )
         total = sum(c.weight for c in job.competencies)
         assert abs(total - 1.0) <= 0.01
@@ -65,13 +66,28 @@ class TestJobDescription:
         with pytest.raises(ValidationError):
             UpdateJobRequest(openings=openings)
         with pytest.raises(ValidationError):
-            JobDescription(job_id="job_large", title="Hiring drive", description="Existing job", openings=openings)
+            JobDescription(
+                job_id="job_large",
+                title="Hiring drive",
+                description="Existing job",
+                openings=openings,
+            )
 
     @pytest.mark.parametrize("openings", [101, 1000])
     def test_large_hiring_drives_can_be_loaded_created_and_updated(self, openings):
-        stored_job = {"job_id": "job_large", "title": "Hiring drive", "description": "Existing job", "openings": openings}
+        stored_job = {
+            "job_id": "job_large",
+            "title": "Hiring drive",
+            "description": "Existing job",
+            "openings": openings,
+        }
         assert JobDescription.model_validate(stored_job).openings == openings
-        assert CreateJobRequest(description="A valid job description", openings=openings).openings == openings
+        assert (
+            CreateJobRequest(
+                description="A valid job description", openings=openings
+            ).openings
+            == openings
+        )
         assert UpdateJobRequest(openings=openings).openings == openings
 
 
@@ -99,7 +115,7 @@ class TestParsedResume:
                 projects=[],
                 skills=[],
                 raw_text="",
-                total_experience_years=0
+                total_experience_years=0,
             )
 
     def test_work_experience_validation(self):
@@ -130,15 +146,15 @@ class TestInterviewTranscript:
             reason="Test reason",
             expected_duration_seconds=60,
         )
-        
+
         answer = InterviewAnswer(
             question_id="q001",
             answer_text="Test answer",
             duration_seconds=45,
         )
-        
+
         exchanges = [(question, answer)]
-        
+
         transcript = InterviewTranscript(
             interview_id="int_001",
             candidate_id="cand_001",
@@ -146,7 +162,7 @@ class TestInterviewTranscript:
             exchanges=exchanges,
             start_time="2024-01-15T10:00:00Z",
         )
-        
+
         assert transcript.interview_id == "int_001"
         assert len(transcript.exchanges) == 1
 
@@ -216,7 +232,7 @@ class TestTechnicalEvaluation:
             evidence=[],
             explanation="Strong Python skills demonstrated",
         )
-        
+
         evaluation = TechnicalEvaluation(
             evaluation_id="eval_001",
             candidate_id="cand_001",
@@ -230,7 +246,7 @@ class TestTechnicalEvaluation:
             explanation="Strong technical performance",
             confidence=0.90,
         )
-        
+
         assert evaluation.technical_score == 8.5
         assert len(evaluation.competency_scores) == 1
         assert evaluation.strengths[0] == "Strong async patterns"

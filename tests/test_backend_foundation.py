@@ -16,6 +16,7 @@ safe to build on:
 No test here calls a real provider. The interview engine is exercised only
 through its existing public API with a scripted fake.
 """
+
 import asyncio
 import json
 
@@ -28,15 +29,14 @@ from api.app import create_app
 from api.registry import SessionRegistry
 from core.config import AppSettings
 from core.container import ServiceContainer, build_default_container
+from core.context import REQUEST_ID_HEADER
 from core.errors import (
-    AppError,
     ConfigurationError,
     ConflictError,
     DependencyError,
     NotFoundError,
     NotImplementedYetError,
 )
-from core.context import REQUEST_ID_HEADER
 from core.lifespan import validate_startup_configuration
 from core.middleware import _clean_request_id
 from core.security import (
@@ -49,32 +49,37 @@ from repositories.interfaces import RepositoryError, SessionRecord
 from repositories.memory import (
     InMemoryApplicationRepository,
     InMemoryAuditLogRepository,
-    InMemoryLLMCredentialRepository,
-    InMemoryRubricRepository,
     InMemoryBugReportRepository,
     InMemoryCandidateRepository,
     InMemoryEvaluationRepository,
     InMemoryJobRepository,
+    InMemoryLLMCredentialRepository,
+    InMemoryRubricRepository,
     InMemorySessionRepository,
     InMemoryTranscriptRepository,
     InMemoryUserRepository,
 )
-from services.evaluation_dispatcher import AsyncTaskEvaluationDispatcher
 from schemas.interview import InterviewTranscript
+from services.evaluation_dispatcher import AsyncTaskEvaluationDispatcher
 from services.interview_service import InterviewService
 from tests.fakes import ScriptedLLMProvider
 from utils.interview_session import InterviewSessionRunner, SessionStatus
-
 
 # ---------------------------------------------------------------------------
 # Helpers (mirrors tests/test_api.py's payload builders)
 # ---------------------------------------------------------------------------
 
+
 def _question_json(text, qtype="initial", difficulty="medium"):
-    return json.dumps({
-        "question_text": text, "question_type": qtype, "difficulty": difficulty,
-        "reason": "x", "expected_duration_seconds": 60,
-    })
+    return json.dumps(
+        {
+            "question_text": text,
+            "question_type": qtype,
+            "difficulty": difficulty,
+            "reason": "x",
+            "expected_duration_seconds": 60,
+        }
+    )
 
 
 def _intro_json(text="Welcome! Tell me about yourself."):
@@ -82,28 +87,44 @@ def _intro_json(text="Welcome! Tell me about yourself."):
 
 
 def _eval_json(score=8.0, confidence=0.9, status="supported"):
-    return json.dumps({
-        "score": score, "confidence": confidence, "evidence_status": status,
-        "is_vague": False, "missing_detail": None, "explanation": "x",
-    })
+    return json.dumps(
+        {
+            "score": score,
+            "confidence": confidence,
+            "evidence_status": status,
+            "is_vague": False,
+            "missing_detail": None,
+            "explanation": "x",
+        }
+    )
 
 
 def _job_payload(job_id="job_found"):
     return {
-        "job_id": job_id, "title": "Backend Engineer", "description": "Test role",
-        "competencies": [{"name": "Python", "weight": 0.5}, {"name": "SQL", "weight": 0.5}],
+        "job_id": job_id,
+        "title": "Backend Engineer",
+        "description": "Test role",
+        "competencies": [
+            {"name": "Python", "weight": 0.5},
+            {"name": "SQL", "weight": 0.5},
+        ],
     }
 
 
 def _resume_payload(candidate_id="cand_found"):
-    return {"candidate_id": candidate_id, "candidate_name": "Test Candidate",
-            "skills": ["Python", "SQL"]}
+    return {
+        "candidate_id": candidate_id,
+        "candidate_name": "Test Candidate",
+        "skills": ["Python", "SQL"],
+    }
 
 
 def _create_payload(candidate_id="cand_found", job_id="job_found"):
     return {
-        "candidate_id": candidate_id, "job_id": job_id,
-        "job_description": _job_payload(job_id), "parsed_resume": _resume_payload(candidate_id),
+        "candidate_id": candidate_id,
+        "job_id": job_id,
+        "job_description": _job_payload(job_id),
+        "parsed_resume": _resume_payload(candidate_id),
     }
 
 
@@ -130,6 +151,7 @@ def client(app):
 # Configuration
 # ---------------------------------------------------------------------------
 
+
 class TestAppSettings:
     def test_defaults_are_safe_and_leave_existing_routes_unprefixed(self):
         settings = AppSettings()
@@ -152,7 +174,9 @@ class TestAppSettings:
             AppSettings(cors_allow_origins=["*"], cors_allow_credentials=True)
 
     def test_production_rejects_wildcard_origin_and_debug(self):
-        with pytest.raises(ValueError, match="not permitted when ENVIRONMENT=production"):
+        with pytest.raises(
+            ValueError, match="not permitted when ENVIRONMENT=production"
+        ):
             AppSettings(environment="production", cors_allow_origins=["*"])
         with pytest.raises(ValueError, match="DEBUG=true is not permitted"):
             AppSettings(environment="production", debug=True)
@@ -190,6 +214,7 @@ class TestAppSettings:
 # ---------------------------------------------------------------------------
 # Lifecycle / startup validation
 # ---------------------------------------------------------------------------
+
 
 class TestStartupValidation:
     def _container(self, settings, **overrides):
@@ -281,7 +306,8 @@ class TestStartupValidation:
 
     def test_production_with_a_real_jwt_secret_is_allowed(self):
         settings = AppSettings(
-            environment="production", jwt_secret_key="a-real-secret-from-the-environment"
+            environment="production",
+            jwt_secret_key="a-real-secret-from-the-environment",
         )
         validate_startup_configuration(
             settings, self._container(settings, persistence_is_ephemeral=False)
@@ -302,7 +328,9 @@ class TestStartupValidation:
             validate_startup_configuration(settings, self._container(settings))
         # The operator-facing explanation lives in internal_detail; the body
         # a client would ever see stays generic.
-        assert exc.value.to_body()["detail"] == "The service is not correctly configured."
+        assert (
+            exc.value.to_body()["detail"] == "The service is not correctly configured."
+        )
 
 
 class TestLifecycle:
@@ -342,6 +370,7 @@ async def _record(sink):
 # Middleware
 # ---------------------------------------------------------------------------
 
+
 class TestRequestContextMiddleware:
     def test_every_response_carries_a_request_id_and_timing(self, client):
         response = client.get("/health")
@@ -374,7 +403,9 @@ class TestRequestContextMiddleware:
 
         async def run():
             transport = httpx.ASGITransport(app=app)
-            async with httpx.AsyncClient(transport=transport, base_url="http://test") as ac:
+            async with httpx.AsyncClient(
+                transport=transport, base_url="http://test"
+            ) as ac:
                 responses = await asyncio.gather(*(ac.get("/health") for _ in range(8)))
             return [r.headers[REQUEST_ID_HEADER] for r in responses]
 
@@ -386,8 +417,11 @@ class TestBodySizeLimit:
     def test_oversized_body_is_rejected_at_the_edge(self):
         app = create_app(AppSettings(max_request_body_bytes=2048))
         with TestClient(app) as client:
-            response = client.post("/sessions", content=b"x" * 4096,
-                                   headers={"content-type": "application/json"})
+            response = client.post(
+                "/sessions",
+                content=b"x" * 4096,
+                headers={"content-type": "application/json"},
+            )
         assert response.status_code == 413
         assert response.json()["error"] == "payload_too_large"
 
@@ -405,7 +439,9 @@ class TestCors:
         app = create_app(AppSettings(cors_allow_origins=["https://hire.example"]))
         with TestClient(app) as client:
             allowed = client.get("/health", headers={"Origin": "https://hire.example"})
-            assert allowed.headers["access-control-allow-origin"] == "https://hire.example"
+            assert (
+                allowed.headers["access-control-allow-origin"] == "https://hire.example"
+            )
 
             denied = client.get("/health", headers={"Origin": "https://evil.example"})
             assert "access-control-allow-origin" not in denied.headers
@@ -422,6 +458,7 @@ class TestCors:
 # ---------------------------------------------------------------------------
 # Error handling
 # ---------------------------------------------------------------------------
+
 
 class TestErrorHandling:
     def _app_raising(self, exc: Exception) -> FastAPI:
@@ -442,7 +479,9 @@ class TestErrorHandling:
             (NotImplementedYetError(), 501, "not_implemented"),
         ],
     )
-    def test_typed_errors_map_to_their_status(self, error, expected_status, expected_code):
+    def test_typed_errors_map_to_their_status(
+        self, error, expected_status, expected_code
+    ):
         with TestClient(self._app_raising(error)) as client:
             response = client.get("/boom")
         assert response.status_code == expected_status
@@ -459,8 +498,10 @@ class TestErrorHandling:
         assert response.json()["detail"] == "The requested resource was not found."
 
     def test_unexpected_exception_leaks_nothing(self):
-        with TestClient(self._app_raising(RuntimeError("/srv/secret/path exploded")),
-                        raise_server_exceptions=False) as client:
+        with TestClient(
+            self._app_raising(RuntimeError("/srv/secret/path exploded")),
+            raise_server_exceptions=False,
+        ) as client:
             response = client.get("/boom")
         assert response.status_code == 500
         assert "/srv/secret/path" not in response.text
@@ -500,14 +541,27 @@ class TestErrorHandling:
 # Persistence boundary
 # ---------------------------------------------------------------------------
 
+
 class TestSessionRepository:
     @pytest.mark.asyncio
     async def test_save_is_idempotent_and_preserves_creation_time(self):
         repo = InMemorySessionRepository()
-        first = await repo.save(SessionRecord(session_id="s1", candidate_id="c1",
-                                              job_id="j1", status=SessionStatus.ACTIVE))
-        second = await repo.save(SessionRecord(session_id="s1", candidate_id="c1",
-                                               job_id="j1", status=SessionStatus.SEALED))
+        first = await repo.save(
+            SessionRecord(
+                session_id="s1",
+                candidate_id="c1",
+                job_id="j1",
+                status=SessionStatus.ACTIVE,
+            )
+        )
+        second = await repo.save(
+            SessionRecord(
+                session_id="s1",
+                candidate_id="c1",
+                job_id="j1",
+                status=SessionStatus.SEALED,
+            )
+        )
         assert second.created_at == first.created_at
         assert second.updated_at >= first.updated_at
         assert second.status == SessionStatus.SEALED
@@ -521,18 +575,36 @@ class TestSessionRepository:
     @pytest.mark.asyncio
     async def test_listing_is_scoped_to_one_candidate(self):
         repo = InMemorySessionRepository()
-        await repo.save(SessionRecord(session_id="s1", candidate_id="c1", job_id="j1",
-                                      status=SessionStatus.SEALED))
-        await repo.save(SessionRecord(session_id="s2", candidate_id="c2", job_id="j1",
-                                      status=SessionStatus.SEALED))
+        await repo.save(
+            SessionRecord(
+                session_id="s1",
+                candidate_id="c1",
+                job_id="j1",
+                status=SessionStatus.SEALED,
+            )
+        )
+        await repo.save(
+            SessionRecord(
+                session_id="s2",
+                candidate_id="c2",
+                job_id="j1",
+                status=SessionStatus.SEALED,
+            )
+        )
         found = await repo.list_for_candidate("c1")
         assert [r.session_id for r in found] == ["s1"]
 
     @pytest.mark.asyncio
     async def test_delete_reports_whether_a_record_existed(self):
         repo = InMemorySessionRepository()
-        await repo.save(SessionRecord(session_id="s1", candidate_id="c1", job_id="j1",
-                                      status=SessionStatus.ACTIVE))
+        await repo.save(
+            SessionRecord(
+                session_id="s1",
+                candidate_id="c1",
+                job_id="j1",
+                status=SessionStatus.ACTIVE,
+            )
+        )
         assert await repo.delete("s1") is True
         assert await repo.delete("s1") is False
 
@@ -540,8 +612,12 @@ class TestSessionRepository:
 class TestTranscriptRepository:
     def _sealed(self, sealed=True, interview_id="int_1"):
         return InterviewTranscript(
-            interview_id=interview_id, candidate_id="c1", job_id="j1",
-            exchanges=[], start_time="2024-01-15T10:00:00Z", is_sealed=sealed,
+            interview_id=interview_id,
+            candidate_id="c1",
+            job_id="j1",
+            exchanges=[],
+            start_time="2024-01-15T10:00:00Z",
+            is_sealed=sealed,
         )
 
     @pytest.mark.asyncio
@@ -577,8 +653,9 @@ class TestTranscriptRepository:
 
 
 class TestSessionRecordProjection:
-    def test_a_created_session_projects_without_inventing_state(self, sample_job_description,
-                                                                sample_parsed_resume):
+    def test_a_created_session_projects_without_inventing_state(
+        self, sample_job_description, sample_parsed_resume
+    ):
         """A session can legitimately be recorded before start(), when it has
         no InterviewState at all."""
         runner = InterviewSessionRunner(sample_job_description, sample_parsed_resume)
@@ -588,7 +665,9 @@ class TestSessionRecordProjection:
         assert record.candidate_id == sample_parsed_resume.candidate_id
         assert record.job_id == sample_job_description.job_id
 
-    def test_runner_accessors_are_read_only(self, sample_job_description, sample_parsed_resume):
+    def test_runner_accessors_are_read_only(
+        self, sample_job_description, sample_parsed_resume
+    ):
         runner = InterviewSessionRunner(sample_job_description, sample_parsed_resume)
         assert runner.candidate_id == sample_parsed_resume.candidate_id
         assert runner.interview_id.startswith("int_")
@@ -599,6 +678,7 @@ class TestSessionRecordProjection:
 # ---------------------------------------------------------------------------
 # Service layer
 # ---------------------------------------------------------------------------
+
 
 class TestInterviewServicePersistence:
     def _service(self, registry=None):
@@ -611,8 +691,9 @@ class TestInterviewServicePersistence:
         )
 
     @pytest.mark.asyncio
-    async def test_creating_a_session_records_it(self, sample_job_description,
-                                                 sample_parsed_resume):
+    async def test_creating_a_session_records_it(
+        self, sample_job_description, sample_parsed_resume
+    ):
         service = self._service()
         session_id, runner = await service.create_session(
             job_description=sample_job_description,
@@ -624,8 +705,9 @@ class TestInterviewServicePersistence:
         assert record.status == runner.status
 
     @pytest.mark.asyncio
-    async def test_sealed_interview_transcript_is_persisted(self, sample_job_description,
-                                                            sample_parsed_resume):
+    async def test_sealed_interview_transcript_is_persisted(
+        self, sample_job_description, sample_parsed_resume
+    ):
         """The gap this boundary exists to close: before it, a completed
         interview's transcript lived only inside a process-local object."""
         service = self._service()
@@ -660,6 +742,7 @@ class TestInterviewServicePersistence:
             parsed_resume=sample_parsed_resume,
             candidate_id=sample_parsed_resume.candidate_id,
         )
+
         async def broken_save(record):
             raise RuntimeError("database is on fire")
 
@@ -683,7 +766,10 @@ class TestInterviewServicePersistence:
 # services/interview_service.py's module docstring.
 # ---------------------------------------------------------------------------
 
-async def _drive_to_sealed(service, sample_job_description, sample_parsed_resume, *, max_questions=2):
+
+async def _drive_to_sealed(
+    service, sample_job_description, sample_parsed_resume, *, max_questions=2
+):
     session_id, runner = await service.create_session(
         job_description=sample_job_description,
         parsed_resume=sample_parsed_resume,
@@ -842,7 +928,9 @@ class TestSealedTranscriptPersistenceCorrection:
         service._transcripts.save = counting_save  # type: ignore[assignment]
 
         for _ in range(3):
-            assert await service.retry_transcript_persistence(session_id, runner) is True
+            assert (
+                await service.retry_transcript_persistence(session_id, runner) is True
+            )
 
         # Already stored - retry_transcript_persistence short-circuits
         # without writing at all.
@@ -859,13 +947,17 @@ class TestSealedTranscriptPersistenceCorrection:
 
         repo = InMemoryTranscriptRepository()
         transcript = InterviewTranscript(
-            interview_id="int_retry_1", candidate_id="c1", job_id="j1",
-            exchanges=[], start_time="2024-01-15T10:00:00Z", is_sealed=True,
+            interview_id="int_retry_1",
+            candidate_id="c1",
+            job_id="j1",
+            exchanges=[],
+            start_time="2024-01-15T10:00:00Z",
+            is_sealed=True,
         )
         await repo.save(transcript)
         await repo.save(transcript)
         assert (await repo.get_for_candidate("c1", "j1")) == [
-            (await repo.get("int_retry_1"))
+            await repo.get("int_retry_1")
         ]
 
     # -- HTTP layer -----------------------------------------------------
@@ -876,21 +968,29 @@ class TestSealedTranscriptPersistenceCorrection:
     def _resume(self, candidate_id="cand_persist"):
         return _resume_payload(candidate_id)
 
-    def test_submit_answer_reports_transcript_persisted_true_on_success(self, app, client):
+    def test_submit_answer_reports_transcript_persisted_true_on_success(
+        self, app, client
+    ):
         app.state.interviewer_factory = _scripted_interviewer("Q1?")
         created = client.post(
             "/sessions",
             json={
-                "candidate_id": "cand_persist", "job_id": "job_persist",
-                "job_description": self._job(), "parsed_resume": self._resume(),
+                "candidate_id": "cand_persist",
+                "job_id": "job_persist",
+                "job_description": self._job(),
+                "parsed_resume": self._resume(),
                 "max_questions": 1,
             },
         ).json()
         sid = created["session_id"]
 
-        intro = client.post(f"/sessions/{sid}/answers", json={"answer_text": "Hi, nice to meet you."})
+        intro = client.post(
+            f"/sessions/{sid}/answers", json={"answer_text": "Hi, nice to meet you."}
+        )
         assert intro.status_code == 200
-        response = client.post(f"/sessions/{sid}/answers", json={"answer_text": "A detailed answer."})
+        response = client.post(
+            f"/sessions/{sid}/answers", json={"answer_text": "A detailed answer."}
+        )
         body = response.json()
         assert body["status"] == "sealed"
         assert body["transcript_persisted"] is True
@@ -905,8 +1005,10 @@ class TestSealedTranscriptPersistenceCorrection:
         created = client.post(
             "/sessions",
             json={
-                "candidate_id": "cand_persist_fail", "job_id": "job_persist",
-                "job_description": self._job(), "parsed_resume": self._resume("cand_persist_fail"),
+                "candidate_id": "cand_persist_fail",
+                "job_id": "job_persist",
+                "job_description": self._job(),
+                "parsed_resume": self._resume("cand_persist_fail"),
                 "max_questions": 1,
             },
         ).json()
@@ -917,9 +1019,13 @@ class TestSealedTranscriptPersistenceCorrection:
 
         app.state.container.transcript_repository.save = broken_save  # type: ignore[attr-defined]
 
-        intro = client.post(f"/sessions/{sid}/answers", json={"answer_text": "Hi, nice to meet you."})
+        intro = client.post(
+            f"/sessions/{sid}/answers", json={"answer_text": "Hi, nice to meet you."}
+        )
         assert intro.status_code == 200
-        response = client.post(f"/sessions/{sid}/answers", json={"answer_text": "A detailed answer."})
+        response = client.post(
+            f"/sessions/{sid}/answers", json={"answer_text": "A detailed answer."}
+        )
         body = response.json()
         # The interview still completed successfully (the engine's own
         # rules are untouched) ...
@@ -939,8 +1045,10 @@ class TestSealedTranscriptPersistenceCorrection:
         created = client.post(
             "/sessions",
             json={
-                "candidate_id": "cand_persist_retry", "job_id": "job_persist",
-                "job_description": self._job(), "parsed_resume": self._resume("cand_persist_retry"),
+                "candidate_id": "cand_persist_retry",
+                "job_id": "job_persist",
+                "job_description": self._job(),
+                "parsed_resume": self._resume("cand_persist_retry"),
                 "max_questions": 1,
             },
         ).json()
@@ -952,9 +1060,13 @@ class TestSealedTranscriptPersistenceCorrection:
         repo = app.state.container.transcript_repository
         repo.save = broken_save  # type: ignore[attr-defined]
 
-        intro = client.post(f"/sessions/{sid}/answers", json={"answer_text": "Hi, nice to meet you."})
+        intro = client.post(
+            f"/sessions/{sid}/answers", json={"answer_text": "Hi, nice to meet you."}
+        )
         assert intro.status_code == 200
-        failed = client.post(f"/sessions/{sid}/answers", json={"answer_text": "A detailed answer."})
+        failed = client.post(
+            f"/sessions/{sid}/answers", json={"answer_text": "A detailed answer."}
+        )
         assert failed.json()["transcript_persisted"] is False
 
         # Repository recovers.
@@ -981,8 +1093,10 @@ class TestSealedTranscriptPersistenceCorrection:
         created = client.post(
             "/sessions",
             json={
-                "candidate_id": "cand_persist_early", "job_id": "job_persist",
-                "job_description": self._job(), "parsed_resume": self._resume("cand_persist_early"),
+                "candidate_id": "cand_persist_early",
+                "job_id": "job_persist",
+                "job_description": self._job(),
+                "parsed_resume": self._resume("cand_persist_early"),
                 "max_questions": 5,
             },
         ).json()
@@ -996,6 +1110,7 @@ class TestSealedTranscriptPersistenceCorrection:
 # ---------------------------------------------------------------------------
 # Dependency container
 # ---------------------------------------------------------------------------
+
 
 class TestContainer:
     def test_registry_is_read_through_so_the_existing_seam_still_works(self):
@@ -1046,6 +1161,7 @@ class TestContainer:
 # Auth boundary
 # ---------------------------------------------------------------------------
 
+
 class TestAuthBoundary:
     def test_principal_defaults_to_anonymous_and_is_frozen(self):
         assert ANONYMOUS.principal_type is PrincipalType.ANONYMOUS
@@ -1073,7 +1189,9 @@ class TestAuthBoundary:
         response = client.post("/sessions", json=_create_payload())
         assert response.status_code == 201
 
-    def test_enabling_auth_without_a_provider_is_a_startup_failure_not_a_silent_noop(self):
+    def test_enabling_auth_without_a_provider_is_a_startup_failure_not_a_silent_noop(
+        self,
+    ):
         settings = AppSettings(auth_enabled=True)
         app = create_app(settings)
         with pytest.raises(ConfigurationError):
@@ -1085,6 +1203,7 @@ class TestAuthBoundary:
 # Regression guard for the layering rules this chunk is built on
 # ---------------------------------------------------------------------------
 
+
 class TestLayering:
     def test_only_the_container_names_the_stub_persistence_module(self):
         """Swapping in the database must be a change to core/container.py and
@@ -1095,7 +1214,7 @@ class TestLayering:
         root = pathlib.Path(__file__).resolve().parent.parent
         offenders = []
         for path in root.rglob("*.py"):
-            parts = set(path.parts)
+            parts = set(path.relative_to(root).parts)
             if parts & {"venv", ".venv", "__pycache__", ".git", ".worktrees", "tests"}:
                 continue
             if path.name == "memory.py" or path.parent.name == "repositories":
@@ -1110,12 +1229,21 @@ class TestLayering:
         been put in the wrong layer."""
         import pathlib
 
-        source = (pathlib.Path(__file__).resolve().parent.parent
-                  / "services" / "interview_service.py").read_text(encoding="utf-8")
+        source = (
+            pathlib.Path(__file__).resolve().parent.parent
+            / "services"
+            / "interview_service.py"
+        ).read_text(encoding="utf-8")
         code = "\n".join(
-            line for line in source.splitlines()
-            if not line.strip().startswith("#")
+            line for line in source.splitlines() if not line.strip().startswith("#")
         )
-        for forbidden in ("decide_next_action", "build_answer_evidence", "generate_next_question",
-                          "evaluate_answer", "record_answer"):
-            assert forbidden not in code, f"{forbidden} must stay in the interview engine"
+        for forbidden in (
+            "decide_next_action",
+            "build_answer_evidence",
+            "generate_next_question",
+            "evaluate_answer",
+            "record_answer",
+        ):
+            assert (
+                forbidden not in code
+            ), f"{forbidden} must stay in the interview engine"

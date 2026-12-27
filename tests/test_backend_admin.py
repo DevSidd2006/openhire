@@ -6,26 +6,29 @@ metrics, impersonation).
 No self-service admin signup exists anywhere - see
 schemas/auth.py:SignupRequest's user_type pattern, unchanged by this module.
 """
-from datetime import datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
 
-from core.security import PrincipalType
-from services.auth_service import AuthService
-from repositories.memory import InMemoryUserRepository
 from core.config import AppSettings
+from core.security import PrincipalType
+from repositories.memory import InMemoryUserRepository
+from services.auth_service import AuthService
 
 
 class TestAdminPrincipalType:
     def test_verify_access_token_maps_admin_user_type_to_admin_principal(self):
         settings = AppSettings()
-        service = AuthService(user_repository=InMemoryUserRepository(), settings=settings)
+        service = AuthService(
+            user_repository=InMemoryUserRepository(), settings=settings
+        )
         assert service._map_user_type_to_principal_type("admin") is PrincipalType.ADMIN
 
     def test_admin_gets_admin_scopes(self):
         settings = AppSettings()
-        service = AuthService(user_repository=InMemoryUserRepository(), settings=settings)
+        service = AuthService(
+            user_repository=InMemoryUserRepository(), settings=settings
+        )
         scopes = service._get_scopes_for_user_type("admin")
         assert "admin:read" in scopes
         assert "admin:write" in scopes
@@ -38,7 +41,9 @@ class TestAdminPrincipalType:
         (e.g. the post-interview leaderboard, bug-status triage) 403 an
         admin, which happened for real before this fix."""
         settings = AppSettings()
-        service = AuthService(user_repository=InMemoryUserRepository(), settings=settings)
+        service = AuthService(
+            user_repository=InMemoryUserRepository(), settings=settings
+        )
         scopes = service._get_scopes_for_user_type("admin")
         assert "recruiter:read" in scopes
         assert "recruiter:write" in scopes
@@ -57,7 +62,9 @@ class TestAuditLogRepository:
     async def test_save_and_list_for_admin(self):
         repo = InMemoryAuditLogRepository()
         record = AuditLogRecord(
-            log_id="log_1", admin_id="user_admin", action="impersonate",
+            log_id="log_1",
+            admin_id="user_admin",
+            action="impersonate",
             target_user_id="user_target",
         )
         saved = await repo.save(record)
@@ -86,20 +93,30 @@ def _bare_resume(candidate_id: str) -> ParsedResume:
 class TestCandidateModeration:
     def test_is_hidden_defaults_to_false(self):
         record = CandidateRecord(
-            candidate_id="cand_1", user_id="user_1", resume=_bare_resume("cand_1"),
+            candidate_id="cand_1",
+            user_id="user_1",
+            resume=_bare_resume("cand_1"),
         )
         assert record.is_hidden is False
 
     @pytest.mark.asyncio
     async def test_list_candidates_excludes_hidden_by_default(self):
         repo = InMemoryCandidateRepository()
-        await repo.save(CandidateRecord(
-            candidate_id="cand_1", user_id="user_1", resume=_bare_resume("cand_1"),
-        ))
-        await repo.save(CandidateRecord(
-            candidate_id="cand_2", user_id="user_2", resume=_bare_resume("cand_2"),
-            is_hidden=True,
-        ))
+        await repo.save(
+            CandidateRecord(
+                candidate_id="cand_1",
+                user_id="user_1",
+                resume=_bare_resume("cand_1"),
+            )
+        )
+        await repo.save(
+            CandidateRecord(
+                candidate_id="cand_2",
+                user_id="user_2",
+                resume=_bare_resume("cand_2"),
+                is_hidden=True,
+            )
+        )
         visible = await repo.list_candidates()
         assert [c.candidate_id for c in visible] == ["cand_1"]
 
@@ -109,9 +126,13 @@ class TestCandidateModeration:
     @pytest.mark.asyncio
     async def test_set_hidden_toggles_and_is_reversible(self):
         repo = InMemoryCandidateRepository()
-        await repo.save(CandidateRecord(
-            candidate_id="cand_1", user_id="user_1", resume=_bare_resume("cand_1"),
-        ))
+        await repo.save(
+            CandidateRecord(
+                candidate_id="cand_1",
+                user_id="user_1",
+                resume=_bare_resume("cand_1"),
+            )
+        )
         hidden = await repo.set_hidden("cand_1", True)
         assert hidden.is_hidden is True
         restored = await repo.set_hidden("cand_1", False)
@@ -127,8 +148,8 @@ class TestCandidateModeration:
 # Application.is_hidden / ApplicationRepository moderation
 # ---------------------------------------------------------------------------
 
-from schemas.application import Application
 from repositories.memory import InMemoryApplicationRepository
+from schemas.application import Application
 
 
 class TestApplicationModeration:
@@ -139,10 +160,17 @@ class TestApplicationModeration:
     @pytest.mark.asyncio
     async def test_list_all_excludes_hidden_by_default(self):
         repo = InMemoryApplicationRepository()
-        await repo.save(Application(application_id="app_1", job_id="job_1", candidate_id="cand_1"))
-        await repo.save(Application(
-            application_id="app_2", job_id="job_1", candidate_id="cand_2", is_hidden=True,
-        ))
+        await repo.save(
+            Application(application_id="app_1", job_id="job_1", candidate_id="cand_1")
+        )
+        await repo.save(
+            Application(
+                application_id="app_2",
+                job_id="job_1",
+                candidate_id="cand_2",
+                is_hidden=True,
+            )
+        )
         visible = await repo.list_all()
         assert [a.application_id for a in visible] == ["app_1"]
         everyone = await repo.list_all(include_hidden=True)
@@ -151,10 +179,17 @@ class TestApplicationModeration:
     @pytest.mark.asyncio
     async def test_list_for_job_excludes_hidden_by_default(self):
         repo = InMemoryApplicationRepository()
-        await repo.save(Application(application_id="app_1", job_id="job_1", candidate_id="cand_1"))
-        await repo.save(Application(
-            application_id="app_2", job_id="job_1", candidate_id="cand_2", is_hidden=True,
-        ))
+        await repo.save(
+            Application(application_id="app_1", job_id="job_1", candidate_id="cand_1")
+        )
+        await repo.save(
+            Application(
+                application_id="app_2",
+                job_id="job_1",
+                candidate_id="cand_2",
+                is_hidden=True,
+            )
+        )
         visible = await repo.list_for_job("job_1")
         assert [a.application_id for a in visible] == ["app_1"]
         everyone = await repo.list_for_job("job_1", include_hidden=True)
@@ -163,7 +198,9 @@ class TestApplicationModeration:
     @pytest.mark.asyncio
     async def test_set_hidden_toggles_and_is_reversible(self):
         repo = InMemoryApplicationRepository()
-        await repo.save(Application(application_id="app_1", job_id="job_1", candidate_id="cand_1"))
+        await repo.save(
+            Application(application_id="app_1", job_id="job_1", candidate_id="cand_1")
+        )
         hidden = await repo.set_hidden("app_1", True)
         assert hidden.is_hidden is True
         restored = await repo.set_hidden("app_1", False)
@@ -179,8 +216,8 @@ class TestApplicationModeration:
 # JobRepository.restore
 # ---------------------------------------------------------------------------
 
-from repositories.memory import InMemoryJobRepository
 from repositories.interfaces import JobRecord
+from repositories.memory import InMemoryJobRepository
 from schemas.job import JobDescription
 
 
@@ -217,25 +254,21 @@ class TestJobRestore:
 # ---------------------------------------------------------------------------
 
 from fastapi import Depends, FastAPI
-from core.security import require_admin, JWTAuthProvider
+
+from api.errors import register_exception_handlers
+from core.config import get_settings
 from core.container import ServiceContainer
+from core.security import JWTAuthProvider, require_admin
+from repositories.interfaces import UserRecord
 from repositories.memory import (
-    InMemoryApplicationRepository,
-    InMemoryAuditLogRepository,
     InMemoryBugReportRepository,
-    InMemoryCandidateRepository,
     InMemoryEvaluationRepository,
-    InMemoryJobRepository,
     InMemoryLLMCredentialRepository,
     InMemoryRubricRepository,
     InMemorySessionRepository,
     InMemoryTranscriptRepository,
-    InMemoryUserRepository,
 )
 from services.evaluation_dispatcher import AsyncTaskEvaluationDispatcher
-from repositories.interfaces import UserRecord
-from core.config import get_settings
-from api.errors import register_exception_handlers
 
 
 def _admin_app():
@@ -292,9 +325,13 @@ class TestRequireAdmin:
         app, auth_service, _user_repo = _admin_app()
         client = TestClient(app)
         _user, access_token, _refresh = await auth_service.signup(
-            email="candidate@example.com", password="password123", user_type="candidate",
+            email="candidate@example.com",
+            password="password123",
+            user_type="candidate",
         )
-        response = client.get("/admin-only", headers={"Authorization": f"Bearer {access_token}"})
+        response = client.get(
+            "/admin-only", headers={"Authorization": f"Bearer {access_token}"}
+        )
         assert response.status_code == 403
 
     @pytest.mark.asyncio
@@ -302,11 +339,15 @@ class TestRequireAdmin:
         app, auth_service, user_repo = _admin_app()
         client = TestClient(app)
         user, access_token, _refresh = await auth_service.signup(
-            email="recruiter@example.com", password="password123", user_type="recruiter",
+            email="recruiter@example.com",
+            password="password123",
+            user_type="recruiter",
         )
         # Promote out-of-band, mirroring scripts/promote_admin.py (Task 8).
         await user_repo.save(user.model_copy(update={"user_type": "admin"}))
-        response = client.get("/admin-only", headers={"Authorization": f"Bearer {access_token}"})
+        response = client.get(
+            "/admin-only", headers={"Authorization": f"Bearer {access_token}"}
+        )
         assert response.status_code == 200
         assert response.json()["subject_id"] == user.user_id
 
@@ -318,12 +359,18 @@ class TestRequireAdmin:
         app, auth_service, user_repo = _admin_app()
         client = TestClient(app)
         user, _access, _refresh = await auth_service.signup(
-            email="admin@example.com", password="password123", user_type="recruiter",
+            email="admin@example.com",
+            password="password123",
+            user_type="recruiter",
         )
         await user_repo.save(user.model_copy(update={"user_type": "admin"}))
-        _admin_user, admin_token, _r = await auth_service.login(user.email, "password123")
+        _admin_user, admin_token, _r = await auth_service.login(
+            user.email, "password123"
+        )
 
-        response = client.get("/admin-only", headers={"Authorization": f"Bearer {admin_token}"})
+        response = client.get(
+            "/admin-only", headers={"Authorization": f"Bearer {admin_token}"}
+        )
         assert response.status_code == 200
 
         await user_repo.save(user.model_copy(update={"user_type": "recruiter"}))
@@ -337,53 +384,94 @@ class TestRequireAdmin:
 # UserRepository.list_users
 # ---------------------------------------------------------------------------
 
+
 class TestListUsers:
     @pytest.mark.asyncio
     async def test_lists_every_user_with_no_filters(self):
         repo = InMemoryUserRepository()
-        await repo.save(UserRecord(
-            user_id="u1", email="a@example.com", password_hash="h", user_type="candidate",
-        ))
-        await repo.save(UserRecord(
-            user_id="u2", email="b@example.com", password_hash="h", user_type="recruiter",
-        ))
+        await repo.save(
+            UserRecord(
+                user_id="u1",
+                email="a@example.com",
+                password_hash="h",
+                user_type="candidate",
+            )
+        )
+        await repo.save(
+            UserRecord(
+                user_id="u2",
+                email="b@example.com",
+                password_hash="h",
+                user_type="recruiter",
+            )
+        )
         users = await repo.list_users()
         assert {u.user_id for u in users} == {"u1", "u2"}
 
     @pytest.mark.asyncio
     async def test_filters_by_user_type(self):
         repo = InMemoryUserRepository()
-        await repo.save(UserRecord(
-            user_id="u1", email="a@example.com", password_hash="h", user_type="candidate",
-        ))
-        await repo.save(UserRecord(
-            user_id="u2", email="b@example.com", password_hash="h", user_type="recruiter",
-        ))
+        await repo.save(
+            UserRecord(
+                user_id="u1",
+                email="a@example.com",
+                password_hash="h",
+                user_type="candidate",
+            )
+        )
+        await repo.save(
+            UserRecord(
+                user_id="u2",
+                email="b@example.com",
+                password_hash="h",
+                user_type="recruiter",
+            )
+        )
         users = await repo.list_users(user_type="recruiter")
         assert [u.user_id for u in users] == ["u2"]
 
     @pytest.mark.asyncio
     async def test_filters_by_is_active(self):
         repo = InMemoryUserRepository()
-        await repo.save(UserRecord(
-            user_id="u1", email="a@example.com", password_hash="h", user_type="candidate",
-            is_active=False,
-        ))
-        await repo.save(UserRecord(
-            user_id="u2", email="b@example.com", password_hash="h", user_type="candidate",
-        ))
+        await repo.save(
+            UserRecord(
+                user_id="u1",
+                email="a@example.com",
+                password_hash="h",
+                user_type="candidate",
+                is_active=False,
+            )
+        )
+        await repo.save(
+            UserRecord(
+                user_id="u2",
+                email="b@example.com",
+                password_hash="h",
+                user_type="candidate",
+            )
+        )
         inactive = await repo.list_users(is_active=False)
         assert [u.user_id for u in inactive] == ["u1"]
 
     @pytest.mark.asyncio
     async def test_filters_by_query_matching_email_case_insensitively(self):
         repo = InMemoryUserRepository()
-        await repo.save(UserRecord(
-            user_id="u1", email="jane.doe@example.com", password_hash="h", user_type="candidate",
-        ))
-        await repo.save(UserRecord(
-            user_id="u2", email="bob@example.com", password_hash="h", user_type="candidate",
-        ))
+        await repo.save(
+            UserRecord(
+                user_id="u1",
+                email="jane.doe@example.com",
+                password_hash="h",
+                user_type="candidate",
+            )
+        )
+        await repo.save(
+            UserRecord(
+                user_id="u2",
+                email="bob@example.com",
+                password_hash="h",
+                user_type="candidate",
+            )
+        )
         matches = await repo.list_users(query="JANE")
         assert [u.user_id for u in matches] == ["u1"]
 
@@ -392,18 +480,20 @@ class TestListUsers:
 # schemas/admin.py + AdminService: user management
 # ---------------------------------------------------------------------------
 
-from schemas.admin import AdminUpdateUserRequest, AdminUserListResponse
-from services.admin_service import AdminService
-from repositories.memory import InMemoryJobRepository as _Jobs
-from repositories.memory import InMemoryCandidateRepository as _Candidates
-from repositories.memory import InMemoryApplicationRepository as _Applications
 from core.errors import BadRequestError, NotFoundError
+from repositories.memory import InMemoryApplicationRepository as _Applications
+from repositories.memory import InMemoryCandidateRepository as _Candidates
+from repositories.memory import InMemoryJobRepository as _Jobs
+from schemas.admin import AdminUserListResponse
+from services.admin_service import AdminService
 
 
 def _admin_service(user_repo=None, auth_service=None):
     settings = AppSettings()
     user_repo = user_repo or InMemoryUserRepository()
-    auth_service = auth_service or AuthService(user_repository=user_repo, settings=settings)
+    auth_service = auth_service or AuthService(
+        user_repository=user_repo, settings=settings
+    )
     return AdminService(
         user_repository=user_repo,
         job_repository=_Jobs(),
@@ -417,7 +507,10 @@ def _admin_service(user_repo=None, auth_service=None):
 class TestAdminUserListResponse:
     def test_from_records_excludes_password_hash(self):
         record = UserRecord(
-            user_id="u1", email="a@example.com", password_hash="secret", user_type="candidate",
+            user_id="u1",
+            email="a@example.com",
+            password_hash="secret",
+            user_type="candidate",
         )
         response = AdminUserListResponse.from_records([record])
         assert response.total == 1
@@ -429,9 +522,14 @@ class TestAdminServiceListUsers:
     @pytest.mark.asyncio
     async def test_delegates_to_the_repository_with_all_filters(self):
         user_repo = InMemoryUserRepository()
-        await user_repo.save(UserRecord(
-            user_id="u1", email="a@example.com", password_hash="h", user_type="recruiter",
-        ))
+        await user_repo.save(
+            UserRecord(
+                user_id="u1",
+                email="a@example.com",
+                password_hash="h",
+                user_type="recruiter",
+            )
+        )
         service = _admin_service(user_repo=user_repo)
         users = await service.list_users(user_type="recruiter")
         assert [u.user_id for u in users] == ["u1"]
@@ -443,7 +541,9 @@ class TestAdminServiceUpdateUser:
         user_repo = InMemoryUserRepository()
         auth_service = AuthService(user_repository=user_repo, settings=AppSettings())
         user, _a, _r = await auth_service.signup(
-            email="c@example.com", password="password123", user_type="candidate",
+            email="c@example.com",
+            password="password123",
+            user_type="candidate",
         )
         service = _admin_service(user_repo=user_repo, auth_service=auth_service)
         updated = await service.update_user(user.user_id, {"is_active": False})
@@ -454,7 +554,9 @@ class TestAdminServiceUpdateUser:
         user_repo = InMemoryUserRepository()
         auth_service = AuthService(user_repository=user_repo, settings=AppSettings())
         user, _a, _r = await auth_service.signup(
-            email="r@example.com", password="password123", user_type="recruiter",
+            email="r@example.com",
+            password="password123",
+            user_type="recruiter",
         )
         service = _admin_service(user_repo=user_repo, auth_service=auth_service)
         updated = await service.update_user(user.user_id, {"user_type": "admin"})
@@ -465,7 +567,9 @@ class TestAdminServiceUpdateUser:
         user_repo = InMemoryUserRepository()
         auth_service = AuthService(user_repository=user_repo, settings=AppSettings())
         user, _a, _r = await auth_service.signup(
-            email="c@example.com", password="password123", user_type="candidate",
+            email="c@example.com",
+            password="password123",
+            user_type="candidate",
         )
         service = _admin_service(user_repo=user_repo, auth_service=auth_service)
         with pytest.raises(BadRequestError):
@@ -522,7 +626,9 @@ def _authenticated_admin_app():
 
 async def _signup_admin(auth_service, user_repo, email="admin@example.com"):
     user, _access, _refresh = await auth_service.signup(
-        email=email, password="password123", user_type="recruiter",
+        email=email,
+        password="password123",
+        user_type="recruiter",
     )
     await user_repo.save(user.model_copy(update={"user_type": "admin"}))
     _promoted, access_token, _refresh2 = await auth_service.login(email, "password123")
@@ -535,10 +641,16 @@ class TestAdminUsersEndpoint:
         client = TestClient(app)
         signup = client.post(
             "/auth/signup",
-            json={"email": "c@example.com", "password": "password123", "user_type": "candidate"},
+            json={
+                "email": "c@example.com",
+                "password": "password123",
+                "user_type": "candidate",
+            },
         )
         token = signup.json()["access_token"]
-        response = client.get("/admin/users", headers={"Authorization": f"Bearer {token}"})
+        response = client.get(
+            "/admin/users", headers={"Authorization": f"Bearer {token}"}
+        )
         assert response.status_code == 403
 
     def test_lists_users_for_an_admin(self):
@@ -546,15 +658,20 @@ class TestAdminUsersEndpoint:
         client = TestClient(app)
         client.post(
             "/auth/signup",
-            json={"email": "c@example.com", "password": "password123", "user_type": "candidate"},
+            json={
+                "email": "c@example.com",
+                "password": "password123",
+                "user_type": "candidate",
+            },
         )
 
         import asyncio
-        _admin_user, admin_token = asyncio.run(
-            _signup_admin(auth_service, user_repo)
-        )
 
-        response = client.get("/admin/users", headers={"Authorization": f"Bearer {admin_token}"})
+        _admin_user, admin_token = asyncio.run(_signup_admin(auth_service, user_repo))
+
+        response = client.get(
+            "/admin/users", headers={"Authorization": f"Bearer {admin_token}"}
+        )
         assert response.status_code == 200
         body = response.json()
         emails = {u["email"] for u in body["users"]}
@@ -567,14 +684,18 @@ class TestAdminUsersEndpoint:
         client = TestClient(app)
         client.post(
             "/auth/signup",
-            json={"email": "c@example.com", "password": "password123", "user_type": "candidate"},
+            json={
+                "email": "c@example.com",
+                "password": "password123",
+                "user_type": "candidate",
+            },
         )
         import asyncio
-        _admin_user, admin_token = asyncio.run(
-            _signup_admin(auth_service, user_repo)
-        )
+
+        _admin_user, admin_token = asyncio.run(_signup_admin(auth_service, user_repo))
         response = client.get(
-            "/admin/users?user_type=candidate", headers={"Authorization": f"Bearer {admin_token}"}
+            "/admin/users?user_type=candidate",
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 200
         body = response.json()
@@ -585,13 +706,16 @@ class TestAdminUsersEndpoint:
         client = TestClient(app)
         signup = client.post(
             "/auth/signup",
-            json={"email": "r@example.com", "password": "password123", "user_type": "recruiter"},
+            json={
+                "email": "r@example.com",
+                "password": "password123",
+                "user_type": "recruiter",
+            },
         )
         target_user_id = signup.json()["user"]["user_id"]
         import asyncio
-        _admin_user, admin_token = asyncio.run(
-            _signup_admin(auth_service, user_repo)
-        )
+
+        _admin_user, admin_token = asyncio.run(_signup_admin(auth_service, user_repo))
         response = client.patch(
             f"/admin/users/{target_user_id}",
             json={"user_type": "admin"},
@@ -605,13 +729,16 @@ class TestAdminUsersEndpoint:
         client = TestClient(app)
         signup = client.post(
             "/auth/signup",
-            json={"email": "r@example.com", "password": "password123", "user_type": "recruiter"},
+            json={
+                "email": "r@example.com",
+                "password": "password123",
+                "user_type": "recruiter",
+            },
         )
         target_user_id = signup.json()["user"]["user_id"]
         import asyncio
-        _admin_user, admin_token = asyncio.run(
-            _signup_admin(auth_service, user_repo)
-        )
+
+        _admin_user, admin_token = asyncio.run(_signup_admin(auth_service, user_repo))
         response = client.patch(
             f"/admin/users/{target_user_id}",
             json={"user_type": "superuser"},
@@ -630,6 +757,7 @@ class TestAdminUsersEndpoint:
 # AdminService: job moderation
 # ---------------------------------------------------------------------------
 
+
 class TestAdminServiceJobModeration:
     @pytest.mark.asyncio
     async def test_list_jobs_excludes_archived_by_default(self):
@@ -637,10 +765,14 @@ class TestAdminServiceJobModeration:
         await jobs.save(JobRecord(job_id="job_1", job=_bare_job("job_1")))
         await jobs.archive("job_1")
         service = AdminService(
-            user_repository=InMemoryUserRepository(), job_repository=jobs,
-            candidate_repository=_Candidates(), application_repository=_Applications(),
+            user_repository=InMemoryUserRepository(),
+            job_repository=jobs,
+            candidate_repository=_Candidates(),
+            application_repository=_Applications(),
             audit_log_repository=InMemoryAuditLogRepository(),
-            auth_service=AuthService(user_repository=InMemoryUserRepository(), settings=AppSettings()),
+            auth_service=AuthService(
+                user_repository=InMemoryUserRepository(), settings=AppSettings()
+            ),
         )
         assert await service.list_jobs() == []
         assert len(await service.list_jobs(include_hidden=True)) == 1
@@ -650,10 +782,14 @@ class TestAdminServiceJobModeration:
         jobs = _Jobs()
         await jobs.save(JobRecord(job_id="job_1", job=_bare_job("job_1")))
         service = AdminService(
-            user_repository=InMemoryUserRepository(), job_repository=jobs,
-            candidate_repository=_Candidates(), application_repository=_Applications(),
+            user_repository=InMemoryUserRepository(),
+            job_repository=jobs,
+            candidate_repository=_Candidates(),
+            application_repository=_Applications(),
             audit_log_repository=InMemoryAuditLogRepository(),
-            auth_service=AuthService(user_repository=InMemoryUserRepository(), settings=AppSettings()),
+            auth_service=AuthService(
+                user_repository=InMemoryUserRepository(), settings=AppSettings()
+            ),
         )
         updated = await service.set_job_active("job_1", False)
         assert updated.is_active is False
@@ -664,10 +800,14 @@ class TestAdminServiceJobModeration:
         await jobs.save(JobRecord(job_id="job_1", job=_bare_job("job_1")))
         await jobs.archive("job_1")
         service = AdminService(
-            user_repository=InMemoryUserRepository(), job_repository=jobs,
-            candidate_repository=_Candidates(), application_repository=_Applications(),
+            user_repository=InMemoryUserRepository(),
+            job_repository=jobs,
+            candidate_repository=_Candidates(),
+            application_repository=_Applications(),
             audit_log_repository=InMemoryAuditLogRepository(),
-            auth_service=AuthService(user_repository=InMemoryUserRepository(), settings=AppSettings()),
+            auth_service=AuthService(
+                user_repository=InMemoryUserRepository(), settings=AppSettings()
+            ),
         )
         updated = await service.set_job_active("job_1", True)
         assert updated.is_active is True
@@ -675,10 +815,14 @@ class TestAdminServiceJobModeration:
     @pytest.mark.asyncio
     async def test_set_job_active_unknown_job_is_not_found(self):
         service = AdminService(
-            user_repository=InMemoryUserRepository(), job_repository=_Jobs(),
-            candidate_repository=_Candidates(), application_repository=_Applications(),
+            user_repository=InMemoryUserRepository(),
+            job_repository=_Jobs(),
+            candidate_repository=_Candidates(),
+            application_repository=_Applications(),
             audit_log_repository=InMemoryAuditLogRepository(),
-            auth_service=AuthService(user_repository=InMemoryUserRepository(), settings=AppSettings()),
+            auth_service=AuthService(
+                user_repository=InMemoryUserRepository(), settings=AppSettings()
+            ),
         )
         with pytest.raises(NotFoundError):
             await service.set_job_active("does_not_exist", False)
@@ -688,12 +832,15 @@ class TestAdminServiceJobModeration:
 # AdminService: candidate moderation
 # ---------------------------------------------------------------------------
 
+
 def _admin_service_full():
     settings = AppSettings()
     user_repo = InMemoryUserRepository()
     return AdminService(
-        user_repository=user_repo, job_repository=_Jobs(),
-        candidate_repository=_Candidates(), application_repository=_Applications(),
+        user_repository=user_repo,
+        job_repository=_Jobs(),
+        candidate_repository=_Candidates(),
+        application_repository=_Applications(),
         audit_log_repository=InMemoryAuditLogRepository(),
         auth_service=AuthService(user_repository=user_repo, settings=settings),
     )
@@ -703,14 +850,22 @@ class TestAdminServiceCandidateModeration:
     @pytest.mark.asyncio
     async def test_set_candidate_hidden_true_hides(self):
         candidates = _Candidates()
-        await candidates.save(CandidateRecord(
-            candidate_id="cand_1", user_id="user_1", resume=_bare_resume("cand_1"),
-        ))
+        await candidates.save(
+            CandidateRecord(
+                candidate_id="cand_1",
+                user_id="user_1",
+                resume=_bare_resume("cand_1"),
+            )
+        )
         service = AdminService(
-            user_repository=InMemoryUserRepository(), job_repository=_Jobs(),
-            candidate_repository=candidates, application_repository=_Applications(),
+            user_repository=InMemoryUserRepository(),
+            job_repository=_Jobs(),
+            candidate_repository=candidates,
+            application_repository=_Applications(),
             audit_log_repository=InMemoryAuditLogRepository(),
-            auth_service=AuthService(user_repository=InMemoryUserRepository(), settings=AppSettings()),
+            auth_service=AuthService(
+                user_repository=InMemoryUserRepository(), settings=AppSettings()
+            ),
         )
         updated = await service.set_candidate_hidden("cand_1", True)
         assert updated.is_hidden is True
@@ -728,32 +883,52 @@ class TestAdminServiceCandidateModeration:
 # AdminService: application moderation
 # ---------------------------------------------------------------------------
 
+
 class TestAdminServiceApplicationModeration:
     @pytest.mark.asyncio
     async def test_list_applications_excludes_hidden_by_default(self):
         applications = _Applications()
-        await applications.save(Application(application_id="app_1", job_id="job_1", candidate_id="cand_1"))
-        await applications.save(Application(
-            application_id="app_2", job_id="job_1", candidate_id="cand_2", is_hidden=True,
-        ))
-        service = AdminService(
-            user_repository=InMemoryUserRepository(), job_repository=_Jobs(),
-            candidate_repository=_Candidates(), application_repository=applications,
-            audit_log_repository=InMemoryAuditLogRepository(),
-            auth_service=AuthService(user_repository=InMemoryUserRepository(), settings=AppSettings()),
+        await applications.save(
+            Application(application_id="app_1", job_id="job_1", candidate_id="cand_1")
         )
-        assert [a.application_id for a in await service.list_applications()] == ["app_1"]
+        await applications.save(
+            Application(
+                application_id="app_2",
+                job_id="job_1",
+                candidate_id="cand_2",
+                is_hidden=True,
+            )
+        )
+        service = AdminService(
+            user_repository=InMemoryUserRepository(),
+            job_repository=_Jobs(),
+            candidate_repository=_Candidates(),
+            application_repository=applications,
+            audit_log_repository=InMemoryAuditLogRepository(),
+            auth_service=AuthService(
+                user_repository=InMemoryUserRepository(), settings=AppSettings()
+            ),
+        )
+        assert [a.application_id for a in await service.list_applications()] == [
+            "app_1"
+        ]
         assert len(await service.list_applications(include_hidden=True)) == 2
 
     @pytest.mark.asyncio
     async def test_set_application_hidden_toggles(self):
         applications = _Applications()
-        await applications.save(Application(application_id="app_1", job_id="job_1", candidate_id="cand_1"))
+        await applications.save(
+            Application(application_id="app_1", job_id="job_1", candidate_id="cand_1")
+        )
         service = AdminService(
-            user_repository=InMemoryUserRepository(), job_repository=_Jobs(),
-            candidate_repository=_Candidates(), application_repository=applications,
+            user_repository=InMemoryUserRepository(),
+            job_repository=_Jobs(),
+            candidate_repository=_Candidates(),
+            application_repository=applications,
             audit_log_repository=InMemoryAuditLogRepository(),
-            auth_service=AuthService(user_repository=InMemoryUserRepository(), settings=AppSettings()),
+            auth_service=AuthService(
+                user_repository=InMemoryUserRepository(), settings=AppSettings()
+            ),
         )
         hidden = await service.set_application_hidden("app_1", True)
         assert hidden.is_hidden is True
@@ -769,19 +944,35 @@ class TestAdminServiceApplicationModeration:
 # AdminService.get_metrics
 # ---------------------------------------------------------------------------
 
+
 class TestAdminServiceMetrics:
     @pytest.mark.asyncio
     async def test_counts_users_jobs_and_applications(self):
         user_repo = InMemoryUserRepository()
-        await user_repo.save(UserRecord(
-            user_id="u1", email="a@example.com", password_hash="h", user_type="candidate",
-        ))
-        await user_repo.save(UserRecord(
-            user_id="u2", email="b@example.com", password_hash="h", user_type="recruiter",
-        ))
-        await user_repo.save(UserRecord(
-            user_id="u3", email="c@example.com", password_hash="h", user_type="admin",
-        ))
+        await user_repo.save(
+            UserRecord(
+                user_id="u1",
+                email="a@example.com",
+                password_hash="h",
+                user_type="candidate",
+            )
+        )
+        await user_repo.save(
+            UserRecord(
+                user_id="u2",
+                email="b@example.com",
+                password_hash="h",
+                user_type="recruiter",
+            )
+        )
+        await user_repo.save(
+            UserRecord(
+                user_id="u3",
+                email="c@example.com",
+                password_hash="h",
+                user_type="admin",
+            )
+        )
 
         jobs = _Jobs()
         await jobs.save(JobRecord(job_id="job_1", job=_bare_job("job_1")))
@@ -789,14 +980,23 @@ class TestAdminServiceMetrics:
         await jobs.archive("job_2")
 
         applications = _Applications()
-        await applications.save(Application(application_id="app_1", job_id="job_1", candidate_id="cand_1"))
-        await applications.save(Application(
-            application_id="app_2", job_id="job_1", candidate_id="cand_2", is_hidden=True,
-        ))
+        await applications.save(
+            Application(application_id="app_1", job_id="job_1", candidate_id="cand_1")
+        )
+        await applications.save(
+            Application(
+                application_id="app_2",
+                job_id="job_1",
+                candidate_id="cand_2",
+                is_hidden=True,
+            )
+        )
 
         service = AdminService(
-            user_repository=user_repo, job_repository=jobs,
-            candidate_repository=_Candidates(), application_repository=applications,
+            user_repository=user_repo,
+            job_repository=jobs,
+            candidate_repository=_Candidates(),
+            application_repository=applications,
             audit_log_repository=InMemoryAuditLogRepository(),
             auth_service=AuthService(user_repository=user_repo, settings=AppSettings()),
         )
@@ -809,6 +1009,7 @@ class TestAdminServiceMetrics:
 # ---------------------------------------------------------------------------
 # AdminService.get_system_status
 # ---------------------------------------------------------------------------
+
 
 class _FakeAsyncpgPool:
     def __init__(self, *, fail: bool = False):
@@ -836,7 +1037,9 @@ class _FakeDispatcher:
         self.running_count = running_count
 
 
-def _system_status_service(*, database_pool=None, evaluation_dispatcher=None, settings=None):
+def _system_status_service(
+    *, database_pool=None, evaluation_dispatcher=None, settings=None
+):
     user_repo = InMemoryUserRepository()
     settings = settings or AppSettings()
     return AdminService(
@@ -897,9 +1100,15 @@ class TestAdminServiceSystemStatus:
         blank_settings = AppSettings(jwt_secret_key="")
         real_settings = AppSettings(jwt_secret_key="a-real-generated-secret")
 
-        placeholder_status = await _system_status_service(settings=placeholder_settings).get_system_status()
-        blank_status = await _system_status_service(settings=blank_settings).get_system_status()
-        real_status = await _system_status_service(settings=real_settings).get_system_status()
+        placeholder_status = await _system_status_service(
+            settings=placeholder_settings
+        ).get_system_status()
+        blank_status = await _system_status_service(
+            settings=blank_settings
+        ).get_system_status()
+        real_status = await _system_status_service(
+            settings=real_settings
+        ).get_system_status()
 
         assert placeholder_status["jwt_secret_is_placeholder"] is True
         assert placeholder_status["jwt_secret_is_blank"] is False
@@ -929,12 +1138,17 @@ class TestAdminServiceSystemStatus:
         ):
             status = await _system_status_service(settings=settings).get_system_status()
             rendered = SystemStatusResponse.model_validate(status)
-            assert rendered.jwt_secret_is_placeholder is status["jwt_secret_is_placeholder"], name
+            assert (
+                rendered.jwt_secret_is_placeholder
+                is status["jwt_secret_is_placeholder"]
+            ), name
             assert rendered.jwt_secret_is_blank is status["jwt_secret_is_blank"], name
 
     @pytest.mark.asyncio
     async def test_reports_evaluation_queue_running_count(self):
-        service = _system_status_service(evaluation_dispatcher=_FakeDispatcher(running_count=3))
+        service = _system_status_service(
+            evaluation_dispatcher=_FakeDispatcher(running_count=3)
+        )
         status = await service.get_system_status()
         assert status["evaluation_queue"]["running"] == 3
 
@@ -961,13 +1175,16 @@ class TestAdminServiceSystemStatus:
 # AuthService.issue_tokens_for_user
 # ---------------------------------------------------------------------------
 
+
 class TestIssueTokensForUser:
     @pytest.mark.asyncio
     async def test_issues_a_valid_access_and_refresh_token_pair(self):
         user_repo = InMemoryUserRepository()
         service = AuthService(user_repository=user_repo, settings=AppSettings())
         user, _a, _r = await service.signup(
-            email="c@example.com", password="password123", user_type="candidate",
+            email="c@example.com",
+            password="password123",
+            user_type="candidate",
         )
         access_token, refresh_token = service.issue_tokens_for_user(user)
 
@@ -982,22 +1199,30 @@ class TestIssueTokensForUser:
 # AdminService.impersonate
 # ---------------------------------------------------------------------------
 
+
 class TestAdminServiceImpersonate:
     @pytest.mark.asyncio
     async def test_issues_tokens_for_the_target_and_writes_one_audit_log_row(self):
         user_repo = InMemoryUserRepository()
         auth_service = AuthService(user_repository=user_repo, settings=AppSettings())
         target, _a, _r = await auth_service.signup(
-            email="target@example.com", password="password123", user_type="candidate",
+            email="target@example.com",
+            password="password123",
+            user_type="candidate",
         )
         audit_logs = InMemoryAuditLogRepository()
         service = AdminService(
-            user_repository=user_repo, job_repository=_Jobs(),
-            candidate_repository=_Candidates(), application_repository=_Applications(),
-            audit_log_repository=audit_logs, auth_service=auth_service,
+            user_repository=user_repo,
+            job_repository=_Jobs(),
+            candidate_repository=_Candidates(),
+            application_repository=_Applications(),
+            audit_log_repository=audit_logs,
+            auth_service=auth_service,
         )
 
-        access_token, refresh_token = await service.impersonate("user_admin_1", target.user_id)
+        access_token, refresh_token = await service.impersonate(
+            "user_admin_1", target.user_id
+        )
 
         principal = await auth_service.verify_access_token(access_token)
         assert principal.subject_id == target.user_id
@@ -1018,13 +1243,18 @@ class TestAdminServiceImpersonate:
         user_repo = InMemoryUserRepository()
         auth_service = AuthService(user_repository=user_repo, settings=AppSettings())
         target, _a, _r = await auth_service.signup(
-            email="target@example.com", password="password123", user_type="candidate",
+            email="target@example.com",
+            password="password123",
+            user_type="candidate",
         )
         await user_repo.save(target.model_copy(update={"is_active": False}))
         service = AdminService(
-            user_repository=user_repo, job_repository=_Jobs(),
-            candidate_repository=_Candidates(), application_repository=_Applications(),
-            audit_log_repository=InMemoryAuditLogRepository(), auth_service=auth_service,
+            user_repository=user_repo,
+            job_repository=_Jobs(),
+            candidate_repository=_Candidates(),
+            application_repository=_Applications(),
+            audit_log_repository=InMemoryAuditLogRepository(),
+            auth_service=auth_service,
         )
         with pytest.raises(BadRequestError):
             await service.impersonate("user_admin_1", target.user_id)

@@ -5,6 +5,7 @@ values such as `your_gemini_api_key_here`, which used to load as real keys.
 That broke `test_default_config_has_no_api_key_required` and let the provider
 factories' `if not <KEY>:` guards pass with a key that can never work.
 """
+
 import importlib
 import io
 import re
@@ -76,16 +77,18 @@ def _env_example_values():
 
 
 class TestEnvExamplePlaceholders:
-    def test_every_api_key_placeholder_in_env_example_resolves_to_unset(self, monkeypatch):
+    def test_every_api_key_placeholder_in_env_example_resolves_to_unset(
+        self, monkeypatch
+    ):
         """Guards against a future `.env.example` placeholder that does not
         follow the `your_..._here` pattern and would slip through again."""
         values = _env_example_values()
         for name in API_KEY_NAMES:
             assert name in values, f"{name} is missing from .env.example"
             monkeypatch.setenv(name, values[name])
-            assert _api_key_from_env(name) == "", (
-                f".env.example value for {name} ({values[name]!r}) would load as a real key"
-            )
+            assert (
+                _api_key_from_env(name) == ""
+            ), f".env.example value for {name} ({values[name]!r}) would load as a real key"
 
     def test_settings_module_loads_env_example_keys_as_unset(self, monkeypatch):
         """End to end: with the env populated exactly as `cp .env.example .env`

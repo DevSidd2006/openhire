@@ -10,6 +10,7 @@ layer does with LLM_PROVIDER=mock.
 Neither factory ever prints, logs, or returns a credential - only the
 provider name and (for Azure) the region/voice, which are not secrets.
 """
+
 from config.settings import AUDIO_PROVIDER, TTS_PROVIDER
 from providers.audio.mock import MockAudioProcessor, MockSpeechSynthesizer
 from providers.base import AudioProcessor, SpeechSynthesizer

@@ -1,4 +1,5 @@
 """Application service for durable Gemini Live interview state."""
+
 from __future__ import annotations
 
 import asyncio
@@ -7,7 +8,11 @@ from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from core.errors import ConflictError, NotFoundError
-from repositories.interfaces import SessionRecord, SessionRepository, TranscriptRepository
+from repositories.interfaces import (
+    SessionRecord,
+    SessionRepository,
+    TranscriptRepository,
+)
 from schemas.job import JobDescription
 from schemas.live_interview import (
     CompetencyProgress,
@@ -21,7 +26,6 @@ from schemas.resume import ParsedResume
 from schemas.rubric import JobRubric
 from services.live_transcript import project_live_transcript
 from utils.interview_session import SessionStatus
-
 
 _STATUS_MAP = {
     LiveInterviewStatus.CREATED: SessionStatus.CREATED,
@@ -131,7 +135,10 @@ class LiveInterviewService:
 
             if state.status == LiveInterviewStatus.ACTIVE:
                 return record
-            if state.status in _TERMINAL or state.status == LiveInterviewStatus.FINISHING:
+            if (
+                state.status in _TERMINAL
+                or state.status == LiveInterviewStatus.FINISHING
+            ):
                 raise self._state_conflict(record, "start")
 
             now = self._utc_now()
@@ -214,7 +221,9 @@ class LiveInterviewService:
                 (state.hard_stop_at - state.started_at).total_seconds() * 1000
             )
             if event.ended_at_ms > hard_stop_elapsed_ms + self._clock_skew_ms:
-                raise ConflictError("Transcript event is beyond the interview hard stop.")
+                raise ConflictError(
+                    "Transcript event is beyond the interview hard stop."
+                )
 
             updated = state.model_copy(
                 update={

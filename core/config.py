@@ -39,6 +39,7 @@ The following settings control JWT token generation and validation:
 - access_token_expire_minutes: Lifetime of access tokens in minutes (default: 15).
 - refresh_token_expire_days: Lifetime of refresh tokens in days (default: 7).
 """
+
 from __future__ import annotations
 
 import os
@@ -105,14 +106,16 @@ DEV_JWT_SECRET_KEY = "dev-secret-key-change-in-production"
 # must reject all of them in production, not just the development default:
 # `.env.example` is the value most deployments actually start from, and it
 # was previously accepted because the check compared against one constant.
-INSECURE_JWT_SECRET_KEYS = frozenset({
-    DEV_JWT_SECRET_KEY,
-    "your_secure_random_32_byte_jwt_secret_key",
-    # Published in tests/test_live_interview_api.py. It is long enough to
-    # pass a naive entropy/length check, but it is still repository-known
-    # and therefore just as forgeable as the development default.
-    "test-jwt-secret-that-is-at-least-thirty-two-bytes-long",
-})
+INSECURE_JWT_SECRET_KEYS = frozenset(
+    {
+        DEV_JWT_SECRET_KEY,
+        "your_secure_random_32_byte_jwt_secret_key",
+        # Published in tests/test_live_interview_api.py. It is long enough to
+        # pass a naive entropy/length check, but it is still repository-known
+        # and therefore just as forgeable as the development default.
+        "test-jwt-secret-that-is-at-least-thirty-two-bytes-long",
+    }
+)
 
 
 class AppSettings(BaseModel):
@@ -203,7 +206,6 @@ class AppSettings(BaseModel):
     linkedin_redirect_uri: str = "http://localhost:8000/auth/linkedin/callback"
     linkedin_mock_enabled: bool = False
 
-    
     # ------------------------------------------------------------------
     # Read-through views of config/settings.py (never copies - see docstring)
     # ------------------------------------------------------------------
@@ -276,7 +278,9 @@ class AppSettings(BaseModel):
         value = (value or "INFO").strip().upper()
         allowed = {"CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG", "NOTSET"}
         if value not in allowed:
-            raise ValueError(f"LOG_LEVEL must be one of {sorted(allowed)}, got {value!r}")
+            raise ValueError(
+                f"LOG_LEVEL must be one of {sorted(allowed)}, got {value!r}"
+            )
         return value
 
     def model_post_init(self, __context) -> None:
@@ -295,7 +299,9 @@ class AppSettings(BaseModel):
                     "list the exact frontend origins."
                 )
             if self.debug:
-                raise ValueError("DEBUG=true is not permitted when ENVIRONMENT=production.")
+                raise ValueError(
+                    "DEBUG=true is not permitted when ENVIRONMENT=production."
+                )
 
     # ------------------------------------------------------------------
     @property
@@ -370,7 +376,9 @@ class AppSettings(BaseModel):
         environment), so a value set by the deployment platform always wins
         over `.env` - the ordering a deployed service needs.
         """
-        environment = _env("ENVIRONMENT", "development").strip().lower() or "development"
+        environment = (
+            _env("ENVIRONMENT", "development").strip().lower() or "development"
+        )
         return cls(
             app_name=_env("APP_NAME", "OpenHire Live Interview API"),
             app_version=_env("APP_VERSION", "0.1.0"),
@@ -386,7 +394,9 @@ class AppSettings(BaseModel):
             cors_allow_methods=_env_list("CORS_ALLOW_METHODS", ["*"]),
             cors_allow_headers=_env_list("CORS_ALLOW_HEADERS", ["*"]),
             cors_max_age=_env_int("CORS_MAX_AGE", 600),
-            log_level=_env("LOG_LEVEL", "DEBUG" if _env_bool("DEBUG", False) else "INFO"),
+            log_level=_env(
+                "LOG_LEVEL", "DEBUG" if _env_bool("DEBUG", False) else "INFO"
+            ),
             log_json=_env_bool("LOG_JSON", False),
             log_access=_env_bool("LOG_ACCESS", True),
             log_query_string=_env_bool("LOG_QUERY_STRING", False),

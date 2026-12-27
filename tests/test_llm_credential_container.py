@@ -2,6 +2,7 @@
 build_default_container always wires an llm_credential_repository (BYOK
 being 'off' means the value is never read, not that the repository is
 missing - see core/llm_context.py's own check of the setting)."""
+
 from core.config import AppSettings
 from core.container import build_default_container
 from repositories.interfaces import LLMCredentialRepository

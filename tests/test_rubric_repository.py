@@ -4,6 +4,7 @@ The invariant that matters: at most one APPROVED rubric per job. A
 leaderboard whose rows were scored under different rubric versions has
 incomparable ranks.
 """
+
 import pytest
 
 from repositories.memory import InMemoryRubricRepository
@@ -14,7 +15,10 @@ _ANCHORS = {1: "a", 2: "b", 3: "c", 4: "d", 5: "e"}
 
 def _rubric(rubric_id, version, job_id="job_1"):
     return JobRubric(
-        rubric_id=rubric_id, job_id=job_id, version=version, status=RubricStatus.DRAFT,
+        rubric_id=rubric_id,
+        job_id=job_id,
+        version=version,
+        status=RubricStatus.DRAFT,
         competencies=[
             AnchoredCompetency(name="A", definition="d", weight=0.4, anchors=_ANCHORS),
             AnchoredCompetency(name="B", definition="d", weight=0.3, anchors=_ANCHORS),

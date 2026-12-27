@@ -19,6 +19,7 @@ Shortlisting uses the existing application threshold and the persisted
 Ranking is a plain sort on `MatchingScore.match_score`, not a new scoring
 formula.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -29,9 +30,9 @@ from core.errors import ConflictError, ForbiddenError, NotFoundError
 from core.logging import get_logger, log_context
 from repositories.interfaces import (
     ApplicationRepository,
-    RubricRepository,
     CandidateRepository,
     JobRepository,
+    RubricRepository,
 )
 from schemas.application import Application, ApplicationStatus
 from services.matching_service import MatchingService
@@ -43,7 +44,7 @@ SHORTLIST_THRESHOLD = 0.45
 
 
 def evaluate_shortlist_status(
-    matching_score = None,
+    matching_score=None,
     semantic_score: float | None = None,
     threshold: float = SHORTLIST_THRESHOLD,
 ) -> ApplicationStatus:
@@ -87,11 +88,15 @@ class MatchingRunResult:
 
     @property
     def shortlisted_count(self) -> int:
-        return sum(1 for a in self.applications if a.status == ApplicationStatus.SHORTLISTED)
+        return sum(
+            1 for a in self.applications if a.status == ApplicationStatus.SHORTLISTED
+        )
 
     @property
     def rejected_count(self) -> int:
-        return sum(1 for a in self.applications if a.status == ApplicationStatus.REJECTED)
+        return sum(
+            1 for a in self.applications if a.status == ApplicationStatus.REJECTED
+        )
 
 
 class ApplicationService:
@@ -112,7 +117,9 @@ class ApplicationService:
         self._candidates = candidate_repository
         self._matching = matching_service
         self._rubrics = rubric_repository
-        self._semantic_screening = semantic_screening_service or SemanticScreeningService()
+        self._semantic_screening = (
+            semantic_screening_service or SemanticScreeningService()
+        )
 
     async def _compute_semantic_scores(
         self, job_record, applications: List[Application]
@@ -137,7 +144,9 @@ class ApplicationService:
     # Commands
     # ------------------------------------------------------------------
 
-    async def apply(self, *, job_id: str, candidate_id: str, user_id: str | None = None) -> Application:
+    async def apply(
+        self, *, job_id: str, candidate_id: str, user_id: str | None = None
+    ) -> Application:
         """Candidate applies to a job.
 
         Validates both ends of the link actually exist (job, candidate),
@@ -175,7 +184,9 @@ class ApplicationService:
 
         # Semantic screening on initial application
 
-        existing = await self._applications.get_for_job_and_candidate(job_id, candidate_id)
+        existing = await self._applications.get_for_job_and_candidate(
+            job_id, candidate_id
+        )
         if existing is not None:
             raise ConflictError(
                 "This candidate has already applied to this job",
@@ -215,20 +226,29 @@ class ApplicationService:
         # `evaluate_shortlist_status` falls back to the semantic score when
         # rubric scoring is unavailable; missing scores remain pending.
         stored = await self._auto_score_application(
-            stored, candidate_record=candidate_record, semantic_score=semantic_score,
+            stored,
+            candidate_record=candidate_record,
+            semantic_score=semantic_score,
         )
 
         logger.info(
             "application submitted",
             extra=log_context(
-                event="application_submitted", application_id=stored.application_id,
-                job_id=job_id, candidate_id=candidate_id, status=stored.status.value,
+                event="application_submitted",
+                application_id=stored.application_id,
+                job_id=job_id,
+                candidate_id=candidate_id,
+                status=stored.status.value,
             ),
         )
         return stored
 
     async def _auto_score_application(
-        self, application: Application, *, candidate_record, semantic_score: float | None,
+        self,
+        application: Application,
+        *,
+        candidate_record,
+        semantic_score: float | None,
     ) -> Application:
         """Score against the rubric immediately if one is already approved.
 
@@ -238,22 +258,31 @@ class ApplicationService:
         decision.
         """
         rubric = (
-            await self._rubrics.get_approved_for_job(application.job_id) if self._rubrics else None
+            await self._rubrics.get_approved_for_job(application.job_id)
+            if self._rubrics
+            else None
         )
         if rubric is None or candidate_record.resume is None:
             return application
 
         try:
-            matching_score = await self._matching.compute_match(rubric, candidate_record.resume)
-        except Exception as exc:  # noqa: BLE001 - a scoring failure must not block the application itself
+            matching_score = await self._matching.compute_match(
+                rubric, candidate_record.resume
+            )
+        except (
+            Exception
+        ) as exc:  # noqa: BLE001 - a scoring failure must not block the application itself
             logger.error(
                 "automatic matching failed on apply, parked for a later retry: %s",
                 exc,
                 extra=log_context(
-                    event="apply_matching_failed", application_id=application.application_id,
+                    event="apply_matching_failed",
+                    application_id=application.application_id,
                 ),
             )
-            updated = application.model_copy(update={"status": ApplicationStatus.SCORING_PENDING})
+            updated = application.model_copy(
+                update={"status": ApplicationStatus.SCORING_PENDING}
+            )
             return await self._applications.save(updated)
 
         new_status = evaluate_shortlist_status(matching_score, semantic_score)
@@ -284,8 +313,10 @@ class ApplicationService:
         # point of parking them is that they get picked up once a rubric is
         # approved. Filtering on SUBMITTED alone stranded them forever.
         pending = [
-            a for a in applications
-            if a.status in (ApplicationStatus.SUBMITTED, ApplicationStatus.SCORING_PENDING)
+            a
+            for a in applications
+            if a.status
+            in (ApplicationStatus.SUBMITTED, ApplicationStatus.SCORING_PENDING)
         ]
 
         # Recompute missing semantic scores for both pending and already
@@ -294,7 +325,9 @@ class ApplicationService:
         # at `Semantic —` forever simply because their rubric decision is
         # already persisted.
         semantic_candidates = [a for a in applications if a.semantic_score is None]
-        semantic_scores = await self._compute_semantic_scores(job_record, semantic_candidates)
+        semantic_scores = await self._compute_semantic_scores(
+            job_record, semantic_candidates
+        )
 
         if rubric is None:
             semantic_only = MatchingRunResult(job_id=job_id, attempted=0)
@@ -312,14 +345,19 @@ class ApplicationService:
                 )
                 semantic_only.applications.append(saved_app)
             semantic_only.applications.sort(
-                key=lambda a: a.semantic_score if a.semantic_score is not None else -1.0,
+                key=lambda a: (
+                    a.semantic_score if a.semantic_score is not None else -1.0
+                ),
                 reverse=True,
             )
             logger.info(
                 "matching run (semantic score only) complete",
                 extra=log_context(
-                    event="matching_no_rubric", job_id=job_id,
-                    semantic_scored=sum(1 for v in semantic_scores.values() if v is not None),
+                    event="matching_no_rubric",
+                    job_id=job_id,
+                    semantic_scored=sum(
+                        1 for v in semantic_scores.values() if v is not None
+                    ),
                     shortlisted=semantic_only.shortlisted_count,
                     rejected=semantic_only.rejected_count,
                 ),
@@ -328,7 +366,8 @@ class ApplicationService:
 
         # Idempotency is keyed on the rubric version an application was last scored against.
         pending = [
-            a for a in pending
+            a
+            for a in pending
             if a.matching_score is None
             or a.matching_score.rubric_version != rubric.version
         ]
@@ -357,7 +396,8 @@ class ApplicationService:
                 logger.error(
                     "matching skipped: candidate record missing",
                     extra=log_context(
-                        event="matching_skipped", job_id=job_id,
+                        event="matching_skipped",
+                        job_id=job_id,
                         candidate_id=application.candidate_id,
                     ),
                 )
@@ -367,7 +407,9 @@ class ApplicationService:
                 matching_score = await self._matching.compute_match(
                     rubric, candidate_record.resume
                 )
-            except Exception as exc:  # noqa: BLE001 - a per-candidate failure must not abort the batch
+            except (
+                Exception
+            ) as exc:  # noqa: BLE001 - a per-candidate failure must not abort the batch
                 result.errors.append(application.candidate_id)
                 await self._applications.save(
                     application.model_copy(
@@ -383,7 +425,8 @@ class ApplicationService:
                     "matching failed for one candidate, continuing batch: %s",
                     exc,
                     extra=log_context(
-                        event="matching_failed", job_id=job_id,
+                        event="matching_failed",
+                        job_id=job_id,
                         candidate_id=application.candidate_id,
                     ),
                 )
@@ -392,7 +435,9 @@ class ApplicationService:
             # Automated shortlisting decision based on rubric match score and evidence coverage.
             new_status = evaluate_shortlist_status(
                 matching_score,
-                semantic_scores.get(application.application_id, application.semantic_score),
+                semantic_scores.get(
+                    application.application_id, application.semantic_score
+                ),
             )
             updated = application.model_copy(
                 update={
@@ -419,22 +464,29 @@ class ApplicationService:
         logger.info(
             "matching run complete",
             extra=log_context(
-                event="matching_run_complete", job_id=job_id,
+                event="matching_run_complete",
+                job_id=job_id,
                 matched=len(pending) - len(result.errors),
-                shortlisted=result.shortlisted_count, rejected=result.rejected_count,
+                shortlisted=result.shortlisted_count,
+                rejected=result.rejected_count,
                 failed=len(result.errors),
             ),
         )
         return result
 
-    async def link_interview_session(self, application_id: str, session_id: str) -> Application:
+    async def link_interview_session(
+        self, application_id: str, session_id: str
+    ) -> Application:
         """Record that an interview session (Chunk 1's `/sessions`) now
         exists for this application.
 
         Valid from SHORTLISTED or INTERVIEW_LINKED.
         """
         application = await self.get_application(application_id)
-        if application.status not in (ApplicationStatus.SHORTLISTED, ApplicationStatus.INTERVIEW_LINKED):
+        if application.status not in (
+            ApplicationStatus.SHORTLISTED,
+            ApplicationStatus.INTERVIEW_LINKED,
+        ):
             raise ConflictError(
                 "An application must be shortlisted before an interview can be linked to it",
                 internal_detail=(
@@ -444,13 +496,18 @@ class ApplicationService:
             )
 
         updated = application.model_copy(
-            update={"session_id": session_id, "status": ApplicationStatus.INTERVIEW_LINKED}
+            update={
+                "session_id": session_id,
+                "status": ApplicationStatus.INTERVIEW_LINKED,
+            }
         )
         stored = await self._applications.save(updated)
         logger.info(
             "interview linked to application",
             extra=log_context(
-                event="interview_linked", application_id=application_id, session_id=session_id,
+                event="interview_linked",
+                application_id=application_id,
+                session_id=session_id,
             ),
         )
         return stored
@@ -494,17 +551,24 @@ class ApplicationService:
             candidate_record = (
                 await self._candidates.get(application.candidate_id) if rubric else None
             )
-            if rubric is not None and candidate_record is not None and candidate_record.resume is not None:
+            if (
+                rubric is not None
+                and candidate_record is not None
+                and candidate_record.resume is not None
+            ):
                 try:
                     update["matching_score"] = await self._matching.compute_match(
                         rubric, candidate_record.resume
                     )
-                except Exception as exc:  # noqa: BLE001 - a scoring failure must not block the manual override
+                except (
+                    Exception
+                ) as exc:  # noqa: BLE001 - a scoring failure must not block the manual override
                     logger.error(
                         "matching score computation failed during manual shortlist: %s",
                         exc,
                         extra=log_context(
-                            event="shortlist_matching_failed", application_id=application_id,
+                            event="shortlist_matching_failed",
+                            application_id=application_id,
                         ),
                     )
 
@@ -512,7 +576,9 @@ class ApplicationService:
         stored = await self._applications.save(updated)
         logger.info(
             "application manually shortlisted",
-            extra=log_context(event="application_shortlisted", application_id=application_id),
+            extra=log_context(
+                event="application_shortlisted", application_id=application_id
+            ),
         )
         return stored
 
@@ -535,7 +601,9 @@ class ApplicationService:
         stored = await self._applications.save(updated)
         logger.info(
             "application rejected",
-            extra=log_context(event="application_rejected", application_id=application_id),
+            extra=log_context(
+                event="application_rejected", application_id=application_id
+            ),
         )
         return stored
 
@@ -563,8 +631,10 @@ class ApplicationService:
         Job -> Applications -> Matching -> Ranked -> Shortlisted."""
         applications = await self._applications.list_for_job(job_id)
         shortlisted = [
-            a for a in applications
-            if a.status in (ApplicationStatus.SHORTLISTED, ApplicationStatus.INTERVIEW_LINKED)
+            a
+            for a in applications
+            if a.status
+            in (ApplicationStatus.SHORTLISTED, ApplicationStatus.INTERVIEW_LINKED)
         ]
         shortlisted.sort(
             key=lambda a: (

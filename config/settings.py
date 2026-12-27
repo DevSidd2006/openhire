@@ -1,10 +1,10 @@
 """
 Configuration settings for the AI Interview Agents system.
 """
+
 import os
 import re
 from pathlib import Path
-from typing import Literal
 
 from dotenv import load_dotenv
 
@@ -57,13 +57,19 @@ GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 # Gemini Live is the production interview transport. Operators can still turn
 # it off explicitly for a diagnostic/development environment, but a missing
 # flag must not silently create an Edge-TTS/turn-based interview.
-GEMINI_LIVE_ENABLED = os.getenv("GEMINI_LIVE_ENABLED", "true").lower() in ("1", "true", "yes")
+GEMINI_LIVE_ENABLED = os.getenv("GEMINI_LIVE_ENABLED", "true").lower() in (
+    "1",
+    "true",
+    "yes",
+)
 GEMINI_LIVE_MODEL = os.getenv("GEMINI_LIVE_MODEL", "gemini-3.8-live")
 GEMINI_LIVE_VOICE = os.getenv("GEMINI_LIVE_VOICE", "Aoede")
 GEMINI_LIVE_WRAP_UP_SECONDS = int(os.getenv("GEMINI_LIVE_WRAP_UP_SECONDS", "720"))
 GEMINI_LIVE_HARD_STOP_SECONDS = int(os.getenv("GEMINI_LIVE_HARD_STOP_SECONDS", "900"))
 GEMINI_LIVE_RECONNECT_SECONDS = int(os.getenv("GEMINI_LIVE_RECONNECT_SECONDS", "540"))
-GEMINI_LIVE_CONTROL_TOKEN_MINUTES = int(os.getenv("GEMINI_LIVE_CONTROL_TOKEN_MINUTES", "20"))
+GEMINI_LIVE_CONTROL_TOKEN_MINUTES = int(
+    os.getenv("GEMINI_LIVE_CONTROL_TOKEN_MINUTES", "20")
+)
 # NVIDIA NIM (Inference Microservices): PRIMARY LLM provider with OpenAI-compatible API.
 # Serves the Nemotron family (super-120b handles 360k-token prompts). Cloud-hosted at
 # integrate.api.nvidia.com. The key is only ever read from the environment - never
@@ -95,8 +101,12 @@ NVIDIA_NIM_MODEL = os.getenv("NVIDIA_NIM_MODEL", "nvidia/nemotron-3-super-120b-a
 # Reasoning/"extended thinking" mode. Off by default - see the note above and
 # providers/llm/nvidia_nim.py. Turn it on only for a call site that also raises
 # max_tokens well above the answer length it expects.
-NVIDIA_NIM_ENABLE_THINKING = os.getenv("NVIDIA_NIM_ENABLE_THINKING", "false").lower() in ("1", "true", "yes")
-NVIDIA_NIM_BASE_URL = os.getenv("NVIDIA_NIM_BASE_URL", "https://integrate.api.nvidia.com/v1")
+NVIDIA_NIM_ENABLE_THINKING = os.getenv(
+    "NVIDIA_NIM_ENABLE_THINKING", "false"
+).lower() in ("1", "true", "yes")
+NVIDIA_NIM_BASE_URL = os.getenv(
+    "NVIDIA_NIM_BASE_URL", "https://integrate.api.nvidia.com/v1"
+)
 
 # Groq: Alternative LLM provider (openai/gpt-oss-20b model). Supported but no longer
 # the primary target. Kept for backward compatibility.
@@ -166,7 +176,9 @@ CONFIDENCE_THRESHOLD = 0.7
 # with no warning. Both spellings are now accepted (AUDIO_PROVIDER wins if
 # both are set, preserving the documented name); AUDIO_PROCESSOR is
 # supported as the alias the existing .env already uses.
-AUDIO_PROVIDER = os.getenv("AUDIO_PROVIDER", os.getenv("AUDIO_PROCESSOR", "mock")).lower()
+AUDIO_PROVIDER = os.getenv(
+    "AUDIO_PROVIDER", os.getenv("AUDIO_PROCESSOR", "mock")
+).lower()
 
 # P9: text-to-speech provider, selected independently of STT - a deployment
 # may reasonably transcribe with one service and synthesize with another.
@@ -187,7 +199,9 @@ EDGE_TTS_RATE = os.getenv("EDGE_TTS_RATE", "+0%")
 EDGE_TTS_PITCH = os.getenv("EDGE_TTS_PITCH", "+0Hz")
 
 # P9 voice-turn safety limits.
-MAX_UTTERANCE_BYTES = int(os.getenv("MAX_UTTERANCE_BYTES", str(10 * 1024 * 1024)))  # 10 MB
+MAX_UTTERANCE_BYTES = int(
+    os.getenv("MAX_UTTERANCE_BYTES", str(10 * 1024 * 1024))
+)  # 10 MB
 # Below this many characters, a transcription is treated as "no speech
 # detected" rather than a real answer - protects against a stray cough or a
 # dropped connection silently becoming a scored interview answer (P9).

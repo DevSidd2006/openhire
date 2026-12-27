@@ -19,16 +19,14 @@ the way out, so a Pydantic field rename is the only thing that can break
 this mapping - there is no separate, hand-maintained column-by-column
 serialization to keep in sync.
 """
+
 from __future__ import annotations
 
 from typing import Dict, List, Optional
 
 import asyncpg
 
-from schemas.rubric import JobRubric, RubricStatus
-
 from repositories.interfaces import (
-    RubricRepository,
     Application,
     ApplicationRepository,
     BugReportRecord,
@@ -43,6 +41,7 @@ from repositories.interfaces import (
     JobRecord,
     JobRepository,
     RepositoryError,
+    RubricRepository,
     SessionRecord,
     SessionRepository,
     TranscriptRepository,
@@ -59,14 +58,15 @@ from schemas.interview import (
 from schemas.job import JobDescription
 from schemas.live_interview import LiveInterviewState
 from schemas.resume import ParsedResume
+from schemas.rubric import JobRubric
 from schemas.scoring import CandidateReport
 from utils.interview_session import SessionStatus
-
 
 # ---------------------------------------------------------------------
 # Row <-> model mapping helpers. Kept as plain functions (not methods) so
 # each repository class stays focused on the query it runs.
 # ---------------------------------------------------------------------
+
 
 def _job_record_from_row(row: asyncpg.Record) -> JobRecord:
     return JobRecord(
@@ -334,7 +334,9 @@ class PostgresCandidateRepository(CandidateRepository):
             )
         return _candidate_record_from_row(row) if row is not None else None
 
-    async def list_candidates(self, *, include_hidden: bool = False) -> List[CandidateRecord]:
+    async def list_candidates(
+        self, *, include_hidden: bool = False
+    ) -> List[CandidateRecord]:
         pool = await self._pool.get()
         async with pool.acquire() as conn:
             rows = await conn.fetch(
@@ -347,7 +349,9 @@ class PostgresCandidateRepository(CandidateRepository):
             )
         return [_candidate_record_from_row(row) for row in rows]
 
-    async def set_hidden(self, candidate_id: str, is_hidden: bool) -> Optional[CandidateRecord]:
+    async def set_hidden(
+        self, candidate_id: str, is_hidden: bool
+    ) -> Optional[CandidateRecord]:
         pool = await self._pool.get()
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
@@ -503,7 +507,9 @@ class PostgresApplicationRepository(ApplicationRepository):
             )
         return [_application_from_row(row) for row in rows]
 
-    async def set_hidden(self, application_id: str, is_hidden: bool) -> Optional[Application]:
+    async def set_hidden(
+        self, application_id: str, is_hidden: bool
+    ) -> Optional[Application]:
         pool = await self._pool.get()
         async with pool.acquire() as conn:
             row = await conn.fetchrow(
@@ -564,7 +570,11 @@ class PostgresSessionRepository(SessionRepository):
                     record.termination_reason,
                     record.questions_asked,
                     record.questions_answered,
-                    record.state.model_dump(mode="json") if record.state is not None else None,
+                    (
+                        record.state.model_dump(mode="json")
+                        if record.state is not None
+                        else None
+                    ),
                     (
                         record.job_description.model_dump(mode="json")
                         if record.job_description is not None
@@ -810,7 +820,9 @@ class PostgresEvaluationRepository(EvaluationRepository):
                 )
         return _evaluation_job_from_row(row)
 
-    async def get_many_for_sessions(self, session_ids: List[str]) -> Dict[str, EvaluationJob]:
+    async def get_many_for_sessions(
+        self, session_ids: List[str]
+    ) -> Dict[str, EvaluationJob]:
         if not session_ids:
             return {}
         pool = await self._pool.get()
@@ -983,5 +995,7 @@ class PostgresBugReportRepository(BugReportRepository):
     async def list_all(self) -> List[BugReportRecord]:
         pool = await self._pool.get()
         async with pool.acquire() as conn:
-            rows = await conn.fetch("SELECT * FROM bug_reports ORDER BY created_at DESC")
+            rows = await conn.fetch(
+                "SELECT * FROM bug_reports ORDER BY created_at DESC"
+            )
         return [_bug_report_from_row(row) for row in rows]

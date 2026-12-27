@@ -37,10 +37,13 @@ from `TEST_DATABASE_URL` (which `tests/test_postgres_repositories.py`
 reads on purpose to opt into a real Postgres run) - this suite's default
 behaviour never depends on what a developer's `.env` happens to contain.
 """
+
 import os
 
 # Must run before any import that pulls in config.settings.
 for _var, _value in (
+    ("PYTHON_DOTENV_DISABLED", "1"),
+    ("OPENAI_API_KEY", ""),
     ("LLM_PROVIDER", "mock"),
     ("EMBEDDING_PROVIDER", "mock"),
     ("AUDIO_PROVIDER", "mock"),
@@ -54,13 +57,13 @@ for _var, _value in (
 ):
     os.environ.setdefault(_var, _value)
 
-import pytest
 import json
-from pathlib import Path
 
-from schemas.job import JobDescription, Competency
-from schemas.resume import ParsedResume, WorkExperience, Education
-from schemas.interview import InterviewTranscript, InterviewQuestion, InterviewAnswer
+import pytest
+
+from schemas.interview import InterviewAnswer, InterviewQuestion, InterviewTranscript
+from schemas.job import Competency, JobDescription
+from schemas.resume import Education, ParsedResume, WorkExperience
 
 
 @pytest.fixture
@@ -76,7 +79,7 @@ def sample_job_dict():
         "competencies": [
             {"name": "Python", "weight": 0.5},
             {"name": "System Design", "weight": 0.5},
-        ]
+        ],
     }
 
 
@@ -92,13 +95,10 @@ def sample_job_description(sample_job_dict):
         preferred_skills=sample_job_dict["preferred_skills"],
         competencies=[
             Competency(
-                name=c["name"],
-                weight=c["weight"],
-                importance="high",
-                description=""
+                name=c["name"], weight=c["weight"], importance="high", description=""
             )
             for c in sample_job_dict["competencies"]
-        ]
+        ],
     )
 
 
@@ -161,7 +161,7 @@ def sample_parsed_resume(sample_resume_dict):
         )
         for e in sample_resume_dict["education"]
     ]
-    
+
     return ParsedResume(
         candidate_id=sample_resume_dict["candidate_id"],
         candidate_name=sample_resume_dict["candidate_name"],

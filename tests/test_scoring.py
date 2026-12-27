@@ -2,16 +2,17 @@
 ONLY that rubric - see agents/scoring/agent.py module docstring for why
 job_fit_score is deliberately excluded from weighted_final_score) and P0-4
 (a missing evaluation is never silently scored as if it were average)."""
+
 import pytest
 
 from agents.scoring.agent import ScoringAgent
-from schemas.job import JobDescription, Competency
 from schemas.evaluation import (
-    TechnicalEvaluation,
     BehavioralEvaluation,
     CompetencyScore,
     MatchingScore,
+    TechnicalEvaluation,
 )
+from schemas.job import Competency, JobDescription
 
 
 def _job(weights):
@@ -72,9 +73,16 @@ class TestRubricDrivenScoring:
     async def test_unknown_job_fit_does_not_crash_explanation_formatting(self):
         result = await ScoringAgent().execute(
             job_description=_job({"Python": 1.0}),
-            technical_evaluation=_tech_eval([
-                CompetencyScore(competency_name="Python", score=8.0, confidence=0.9, explanation="ok"),
-            ]),
+            technical_evaluation=_tech_eval(
+                [
+                    CompetencyScore(
+                        competency_name="Python",
+                        score=8.0,
+                        confidence=0.9,
+                        explanation="ok",
+                    ),
+                ]
+            ),
             behavioral_evaluation=_behav_eval(),
             matching_score=_matching_score(match_score=None),
             candidate_id="cand_001",
@@ -90,8 +98,18 @@ class TestRubricDrivenScoring:
         rubric_score. This is the load-bearing proof for P0-3: the rubric
         weights must actually influence the outcome, not just exist."""
         competency_scores = [
-            CompetencyScore(competency_name="Python", score=9.0, confidence=0.9, explanation="strong"),
-            CompetencyScore(competency_name="System Design", score=5.0, confidence=0.7, explanation="weak"),
+            CompetencyScore(
+                competency_name="Python",
+                score=9.0,
+                confidence=0.9,
+                explanation="strong",
+            ),
+            CompetencyScore(
+                competency_name="System Design",
+                score=5.0,
+                confidence=0.7,
+                explanation="weak",
+            ),
         ]
         tech_eval = _tech_eval(competency_scores)
         behav_eval = _behav_eval()
@@ -130,10 +148,22 @@ class TestRubricDrivenScoring:
     async def test_b_weighted_final_score_equals_rubric_score(self):
         """(B) weighted_final_score must equal rubric_score exactly - no
         blending with job_fit_score or anything else."""
-        tech_eval = _tech_eval([
-            CompetencyScore(competency_name="Python", score=9.0, confidence=0.9, explanation="ok"),
-            CompetencyScore(competency_name="System Design", score=6.0, confidence=0.8, explanation="ok"),
-        ])
+        tech_eval = _tech_eval(
+            [
+                CompetencyScore(
+                    competency_name="Python",
+                    score=9.0,
+                    confidence=0.9,
+                    explanation="ok",
+                ),
+                CompetencyScore(
+                    competency_name="System Design",
+                    score=6.0,
+                    confidence=0.8,
+                    explanation="ok",
+                ),
+            ]
+        )
         behav_eval = _behav_eval()
         job = _job({"Python": 0.7, "System Design": 0.3})
 
@@ -158,10 +188,22 @@ class TestRubricDrivenScoring:
         different job_fit_score (via a different match_score) -> IDENTICAL
         weighted_final_score. job_fit_score itself still varies and is still
         reported (not deleted)."""
-        tech_eval = _tech_eval([
-            CompetencyScore(competency_name="Python", score=8.5, confidence=0.9, explanation="ok"),
-            CompetencyScore(competency_name="System Design", score=7.0, confidence=0.8, explanation="ok"),
-        ])
+        tech_eval = _tech_eval(
+            [
+                CompetencyScore(
+                    competency_name="Python",
+                    score=8.5,
+                    confidence=0.9,
+                    explanation="ok",
+                ),
+                CompetencyScore(
+                    competency_name="System Design",
+                    score=7.0,
+                    confidence=0.8,
+                    explanation="ok",
+                ),
+            ]
+        )
         behav_eval = _behav_eval()
         job = _job({"Python": 0.6, "System Design": 0.4})
         agent = ScoringAgent()
@@ -189,16 +231,25 @@ class TestRubricDrivenScoring:
         # ...but weighted_final_score must be completely unaffected by it,
         # and must equal the rubric_score computed independently here.
         expected_rubric_score = 0.6 * 8.5 + 0.4 * 7.0
-        assert scores_low.weighted_final_score == pytest.approx(scores_high.weighted_final_score)
+        assert scores_low.weighted_final_score == pytest.approx(
+            scores_high.weighted_final_score
+        )
         assert scores_low.weighted_final_score == pytest.approx(expected_rubric_score)
 
     @pytest.mark.asyncio
     async def test_g_rubric_coverage_reflects_matched_weight_fraction(self):
         """(G) Only 'Python' (weight 0.6) is matched; 'System Design' (0.4)
         has no evaluator score, so coverage must be 0.6, not 1.0."""
-        tech_eval = _tech_eval([
-            CompetencyScore(competency_name="Python", score=8.0, confidence=0.8, explanation="ok"),
-        ])
+        tech_eval = _tech_eval(
+            [
+                CompetencyScore(
+                    competency_name="Python",
+                    score=8.0,
+                    confidence=0.8,
+                    explanation="ok",
+                ),
+            ]
+        )
         behav_eval = _behav_eval()
         matching = _matching_score()
         job = _job({"Python": 0.6, "System Design": 0.4})
@@ -307,10 +358,22 @@ class TestMissingEvaluationNeverBecomesAverage:
         agent = ScoringAgent()
         result = await agent.execute(
             job_description=_job({"Python": 0.6, "System Design": 0.4}),
-            technical_evaluation=_tech_eval([
-                CompetencyScore(competency_name="Python", score=9.0, confidence=0.9, explanation="ok"),
-                CompetencyScore(competency_name="System Design", score=8.0, confidence=0.8, explanation="ok"),
-            ]),
+            technical_evaluation=_tech_eval(
+                [
+                    CompetencyScore(
+                        competency_name="Python",
+                        score=9.0,
+                        confidence=0.9,
+                        explanation="ok",
+                    ),
+                    CompetencyScore(
+                        competency_name="System Design",
+                        score=8.0,
+                        confidence=0.8,
+                        explanation="ok",
+                    ),
+                ]
+            ),
             behavioral_evaluation=_behav_eval(),
             matching_score=_matching_score(match_score=0.9),
             candidate_id="cand_001",

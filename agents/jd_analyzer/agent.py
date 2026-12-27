@@ -2,10 +2,11 @@
 Job Description Analyzer Agent.
 Extracts structured requirements from job descriptions.
 """
+
 from typing import Any, Dict
 
 from agents.base import BaseAgent
-from schemas.job import JobDescription
+from schemas.job import Competency, JobDescription
 from schemas.llm_outputs import JDAnalysisResult
 from utils.validation import validate_competencies
 
@@ -16,7 +17,9 @@ class JDAnalyzerAgent(BaseAgent):
     def __init__(self, **kwargs):
         super().__init__(name="jd_analyzer", **kwargs)
 
-    async def execute(self, job_description: str, job_id: str = "job_001", **kwargs) -> Dict[str, Any]:
+    async def execute(
+        self, job_description: str, job_id: str = "job_001", **kwargs
+    ) -> Dict[str, Any]:
         """
         Extract structured job requirements from job description.
 
@@ -48,7 +51,9 @@ class JDAnalyzerAgent(BaseAgent):
             competencies = [c.model_dump() for c in result.competencies]
             is_valid, error = validate_competencies(competencies)
             if not is_valid:
-                self.logger.warning(f"Competency validation failed: {error}. Normalizing...")
+                self.logger.warning(
+                    f"Competency validation failed: {error}. Normalizing..."
+                )
                 competencies = self._normalize_competencies(competencies)
 
             job_desc = JobDescription(
@@ -63,10 +68,12 @@ class JDAnalyzerAgent(BaseAgent):
                 preferred_qualifications=result.preferred_qualifications,
                 experience_years=result.experience_years,
                 responsibilities=result.responsibilities,
-                competencies=competencies,
+                competencies=[Competency.model_validate(c) for c in competencies],
                 interview_topics=result.interview_topics,
             )
-            self.logger.info(f"Successfully extracted {len(job_desc.competencies)} competencies")
+            self.logger.info(
+                f"Successfully extracted {len(job_desc.competencies)} competencies"
+            )
 
             return {
                 "job_description": job_desc,
