@@ -1,7 +1,9 @@
 """
 Mock embedding provider for testing.
 """
+
 import hashlib
+
 from providers.base import EmbeddingProvider
 
 

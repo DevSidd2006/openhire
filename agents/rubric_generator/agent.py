@@ -10,6 +10,7 @@ are drafted as competencies here rather than as separate parallel scores.
 One mechanism, one evidence standard, no gaps between subsystems for a
 candidate to fall through.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -47,7 +48,9 @@ class RubricGeneratorAgent(BaseAgent):
     def __init__(self, **kwargs):
         super().__init__(name="rubric_generator", **kwargs)
 
-    async def execute(self, job_description: JobDescription, **kwargs) -> Dict[str, Any]:
+    async def execute(
+        self, job_description: JobDescription, **kwargs
+    ) -> Dict[str, Any]:
         self.logger.info(f"Drafting rubric for job {job_description.job_id}")
 
         prompt = self.load_prompt("rubric_generator.md").format(
@@ -56,7 +59,9 @@ class RubricGeneratorAgent(BaseAgent):
             required_skills=", ".join(job_description.required_skills),
             preferred_skills=", ".join(job_description.preferred_skills),
             experience_years=job_description.experience_years or "unspecified",
-            responsibilities="\n".join(f"- {r}" for r in job_description.responsibilities),
+            responsibilities="\n".join(
+                f"- {r}" for r in job_description.responsibilities
+            ),
         )
 
         drafted = await self.call_llm_structured(

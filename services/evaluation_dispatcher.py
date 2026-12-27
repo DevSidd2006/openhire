@@ -41,6 +41,7 @@ What this honestly does NOT provide (documented, not hidden)
     exactly that reason - see `schedule` below - so this ONE gotcha does
     not silently drop evaluations even at today's temporary scale.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -63,7 +64,9 @@ class EvaluationDispatcher(Protocol):
     doesn't commit to either way.
     """
 
-    def schedule(self, evaluation_id: str, run: Callable[[], Awaitable[None]]) -> None: ...
+    def schedule(
+        self, evaluation_id: str, run: Callable[[], Awaitable[None]]
+    ) -> None: ...
 
     @property
     def running_count(self) -> int:
@@ -112,7 +115,9 @@ class AsyncTaskEvaluationDispatcher:
                 "PERSISTENCE_FAILURE evaluation task raised unexpectedly: %s",
                 exc,
                 exc_info=exc,
-                extra=log_context(event="evaluation_task_crashed", evaluation_id=evaluation_id),
+                extra=log_context(
+                    event="evaluation_task_crashed", evaluation_id=evaluation_id
+                ),
             )
 
     async def aclose(self) -> None:
@@ -130,8 +135,9 @@ class AsyncTaskEvaluationDispatcher:
                 "shutting down with %d evaluation(s) still running - they will "
                 "be abandoned (see AsyncTaskEvaluationDispatcher's docstring)",
                 len(self._tasks),
-                extra=log_context(event="evaluation_dispatcher_shutdown",
-                                  in_flight=len(self._tasks)),
+                extra=log_context(
+                    event="evaluation_dispatcher_shutdown", in_flight=len(self._tasks)
+                ),
             )
 
 

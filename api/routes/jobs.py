@@ -6,6 +6,7 @@ request -> call exactly one `JobService` method -> shape the response. No
 job-description extraction logic lives here - that stays inside
 `agents/jd_analyzer/agent.py` via `services/job_service.py`.
 """
+
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -26,14 +27,20 @@ from api.models_recruiter import (
     InterviewStatusView,
     LeaderboardResponse,
 )
+from core.config import get_settings
 from core.dependencies import (
     get_application_service,
     get_job_service,
     get_recruiter_service,
 )
-from core.config import get_settings
 from core.errors import ForbiddenError
-from core.security import Principal, PrincipalType, require_authenticated, require_candidate, require_scopes
+from core.security import (
+    Principal,
+    PrincipalType,
+    require_authenticated,
+    require_candidate,
+    require_scopes,
+)
 from services.application_service import ApplicationService
 from services.job_service import JobPatchValidationError, JobService
 from services.recruiter_service import RecruiterService
@@ -68,7 +75,11 @@ async def create_job(
     teammate; see the Chunk 2 handoff.
     """
     settings = get_settings()
-    if settings.auth_enabled and payload.is_practice and principal.principal_type is not PrincipalType.CANDIDATE:
+    if (
+        settings.auth_enabled
+        and payload.is_practice
+        and principal.principal_type is not PrincipalType.CANDIDATE
+    ):
         raise ForbiddenError("Only candidate accounts can create mock interviews.")
 
     record = await service.create_job(
@@ -133,14 +144,18 @@ async def update_job(
     competency weights no longer summing to 1.0).
     """
     try:
-        record = await service.update_job(job_id, payload.model_dump(exclude_unset=True))
+        record = await service.update_job(
+            job_id, payload.model_dump(exclude_unset=True)
+        )
     except JobPatchValidationError as exc:
         # The partial DTO can be valid on its own yet make the merged job
         # invalid. Send those domain field errors through the API's existing
         # safe 422 handler instead of letting them reach the catch-all 500.
         errors = [
             {**error, "loc": ("body", *error["loc"])}
-            for error in exc.validation_error.errors(include_input=False, include_context=False)
+            for error in exc.validation_error.errors(
+                include_input=False, include_context=False
+            )
         ]
         raise RequestValidationError(errors) from exc
     return JobResponse.from_record(record)
@@ -229,8 +244,12 @@ async def list_job_applications(
     views = [
         ApplicationOverview(
             application=o.application,
-            candidate=CandidateSummaryView.from_record(o.candidate) if o.candidate else None,
-            interview_status=InterviewStatusView.from_record(o.session) if o.session else None,
+            candidate=(
+                CandidateSummaryView.from_record(o.candidate) if o.candidate else None
+            ),
+            interview_status=(
+                InterviewStatusView.from_record(o.session) if o.session else None
+            ),
             evaluation_id=o.evaluation.evaluation_id if o.evaluation else None,
             evaluation_status=o.evaluation.status if o.evaluation else None,
         )
@@ -266,10 +285,16 @@ async def get_job_leaderboard(
     every other agent-calling endpoint in this backend).
     """
     result = await service.get_leaderboard(
-        job_id, recommendation=recommendation, requires_human_review=requires_human_review,
-        limit=limit, offset=offset,
+        job_id,
+        recommendation=recommendation,
+        requires_human_review=requires_human_review,
+        limit=limit,
+        offset=offset,
     )
     return LeaderboardResponse(
-        leaderboard=result.leaderboard, total_matching=result.total_matching,
-        limit=result.limit, offset=result.offset, generated_at=result.generated_at,
+        leaderboard=result.leaderboard,
+        total_matching=result.total_matching,
+        limit=result.limit,
+        offset=result.offset,
+        generated_at=result.generated_at,
     )

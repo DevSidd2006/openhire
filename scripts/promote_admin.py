@@ -17,6 +17,7 @@ this promotes a user in the ephemeral in-memory store, which is only useful
 for local testing of this script itself; a real promotion always needs
 DATABASE_URL pointed at the deployed database.
 """
+
 from __future__ import annotations
 
 import asyncio

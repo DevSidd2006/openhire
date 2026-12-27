@@ -5,16 +5,17 @@ Application API request/response models.
 module's docstring for why a candidate/recruiter-facing `Application` has
 no field that needs hiding the way `InterviewQuestion.reason` does.
 """
+
 from typing import List
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from schemas.application import Application
 
-
 # ---------------------------------------------------------------------------
 # POST /applications
 # ---------------------------------------------------------------------------
+
 
 class CreateApplicationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -35,6 +36,7 @@ class ApplicationResponse(BaseModel):
 # GET /applications, GET /jobs/{job_id}/shortlist
 # ---------------------------------------------------------------------------
 
+
 class ApplicationListResponse(BaseModel):
     applications: List[Application]
     total: int
@@ -47,6 +49,7 @@ class ApplicationListResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # POST /jobs/{job_id}/match
 # ---------------------------------------------------------------------------
+
 
 class MatchingRunResponse(BaseModel):
     job_id: str

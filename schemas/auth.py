@@ -4,6 +4,7 @@ Authentication request and response schemas.
 Defines the request/response contracts for the authentication API endpoints:
 signup, login, and token refresh.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -18,8 +19,13 @@ class SignupRequest(BaseModel):
     """Request to create a new user account."""
 
     email: EmailStr
-    password: str = Field(min_length=8, description="Password must be at least 8 characters")
-    user_type: str = Field(pattern="^(candidate|recruiter)$", description="Either 'candidate' or 'recruiter'")
+    password: str = Field(
+        min_length=8, description="Password must be at least 8 characters"
+    )
+    user_type: str = Field(
+        pattern="^(candidate|recruiter)$",
+        description="Either 'candidate' or 'recruiter'",
+    )
 
 
 class LoginRequest(BaseModel):
@@ -125,7 +131,9 @@ class ChangePasswordRequest(BaseModel):
     """POST /auth/me/password request body."""
 
     current_password: str
-    new_password: str = Field(min_length=8, description="Password must be at least 8 characters")
+    new_password: str = Field(
+        min_length=8, description="Password must be at least 8 characters"
+    )
 
 
 class AuthResponse(BaseModel):

@@ -23,6 +23,7 @@ session_id issued by api/registry.py (uuid4, 122 bits). candidate_id/job_id
 are never accepted as a lookup key, so one candidate's identifier can never
 be used to reach another candidate's session (P5 Phase 9 / P9 Phase 9).
 """
+
 import base64
 from typing import Optional
 
@@ -114,7 +115,10 @@ def _decode_audio(raw: str) -> bytes:
 
 
 def _turn_payload(
-    result, *, session_id: str, evaluation_job: Optional[EvaluationJob] = None,
+    result,
+    *,
+    session_id: str,
+    evaluation_job: Optional[EvaluationJob] = None,
 ) -> dict:
     """The single wire representation of a completed voice turn, shared by
     both transports.
@@ -131,7 +135,8 @@ def _turn_payload(
         "transcript": result.transcript,
         "next_question": (
             QuestionView.from_domain(result.submission.next_question).model_dump()
-            if result.submission is not None and result.submission.next_question is not None
+            if result.submission is not None
+            and result.submission.next_question is not None
             else None
         ),
         # `speak_question`'s reply (the very first question, and any
@@ -159,8 +164,11 @@ def _turn_payload(
 
 
 async def _trigger_evaluation_after_voice_turn(
-    evaluations: EvaluationService, service: InterviewService,
-    *, session_id: str, runner,
+    evaluations: EvaluationService,
+    service: InterviewService,
+    *,
+    session_id: str,
+    runner,
 ) -> Optional[EvaluationJob]:
     """The voice-transport equivalent of
     api/routes/interview.py:_trigger_evaluation_if_ready - same policy
@@ -179,6 +187,7 @@ async def _trigger_evaluation_after_voice_turn(
 # ---------------------------------------------------------------------------
 # REST: one push-to-talk turn
 # ---------------------------------------------------------------------------
+
 
 @router.post("/sessions/{session_id}/voice-answers")
 async def submit_voice_answer(
@@ -219,7 +228,10 @@ async def submit_voice_answer(
     # (api/routes/interview.py) - only once sealed AND the transcript is
     # confirmed persisted, scheduled in the background, never awaited here.
     evaluation_job = await _trigger_evaluation_after_voice_turn(
-        evaluations, service, session_id=session_id, runner=runner,
+        evaluations,
+        service,
+        session_id=session_id,
+        runner=runner,
     )
 
     logger.info(
@@ -262,6 +274,7 @@ async def current_question_audio(
 # ---------------------------------------------------------------------------
 # WebSocket: live turn-taking
 # ---------------------------------------------------------------------------
+
 
 @router.websocket("/ws/sessions/{session_id}")
 async def voice_socket(websocket: WebSocket, session_id: str) -> None:
@@ -316,8 +329,11 @@ async def voice_socket(websocket: WebSocket, session_id: str) -> None:
                 transcript_text = message.get("transcript")
                 if not isinstance(transcript_text, str):
                     await websocket.send_json(
-                        {"type": "error", "error": "invalid_request",
-                         "detail": "transcript (string) is required for answer_text"}
+                        {
+                            "type": "error",
+                            "error": "invalid_request",
+                            "detail": "transcript (string) is required for answer_text",
+                        }
                     )
                     continue
 
@@ -340,14 +356,22 @@ async def voice_socket(websocket: WebSocket, session_id: str) -> None:
 
                 await service.record_turn_outcome(session_id, runner)
                 evaluation_job = await _trigger_evaluation_after_voice_turn(
-                    evaluations, service, session_id=session_id, runner=runner,
+                    evaluations,
+                    service,
+                    session_id=session_id,
+                    runner=runner,
                 )
 
                 await websocket.send_json(
-                    _turn_payload(result, session_id=session_id, evaluation_job=evaluation_job)
+                    _turn_payload(
+                        result, session_id=session_id, evaluation_job=evaluation_job
+                    )
                 )
 
-                if result.session_status is not None and result.session_status.value == "sealed":
+                if (
+                    result.session_status is not None
+                    and result.session_status.value == "sealed"
+                ):
                     await websocket.close(code=1000)
                     return
                 continue
@@ -356,16 +380,22 @@ async def voice_socket(websocket: WebSocket, session_id: str) -> None:
                 raw = message.get("audio_base64")
                 if not isinstance(raw, str):
                     await websocket.send_json(
-                        {"type": "error", "error": "invalid_request",
-                         "detail": "audio_base64 (string) is required"}
+                        {
+                            "type": "error",
+                            "error": "invalid_request",
+                            "detail": "audio_base64 (string) is required",
+                        }
                     )
                     continue
                 try:
                     audio = base64.b64decode(raw, validate=True)
                 except Exception:
                     await websocket.send_json(
-                        {"type": "error", "error": "invalid_request",
-                         "detail": "audio_base64 is not valid base64"}
+                        {
+                            "type": "error",
+                            "error": "invalid_request",
+                            "detail": "audio_base64 is not valid base64",
+                        }
                     )
                     continue
 
@@ -396,14 +426,22 @@ async def voice_socket(websocket: WebSocket, session_id: str) -> None:
 
                 # Chunk 4: same trigger point as the REST voice handler.
                 evaluation_job = await _trigger_evaluation_after_voice_turn(
-                    evaluations, service, session_id=session_id, runner=runner,
+                    evaluations,
+                    service,
+                    session_id=session_id,
+                    runner=runner,
                 )
 
                 await websocket.send_json(
-                    _turn_payload(result, session_id=session_id, evaluation_job=evaluation_job)
+                    _turn_payload(
+                        result, session_id=session_id, evaluation_job=evaluation_job
+                    )
                 )
 
-                if result.session_status is not None and result.session_status.value == "sealed":
+                if (
+                    result.session_status is not None
+                    and result.session_status.value == "sealed"
+                ):
                     await websocket.close(code=1000)
                     return
                 continue

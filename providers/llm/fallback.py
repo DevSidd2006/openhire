@@ -12,6 +12,7 @@ LLMTransientError (treated here as "this key/account is rate-limited")
 trigger the fallback - see services/llm_credential_service.py for how
 `on_primary_failure` marks the credential status='failed'.
 """
+
 from __future__ import annotations
 
 from typing import Any, Awaitable, Callable, Dict

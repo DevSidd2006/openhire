@@ -1,8 +1,10 @@
 """
 Utility functions for evidence tracking (P2: canonical evidence model).
 """
+
 import re
-from typing import Any, Dict, List, Optional, Sequence, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence
+
 from schemas.evaluation import EvidenceItem, EvidenceType
 
 if TYPE_CHECKING:
@@ -179,7 +181,9 @@ def resolve_transcript_evidence(
         question_id=question.question_id,
         agent=agent,
         explanation=explanation,
-        candidate_id=candidate_id if candidate_id is not None else transcript.candidate_id,
+        candidate_id=(
+            candidate_id if candidate_id is not None else transcript.candidate_id
+        ),
         answer_id=question.question_id,
         evidence_type=evidence_type,
         competency=competency,
@@ -189,7 +193,9 @@ def resolve_transcript_evidence(
     )
 
 
-def validate_evidence_belongs_to_candidate(evidence: EvidenceItem, candidate_id: str) -> bool:
+def validate_evidence_belongs_to_candidate(
+    evidence: EvidenceItem, candidate_id: str
+) -> bool:
     """An evidence item with no candidate_id stamped is not (yet) a
     violation - callers that need a hard guarantee should also check
     `evidence.candidate_id is not None`. An evidence item stamped with a
@@ -270,7 +276,9 @@ def is_valid_evidence(
         question_id = getattr(evidence, "question_id", None)
         if not question_id or not str(question_id).strip():
             return False
-        if transcript is not None and not validate_evidence_references_real_question(evidence, transcript):
+        if transcript is not None and not validate_evidence_references_real_question(
+            evidence, transcript
+        ):
             return False
     return True
 
@@ -384,7 +392,9 @@ def compute_evidence_backed_coverage(
             # Competency was not evaluated - not part of the candidate's evaluated profile
             continue
         total_evaluated_weight += weight
-        if is_competency_evidence_backed(cs, candidate_id=candidate_id, transcript=transcript):
+        if is_competency_evidence_backed(
+            cs, candidate_id=candidate_id, transcript=transcript
+        ):
             valid_weight += weight
 
     if total_evaluated_weight <= 0:

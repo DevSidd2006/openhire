@@ -1,7 +1,9 @@
 """
 Interview related schemas.
 """
+
 from typing import Dict, List, Literal, Optional
+
 from pydantic import BaseModel, Field
 
 from config.settings import MAX_QUESTIONS_PER_INTERVIEW
@@ -16,13 +18,21 @@ from config.settings import MAX_QUESTIONS_PER_INTERVIEW
 # further - existing consumers that already treat `category` as a subject
 # label are unaffected.
 QuestionType = Literal[
-    "initial", "follow_up", "probe", "clarification", "depth",
-    "behavioral", "technical", "role_specific", "introduction",
+    "initial",
+    "follow_up",
+    "probe",
+    "clarification",
+    "depth",
+    "behavioral",
+    "technical",
+    "role_specific",
+    "introduction",
 ]
 
 
 class InterviewQuestion(BaseModel):
     """Interview question."""
+
     question_id: str
     question_text: str
     category: str  # "technical", "behavioral", "role_specific", "follow_up"
@@ -38,6 +48,7 @@ class InterviewQuestion(BaseModel):
 
 class InterviewAnswer(BaseModel):
     """Candidate's answer to a question."""
+
     question_id: str
     answer_text: str
     duration_seconds: Optional[float] = None
@@ -48,31 +59,37 @@ class InterviewAnswer(BaseModel):
 
 class InterviewTranscript(BaseModel):
     """Interview transcript."""
+
     interview_id: str
     candidate_id: str
     job_id: str
     start_time: str
     end_time: Optional[str] = None
     duration_seconds: Optional[int] = None
-    
+
     # Question-answer pairs
-    exchanges: List[tuple[InterviewQuestion, InterviewAnswer]] = Field(default_factory=list)
-    
+    exchanges: List[tuple[InterviewQuestion, InterviewAnswer]] = Field(
+        default_factory=list
+    )
+
     # Interview metadata
     interviewer_name: Optional[str] = None
-    interview_type: Optional[str] = None  # "initial", "technical", "behavioral", "final"
+    interview_type: Optional[str] = (
+        None  # "initial", "technical", "behavioral", "final"
+    )
     format: Optional[str] = None  # "voice", "video", "text"
-    
+
     # Sealed status
     is_sealed: bool = False
     seal_timestamp: Optional[str] = None
-    
+
     # Raw transcript text
     raw_transcript: Optional[str] = None
 
 
 class InterviewEvaluation(BaseModel):
     """Placeholder for interview evaluation context."""
+
     interview_id: str
     candidate_id: str
     job_id: str
@@ -94,6 +111,7 @@ class CompetencySignal(BaseModel):
     running history: only the latest signal per competency is kept, since
     that is all the prioritization logic in utils/adaptive_interview.py
     reads (P3 Phase 7)."""
+
     is_vague: bool = False
     missing_detail: Optional[str] = None
 
@@ -106,11 +124,16 @@ class NextQuestionDecision(BaseModel):
     generation LLM call and the state-transition functions are allowed to
     act on. An LLM may propose question *phrasing* (AdaptiveQuestionResult),
     never the action/target_competency/termination_reason themselves."""
+
     action: QuestionAction
     target_competency: Optional[str] = None  # None only when action == "finish"
     reason: str  # human-readable justification, for logging/prompting/audit
-    difficulty: Optional[str] = None  # "easy", "medium", "hard" - hint for ask_new/depth
-    expected_evidence: Optional[str] = None  # what a probe/follow_up should try to elicit
+    difficulty: Optional[str] = (
+        None  # "easy", "medium", "hard" - hint for ask_new/depth
+    )
+    expected_evidence: Optional[str] = (
+        None  # what a probe/follow_up should try to elicit
+    )
     termination_reason: Optional[str] = None  # set only when action == "finish"
 
 
@@ -126,13 +149,16 @@ class InterviewState(BaseModel):
     "questions asked per competency" counter, since that is derived from
     `exchanges` on demand (see questions_asked_for_competency).
     """
+
     interview_id: str
     candidate_id: str
     job_id: str
     current_question_index: int = 0
     questions_asked: int = 0
     questions_answered: int = 0
-    exchanges: List[tuple[InterviewQuestion, InterviewAnswer]] = Field(default_factory=list)
+    exchanges: List[tuple[InterviewQuestion, InterviewAnswer]] = Field(
+        default_factory=list
+    )
     conversation_history: List[str] = Field(default_factory=list)
     start_time: str
     last_activity_time: str
@@ -159,7 +185,9 @@ class InterviewState(BaseModel):
     # on-topic evidence for the competency; "insufficient" if answers were
     # given but stayed vague/off-topic/ungrounded. No entry means the
     # competency has not been asked about at all yet.
-    evidence_coverage: Dict[str, Literal["supported", "insufficient"]] = Field(default_factory=dict)
+    evidence_coverage: Dict[str, Literal["supported", "insufficient"]] = Field(
+        default_factory=dict
+    )
 
     # Latest vagueness/missing-detail signal per competency (P3 Phase 7).
     competency_signals: Dict[str, CompetencySignal] = Field(default_factory=dict)

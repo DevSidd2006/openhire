@@ -14,12 +14,12 @@ against the live API (see providers/llm/groq.py's module docstring):
 strict mode requires additionalProperties:false on every object AND a
 complete `required` list, and cannot express an open-ended map at all.
 """
-import json
 
-import pytest
+import json
 from unittest.mock import AsyncMock, MagicMock
 
 import groq
+import pytest
 
 from providers.base import LLMPermanentError, LLMTransientError
 from providers.llm.groq import GroqProvider
@@ -53,7 +53,11 @@ def _response(content, finish_reason="stop", choices=True):
 def _status_error(status_code, code=None):
     """Build a groq.APIStatusError carrying a structured error body, the
     way the real SDK does."""
-    body = {"error": {"message": "boom", "code": code}} if code else {"error": {"message": "boom"}}
+    body = (
+        {"error": {"message": "boom", "code": code}}
+        if code
+        else {"error": {"message": "boom"}}
+    )
     response = MagicMock()
     response.status_code = status_code
     err = groq.APIStatusError("boom", response=response, body=body)
@@ -96,7 +100,9 @@ class TestSchemaAdaptationForStrictMode:
     def test_every_nested_object_gets_additional_properties_false(self):
         """Groq rejects a schema whose $defs objects lack the flag - the
         exact 400 that raw Model.model_json_schema() output produces."""
-        sent, strict = GroqProvider.prepare_schema(ResumeParseResult.model_json_schema())
+        sent, strict = GroqProvider.prepare_schema(
+            ResumeParseResult.model_json_schema()
+        )
         assert strict is True
 
         def every_object_closed(node):
@@ -146,7 +152,9 @@ class TestErrorClassification:
         transient - verified against the live API."""
         create = AsyncMock(side_effect=_status_error(400, code="json_validate_failed"))
         with pytest.raises(LLMTransientError):
-            await _provider(create).generate_structured("p", {"type": "object", "properties": {}})
+            await _provider(create).generate_structured(
+                "p", {"type": "object", "properties": {}}
+            )
 
     @pytest.mark.asyncio
     async def test_ordinary_400_is_permanent(self):
@@ -154,7 +162,9 @@ class TestErrorClassification:
         retrying."""
         create = AsyncMock(side_effect=_status_error(400))
         with pytest.raises(LLMPermanentError):
-            await _provider(create).generate_structured("p", {"type": "object", "properties": {}})
+            await _provider(create).generate_structured(
+                "p", {"type": "object", "properties": {}}
+            )
 
     @pytest.mark.asyncio
     async def test_rate_limit_429_is_transient(self):
@@ -188,8 +198,12 @@ class TestErrorClassification:
         err = groq.APIStatusError(
             "boom",
             response=response,
-            body={"error": {"code": "json_validate_failed",
-                            "failed_generation": "SECRET-CANDIDATE-TEXT"}},
+            body={
+                "error": {
+                    "code": "json_validate_failed",
+                    "failed_generation": "SECRET-CANDIDATE-TEXT",
+                }
+            },
         )
         classified = GroqProvider(api_key=FAKE_KEY)._classify(err)
         assert isinstance(classified, LLMTransientError)
@@ -209,27 +223,37 @@ class TestResponseHandling:
     async def test_empty_content_is_transient(self):
         create = AsyncMock(return_value=_response(""))
         with pytest.raises(LLMTransientError):
-            await _provider(create).generate_structured("p", {"type": "object", "properties": {}})
+            await _provider(create).generate_structured(
+                "p", {"type": "object", "properties": {}}
+            )
 
     @pytest.mark.asyncio
     async def test_no_choices_is_transient(self):
         create = AsyncMock(return_value=_response(None, choices=False))
         with pytest.raises(LLMTransientError):
-            await _provider(create).generate_structured("p", {"type": "object", "properties": {}})
+            await _provider(create).generate_structured(
+                "p", {"type": "object", "properties": {}}
+            )
 
     @pytest.mark.asyncio
     async def test_truncated_response_is_transient_not_partial_data(self):
         """A truncated response must never be handed on as if it were
         complete."""
-        create = AsyncMock(return_value=_response('{"title": "Eng"', finish_reason="length"))
+        create = AsyncMock(
+            return_value=_response('{"title": "Eng"', finish_reason="length")
+        )
         with pytest.raises(LLMTransientError):
-            await _provider(create).generate_structured("p", {"type": "object", "properties": {}})
+            await _provider(create).generate_structured(
+                "p", {"type": "object", "properties": {}}
+            )
 
     @pytest.mark.asyncio
     async def test_malformed_json_is_transient_never_fabricated(self):
         create = AsyncMock(return_value=_response("I'm sorry, I can't do that."))
         with pytest.raises(LLMTransientError):
-            await _provider(create).generate_structured("p", {"type": "object", "properties": {}})
+            await _provider(create).generate_structured(
+                "p", {"type": "object", "properties": {}}
+            )
 
     @pytest.mark.asyncio
     async def test_request_carries_strict_json_schema_response_format(self):
@@ -248,7 +272,9 @@ class TestResponseHandling:
         await _provider(create).generate_structured(
             "p", TechnicalEvaluationResult.model_json_schema()
         )
-        assert create.call_args.kwargs["response_format"]["json_schema"]["strict"] is False
+        assert (
+            create.call_args.kwargs["response_format"]["json_schema"]["strict"] is False
+        )
 
     @pytest.mark.asyncio
     async def test_plain_generate_returns_text(self):

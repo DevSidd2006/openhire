@@ -1,10 +1,11 @@
 """
 OpenAI LLM provider.
 """
+
 import json
 from typing import Any, Dict
 
-from providers.base import LLMProvider, LLMTransientError, LLMPermanentError
+from providers.base import LLMPermanentError, LLMProvider, LLMTransientError
 
 
 class OpenAIProvider(LLMProvider):
@@ -16,9 +17,12 @@ class OpenAIProvider(LLMProvider):
         # Import here to avoid hard dependency
         try:
             from openai import AsyncOpenAI
+
             self.client = AsyncOpenAI(api_key=api_key)
         except ImportError:
-            raise ImportError("openai package required for OpenAIProvider. Install with: pip install openai")
+            raise ImportError(
+                "openai package required for OpenAIProvider. Install with: pip install openai"
+            )
 
     def _classify(self, e: Exception) -> Exception:
         """Map an openai SDK exception to LLMTransientError (safe to retry)
@@ -30,14 +34,19 @@ class OpenAIProvider(LLMProvider):
         except ImportError:
             return LLMPermanentError(str(e))
 
-        if isinstance(e, (
-            openai.RateLimitError,
-            openai.APITimeoutError,
-            openai.APIConnectionError,
-            openai.InternalServerError,
-        )):
+        if isinstance(
+            e,
+            (
+                openai.RateLimitError,
+                openai.APITimeoutError,
+                openai.APIConnectionError,
+                openai.InternalServerError,
+            ),
+        ):
             return LLMTransientError(str(e))
-        if isinstance(e, openai.APIStatusError) and (e.status_code in (408, 409, 429) or e.status_code >= 500):
+        if isinstance(e, openai.APIStatusError) and (
+            e.status_code in (408, 409, 429) or e.status_code >= 500
+        ):
             return LLMTransientError(str(e))
         return LLMPermanentError(str(e))
 
@@ -50,9 +59,13 @@ class OpenAIProvider(LLMProvider):
                 temperature=kwargs.get("temperature", 0.7),
                 max_tokens=kwargs.get("max_tokens", 2048),
             )
-            return response.choices[0].message.content
         except Exception as e:
             raise self._classify(e) from e
+
+        content = response.choices[0].message.content
+        if not content:
+            raise LLMTransientError("OpenAI response had empty content")
+        return content
 
     async def generate_structured(
         self, prompt: str, schema: Dict[str, Any], **kwargs
@@ -118,4 +131,6 @@ class OpenAIProvider(LLMProvider):
         try:
             return json.loads(content)
         except (json.JSONDecodeError, ValueError, TypeError) as e:
-            raise LLMTransientError(f"OpenAI returned malformed structured JSON: {e}") from e
+            raise LLMTransientError(
+                f"OpenAI returned malformed structured JSON: {e}"
+            ) from e

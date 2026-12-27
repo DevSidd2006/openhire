@@ -5,6 +5,7 @@ Kept in its own module (like PostgresAuditLogRepository /
 PostgresUserRepository) rather than folded into repository.py, since it is
 one focused table with no relations to the six repositories already there.
 """
+
 from __future__ import annotations
 
 from datetime import datetime
@@ -12,7 +13,11 @@ from typing import Optional
 
 import asyncpg
 
-from repositories.interfaces import CredentialStatus, LLMCredentialRecord, LLMCredentialRepository
+from repositories.interfaces import (
+    CredentialStatus,
+    LLMCredentialRecord,
+    LLMCredentialRepository,
+)
 from repositories.postgres.pool import PostgresConnectionPool
 
 
@@ -134,12 +139,10 @@ class PostgresLLMCredentialRepository(LLMCredentialRepository):
     async def get_platform_health(self) -> list[dict]:
         pool = await self._pool.get()
         async with pool.acquire() as conn:
-            rows = await conn.fetch(
-                """
+            rows = await conn.fetch("""
                 SELECT provider, model, status, auth_status, last_tested_at,
                        last_successful_test_at, error_code, message
                 FROM platform_llm_provider_health
                 ORDER BY provider
-                """
-            )
+                """)
         return [dict(row) for row in rows]

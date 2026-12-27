@@ -2,13 +2,14 @@
 the four existing native provider classes, distinct from get_llm_provider()
 which resolves from the environment/ContextVar (see
 tests/test_llm_context.py for that)."""
+
 import pytest
 
 from providers.llm import build_provider
-from providers.llm.openai import OpenAIProvider
 from providers.llm.gemini import GeminiProvider
 from providers.llm.groq import GroqProvider
 from providers.llm.nvidia_nim import NvidiaNimProvider
+from providers.llm.openai import OpenAIProvider
 
 
 def test_build_provider_openai():

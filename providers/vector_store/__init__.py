@@ -1,7 +1,8 @@
 """
 Vector store factory and implementations.
 """
-from config.settings import VECTOR_STORE_TYPE, VECTOR_STORE_PATH
+
+from config.settings import VECTOR_STORE_PATH, VECTOR_STORE_TYPE
 from providers.base import VectorStore
 from providers.vector_store.faiss_store import FAISSVectorStore
 from providers.vector_store.mock_store import MockVectorStore

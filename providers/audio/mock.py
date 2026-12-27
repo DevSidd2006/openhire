@@ -6,6 +6,7 @@ same role providers/llm/mock.py and tests/fakes.py play for the LLM layer.
 Every automated voice test in this project runs against these; no test
 should ever require a real speech API key or network access.
 """
+
 from typing import Any, Dict, List, Optional
 
 from providers.base import AudioProcessor, SpeechSynthesizer
@@ -120,4 +121,4 @@ class MockSpeechSynthesizer(SpeechSynthesizer):
         back exactly what text was spoken."""
         if not audio.startswith(cls.PREFIX):
             raise ValueError("Not mock-synthesized audio")
-        return audio[len(cls.PREFIX):].decode("utf-8")
+        return audio[len(cls.PREFIX) :].decode("utf-8")

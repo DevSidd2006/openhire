@@ -1,6 +1,7 @@
 """Tests that a recruiter's BYOK provider is visible to get_llm_provider()
 for the duration of a request that depends on apply_llm_context_for_recruiter,
 and is gone again afterward - the core/llm_context.py ContextVar seam."""
+
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -85,7 +86,9 @@ async def test_recruiter_with_saved_credential_sees_it_in_get_llm_provider():
         "services.llm_credential_service.build_provider",
         return_value=AsyncMock(generate=AsyncMock(return_value="ok")),
     ):
-        await service.save(user_id=user.user_id, provider="openai", api_key="sk-realkey")
+        await service.save(
+            user_id=user.user_id, provider="openai", api_key="sk-realkey"
+        )
 
     client = TestClient(app)
     response = client.get("/probe", headers={"Authorization": f"Bearer {token}"})
@@ -163,12 +166,14 @@ def test_real_app_wires_apply_llm_context_for_recruiter_onto_job_routes(monkeypa
             )
             assert response.status_code == 201, response.text
             job_id = response.json()["job_id"]
-            assert len(calls) == 1, "apply_llm_context_for_recruiter not wired onto POST /jobs"
+            assert (
+                len(calls) == 1
+            ), "apply_llm_context_for_recruiter not wired onto POST /jobs"
 
             match_response = client.post(f"/jobs/{job_id}/match")
             assert match_response.status_code == 200, match_response.text
-            assert len(calls) == 2, (
-                "apply_llm_context_for_recruiter not wired onto POST /jobs/{job_id}/match"
-            )
+            assert (
+                len(calls) == 2
+            ), "apply_llm_context_for_recruiter not wired onto POST /jobs/{job_id}/match"
     finally:
         get_settings.cache_clear()

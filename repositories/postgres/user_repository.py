@@ -9,6 +9,7 @@ Email lookups are case-insensitive; emails are stored lowercase to enforce
 this at the schema level. The save method is idempotent and preserves
 created_at on update.
 """
+
 from __future__ import annotations
 
 from typing import Optional

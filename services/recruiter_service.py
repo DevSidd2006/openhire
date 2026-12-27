@@ -54,11 +54,12 @@ the agent, so the stable sort turns that into an explicit, deterministic
 secondary key ("highest score first, ties broken by candidate_id
 ascending") without touching the agent's own ranking code at all.
 """
+
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 from agents.leaderboard.agent import LeaderboardAgent
 from core.errors import DependencyError, NotFoundError
@@ -144,7 +145,9 @@ class RecruiterService:
         applications = await self._applications.list_for_job(job_id)
         return await self._assemble_overviews(applications)
 
-    async def get_application_overview(self, application_id: str) -> ApplicationOverviewData:
+    async def get_application_overview(
+        self, application_id: str
+    ) -> ApplicationOverviewData:
         application = await self._applications.get(application_id)
         if application is None:
             raise NotFoundError(
@@ -160,28 +163,40 @@ class RecruiterService:
         candidate_ids = list({a.candidate_id for a in applications})
         session_ids = [a.session_id for a in applications if a.session_id]
 
-        candidates = await self._candidates.get_many(candidate_ids) if candidate_ids else []
+        candidates = (
+            await self._candidates.get_many(candidate_ids) if candidate_ids else []
+        )
         candidates_by_id = {c.candidate_id: c for c in candidates}
 
         sessions = await self._sessions.get_many(session_ids) if session_ids else []
         sessions_by_id = {s.session_id: s for s in sessions}
 
         evaluations_by_session = (
-            await self._evaluations.get_many_for_sessions(session_ids) if session_ids else {}
+            await self._evaluations.get_many_for_sessions(session_ids)
+            if session_ids
+            else {}
         )
 
         overviews = []
         for application in applications:
-            session = sessions_by_id.get(application.session_id) if application.session_id else None
-            evaluation = (
-                evaluations_by_session.get(application.session_id) if application.session_id else None
+            session = (
+                sessions_by_id.get(application.session_id)
+                if application.session_id
+                else None
             )
-            overviews.append(ApplicationOverviewData(
-                application=application,
-                candidate=candidates_by_id.get(application.candidate_id),
-                session=session,
-                evaluation=evaluation,
-            ))
+            evaluation = (
+                evaluations_by_session.get(application.session_id)
+                if application.session_id
+                else None
+            )
+            overviews.append(
+                ApplicationOverviewData(
+                    application=application,
+                    candidate=candidates_by_id.get(application.candidate_id),
+                    session=session,
+                    evaluation=evaluation,
+                )
+            )
         return overviews
 
     # ------------------------------------------------------------------
@@ -209,20 +224,24 @@ class RecruiterService:
         regardless of which page or filter is requested.
         """
         job_record = await self._require_job(job_id)
-        openings = getattr(job_record.job, 'openings', 1) or 1
+        openings = getattr(job_record.job, "openings", 1) or 1
         applications = await self._applications.list_for_job(job_id)
         pool = [a for a in applications if a.status in _RANKING_STATUSES]
 
         session_ids = [a.session_id for a in pool if a.session_id]
         evaluations_by_session = (
-            await self._evaluations.get_many_for_sessions(session_ids) if session_ids else {}
+            await self._evaluations.get_many_for_sessions(session_ids)
+            if session_ids
+            else {}
         )
 
         reports = []
         incomplete_candidate_ids: List[str] = []
         for application in pool:
             evaluation = (
-                evaluations_by_session.get(application.session_id) if application.session_id else None
+                evaluations_by_session.get(application.session_id)
+                if application.session_id
+                else None
             )
             if (
                 evaluation is not None
@@ -236,13 +255,17 @@ class RecruiterService:
         # Explicit, deterministic tie-break (Step 9) - see module docstring.
         reports.sort(key=lambda r: r.candidate_id)
 
-        leaderboard = await self._rank(job_id, reports, incomplete_candidate_ids, openings=openings)
+        leaderboard = await self._rank(
+            job_id, reports, incomplete_candidate_ids, openings=openings
+        )
 
         entries = leaderboard.entries
         if recommendation is not None:
             entries = [e for e in entries if e.recommendation == recommendation]
         if requires_human_review is not None:
-            entries = [e for e in entries if e.requires_human_review == requires_human_review]
+            entries = [
+                e for e in entries if e.requires_human_review == requires_human_review
+            ]
 
         total_matching = len(entries)
         entries = entries[offset:]
@@ -258,11 +281,21 @@ class RecruiterService:
         )
 
     async def _rank(
-        self, job_id: str, reports: list, incomplete_candidate_ids: List[str], openings: int = 1
+        self,
+        job_id: str,
+        reports: list,
+        incomplete_candidate_ids: List[str],
+        openings: int = 1,
     ) -> CandidateLeaderboard:
-        agent = self._leaderboard_factory() if self._leaderboard_factory else LeaderboardAgent()
+        agent = (
+            self._leaderboard_factory()
+            if self._leaderboard_factory
+            else LeaderboardAgent()
+        )
         agent_result = await agent.run(
-            run_id=f"leaderboard_{job_id}", reports=reports, job_id=job_id,
+            run_id=f"leaderboard_{job_id}",
+            reports=reports,
+            job_id=job_id,
             incomplete_candidates=incomplete_candidate_ids,
             openings=openings,
         )

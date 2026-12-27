@@ -17,7 +17,6 @@ from services.live_interview_service import LiveInterviewService
 from tests.rubric_fixtures import approved_rubric
 from utils.interview_session import SessionStatus
 
-
 NOW = datetime(2026, 10, 9, tzinfo=timezone.utc)
 
 
@@ -149,9 +148,7 @@ async def test_append_event_is_ordered_idempotent_and_persisted(service):
             first.model_copy(update={"text": "different"}),
         )
     with pytest.raises(ConflictError, match="sequence"):
-        await service.append_event(
-            record.session_id, live_event(3, "candidate", "gap")
-        )
+        await service.append_event(record.session_id, live_event(3, "candidate", "gap"))
 
 
 @pytest.mark.asyncio
@@ -313,9 +310,7 @@ async def test_fail_is_idempotent_and_blocks_further_updates(service):
 
 
 @pytest.mark.asyncio
-async def test_unknown_and_adaptive_sessions_are_rejected(
-    service, session_repository
-):
+async def test_unknown_and_adaptive_sessions_are_rejected(service, session_repository):
     with pytest.raises(NotFoundError):
         await service.get("missing")
 

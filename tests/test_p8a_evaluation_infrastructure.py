@@ -23,17 +23,17 @@ entirely. This file proves, explicitly and in one place:
 
 No real LLM, no API key, no network call anywhere in this file.
 """
+
 import json
 
 import pytest
 
 from agents.base import BaseAgent
-from agents.jd_analyzer.agent import JDAnalyzerAgent
-from evaluation.models import EvaluationCase, Verdict
-from evaluation.runner import load_cases, run_case
 from evaluation.grounding import check_evidence_grounding
+from evaluation.models import Verdict
+from evaluation.runner import load_cases, run_case
 from providers.base import LLMPermanentError
-from schemas.evaluation import EvidenceItem, TechnicalEvaluation
+from schemas.evaluation import EvidenceItem
 from schemas.interview import InterviewAnswer, InterviewQuestion, InterviewTranscript
 from schemas.llm_outputs import TechnicalEvaluationResult
 from tests.fakes import ScriptedLLMProvider
@@ -43,6 +43,7 @@ class _ConcreteAgent(BaseAgent):
     """Minimal concrete BaseAgent - exercises the shared retry/validation
     machinery directly, the same pattern tests/test_retry.py and
     tests/test_structured_output_provider.py already use."""
+
     async def execute(self, **kwargs):
         return {}
 
@@ -57,15 +58,21 @@ def _tech_schema():
 # changed the handling of).
 # ---------------------------------------------------------------------------
 
+
 class TestRetryContractWithMalformedJsonSyntax:
     @pytest.mark.asyncio
     async def test_case_a_first_malformed_json_second_valid_succeeds_after_retry(self):
-        fake = ScriptedLLMProvider(script=["not json at all", json.dumps({"technical_score": 7.0})])
+        fake = ScriptedLLMProvider(
+            script=["not json at all", json.dumps({"technical_score": 7.0})]
+        )
         agent = _ConcreteAgent(name="test", llm_provider=fake)
 
         result = await agent.call_llm_structured(
-            "prompt", schema=_tech_schema(), validate=TechnicalEvaluationResult.model_validate,
-            max_retries=3, timeout_seconds=1.0,
+            "prompt",
+            schema=_tech_schema(),
+            validate=TechnicalEvaluationResult.model_validate,
+            max_retries=3,
+            timeout_seconds=1.0,
         )
         assert result.technical_score == 7.0
         assert len(fake.calls) == 2
@@ -80,8 +87,11 @@ class TestRetryContractWithMalformedJsonSyntax:
         agent = _ConcreteAgent(name="test", llm_provider=fake)
 
         result = await agent.call_llm_structured(
-            "prompt", schema=_tech_schema(), validate=TechnicalEvaluationResult.model_validate,
-            max_retries=3, timeout_seconds=1.0,
+            "prompt",
+            schema=_tech_schema(),
+            validate=TechnicalEvaluationResult.model_validate,
+            max_retries=3,
+            timeout_seconds=1.0,
         )
         assert result.technical_score == 6.5
         assert len(fake.calls) == 2
@@ -93,8 +103,11 @@ class TestRetryContractWithMalformedJsonSyntax:
 
         with pytest.raises(RuntimeError, match=r"failed after 3 attempt"):
             await agent.call_llm_structured(
-                "prompt", schema=_tech_schema(), validate=TechnicalEvaluationResult.model_validate,
-                max_retries=3, timeout_seconds=1.0,
+                "prompt",
+                schema=_tech_schema(),
+                validate=TechnicalEvaluationResult.model_validate,
+                max_retries=3,
+                timeout_seconds=1.0,
             )
         assert len(fake.calls) == 3  # bounded - no retry storm
 
@@ -105,8 +118,11 @@ class TestRetryContractWithMalformedJsonSyntax:
 
         with pytest.raises(LLMPermanentError):
             await agent.call_llm_structured(
-                "prompt", schema=_tech_schema(), validate=TechnicalEvaluationResult.model_validate,
-                max_retries=3, timeout_seconds=1.0,
+                "prompt",
+                schema=_tech_schema(),
+                validate=TechnicalEvaluationResult.model_validate,
+                max_retries=3,
+                timeout_seconds=1.0,
             )
         assert len(fake.calls) == 1  # never retried
 
@@ -117,8 +133,11 @@ class TestRetryContractWithMalformedJsonSyntax:
 
         with pytest.raises(RuntimeError, match=r"failed after 2 attempt"):
             await agent.call_llm_structured(
-                "prompt", schema=_tech_schema(), validate=TechnicalEvaluationResult.model_validate,
-                max_retries=2, timeout_seconds=0.05,
+                "prompt",
+                schema=_tech_schema(),
+                validate=TechnicalEvaluationResult.model_validate,
+                max_retries=2,
+                timeout_seconds=0.05,
             )
         assert len(fake.calls) == 2
 
@@ -128,8 +147,11 @@ class TestRetryContractWithMalformedJsonSyntax:
         agent = _ConcreteAgent(name="test", llm_provider=fake)
 
         result = await agent.call_llm_structured(
-            "prompt", schema=_tech_schema(), validate=TechnicalEvaluationResult.model_validate,
-            max_retries=3, timeout_seconds=1.0,
+            "prompt",
+            schema=_tech_schema(),
+            validate=TechnicalEvaluationResult.model_validate,
+            max_retries=3,
+            timeout_seconds=1.0,
         )
         assert result.technical_score == 8.0
         assert len(fake.calls) == 1  # no wasted retries on a clean success
@@ -138,6 +160,7 @@ class TestRetryContractWithMalformedJsonSyntax:
 # ---------------------------------------------------------------------------
 # Phase 8: PASS vs FAIL vs ERROR
 # ---------------------------------------------------------------------------
+
 
 class TestPassFailErrorDistinction:
     @pytest.mark.asyncio
@@ -152,11 +175,21 @@ class TestPassFailErrorDistinction:
         output - but the case now asserts something FALSE about that real,
         successfully-produced output. The agent did not crash (no ERROR);
         it just didn't do what was expected (FAIL)."""
-        real_case = next(c for c in load_cases(["jd_analyzer"]) if c.case_id == "jd_normal_rich")
-        wrong_expectation = real_case.model_copy(update={
-            "case_id": "synthetic_wrong_expectation",
-            "checks": [{"metric": "field_equals", "field": "output.title", "value": "This Title Was Never Extracted"}],
-        })
+        real_case = next(
+            c for c in load_cases(["jd_analyzer"]) if c.case_id == "jd_normal_rich"
+        )
+        wrong_expectation = real_case.model_copy(
+            update={
+                "case_id": "synthetic_wrong_expectation",
+                "checks": [
+                    {
+                        "metric": "field_equals",
+                        "field": "output.title",
+                        "value": "This Title Was Never Extracted",
+                    }
+                ],
+            }
+        )
         result = await run_case(wrong_expectation)
         assert result.verdict == Verdict.FAIL
         assert "field_equals" in result.failures
@@ -169,7 +202,9 @@ class TestPassFailErrorDistinction:
         the adapter, which run_case() must classify as ERROR, never FAIL
         or PASS."""
         cases = {c.case_id: c for c in load_cases(["interviewer_evaluate"])}
-        result = await run_case(cases["interviewer_evaluate_malformed_output_errors_explicitly"])
+        result = await run_case(
+            cases["interviewer_evaluate_malformed_output_errors_explicitly"]
+        )
         assert result.verdict == Verdict.ERROR
         assert result.verdict != Verdict.FAIL
         assert result.verdict != Verdict.PASS
@@ -191,7 +226,9 @@ class TestPassFailErrorDistinction:
         that only checks `not result.failures` - verdict is the only
         correct source of truth."""
         cases = {c.case_id: c for c in load_cases(["interviewer_evaluate"])}
-        result = await run_case(cases["interviewer_evaluate_malformed_output_errors_explicitly"])
+        result = await run_case(
+            cases["interviewer_evaluate_malformed_output_errors_explicitly"]
+        )
         assert result.verdict == Verdict.ERROR
         assert result.explanation  # the real cause is recorded, not silently dropped
 
@@ -200,22 +237,40 @@ class TestPassFailErrorDistinction:
 # Phase 9: evidence-grounding regression with deliberately corrupted evidence
 # ---------------------------------------------------------------------------
 
+
 def _real_transcript():
     return InterviewTranscript(
-        interview_id="int_1", candidate_id="cand_real", job_id="job_real",
-        start_time="t0", is_sealed=True,
-        exchanges=[(
-            InterviewQuestion(question_id="q1", question_text="Tell us about your Python experience.", category="technical"),
-            InterviewAnswer(question_id="q1", answer_text="I built an async FastAPI service."),
-        )],
+        interview_id="int_1",
+        candidate_id="cand_real",
+        job_id="job_real",
+        start_time="t0",
+        is_sealed=True,
+        exchanges=[
+            (
+                InterviewQuestion(
+                    question_id="q1",
+                    question_text="Tell us about your Python experience.",
+                    category="technical",
+                ),
+                InterviewAnswer(
+                    question_id="q1", answer_text="I built an async FastAPI service."
+                ),
+            )
+        ],
     )
 
 
 def _real_evidence(**overrides):
     base = dict(
-        evidence_id="ev_1", candidate_id="cand_real", source_type="transcript",
-        question_id="q1", answer_id="q1", text="I built an async FastAPI service.",
-        relevance=0.9, agent="technical_evaluator", explanation="grounded",
+        evidence_id="ev_1",
+        candidate_id="cand_real",
+        source_type="transcript",
+        question_id="q1",
+        answer_id="q1",
+        text="I built an async FastAPI service.",
+        relevance=0.9,
+        agent="technical_evaluator",
+        explanation="grounded",
     )
     base.update(overrides)
     return EvidenceItem(**base)
@@ -224,14 +279,20 @@ def _real_evidence(**overrides):
 class TestEvidenceGroundingRegressionWithCorruptedEvidence:
     def test_genuine_evidence_has_no_violations(self):
         violations = check_evidence_grounding(
-            _real_evidence(), transcript=_real_transcript(), candidate_id="cand_real", job_id="job_real",
+            _real_evidence(),
+            transcript=_real_transcript(),
+            candidate_id="cand_real",
+            job_id="job_real",
         )
         assert violations == []
 
     def test_wrong_question_id_is_a_violation(self):
         corrupted = _real_evidence(question_id="q_does_not_exist")
         violations = check_evidence_grounding(
-            corrupted, transcript=_real_transcript(), candidate_id="cand_real", job_id="job_real",
+            corrupted,
+            transcript=_real_transcript(),
+            candidate_id="cand_real",
+            job_id="job_real",
         )
         assert violations != []
         assert any("does not exist" in v for v in violations)
@@ -239,23 +300,36 @@ class TestEvidenceGroundingRegressionWithCorruptedEvidence:
     def test_wrong_candidate_id_is_a_violation(self):
         corrupted = _real_evidence(candidate_id="cand_someone_else")
         violations = check_evidence_grounding(
-            corrupted, transcript=_real_transcript(), candidate_id="cand_real", job_id="job_real",
+            corrupted,
+            transcript=_real_transcript(),
+            candidate_id="cand_real",
+            job_id="job_real",
         )
         assert violations != []
         assert any("candidate_id mismatch" in v for v in violations)
 
     def test_wrong_job_id_is_a_violation(self):
-        wrong_job_transcript = _real_transcript().model_copy(update={"job_id": "job_other"})
+        wrong_job_transcript = _real_transcript().model_copy(
+            update={"job_id": "job_other"}
+        )
         violations = check_evidence_grounding(
-            _real_evidence(), transcript=wrong_job_transcript, candidate_id="cand_real", job_id="job_real",
+            _real_evidence(),
+            transcript=wrong_job_transcript,
+            candidate_id="cand_real",
+            job_id="job_real",
         )
         assert violations != []
         assert any("job_id" in v for v in violations)
 
     def test_altered_evidence_text_is_a_violation(self):
-        corrupted = _real_evidence(text="I single-handedly rebuilt the entire company's infrastructure.")
+        corrupted = _real_evidence(
+            text="I single-handedly rebuilt the entire company's infrastructure."
+        )
         violations = check_evidence_grounding(
-            corrupted, transcript=_real_transcript(), candidate_id="cand_real", job_id="job_real",
+            corrupted,
+            transcript=_real_transcript(),
+            candidate_id="cand_real",
+            job_id="job_real",
         )
         assert violations != []
         assert any("does not match the real answer" in v for v in violations)
@@ -267,11 +341,18 @@ class TestEvidenceGroundingRegressionWithCorruptedEvidence:
         which is the concrete way this project represents "no such
         answer" (question and answer are always a paired exchange)."""
         no_such_exchange_transcript = InterviewTranscript(
-            interview_id="int_2", candidate_id="cand_real", job_id="job_real",
-            start_time="t0", is_sealed=True, exchanges=[],
+            interview_id="int_2",
+            candidate_id="cand_real",
+            job_id="job_real",
+            start_time="t0",
+            is_sealed=True,
+            exchanges=[],
         )
         violations = check_evidence_grounding(
-            _real_evidence(), transcript=no_such_exchange_transcript, candidate_id="cand_real", job_id="job_real",
+            _real_evidence(),
+            transcript=no_such_exchange_transcript,
+            candidate_id="cand_real",
+            job_id="job_real",
         )
         assert violations != []
 
@@ -285,14 +366,20 @@ class TestEvidenceGroundingRegressionWithCorruptedEvidence:
         # pydantic's, catches this.
         real.text = "   "
         violations = check_evidence_grounding(
-            real, transcript=_real_transcript(), candidate_id="cand_real", job_id="job_real",
+            real,
+            transcript=_real_transcript(),
+            candidate_id="cand_real",
+            job_id="job_real",
         )
         assert any("empty evidence text" in v for v in violations)
 
     def test_multiple_corruptions_all_reported_not_just_the_first(self):
         corrupted = _real_evidence(question_id="q_missing", candidate_id="cand_wrong")
         violations = check_evidence_grounding(
-            corrupted, transcript=_real_transcript(), candidate_id="cand_real", job_id="job_real",
+            corrupted,
+            transcript=_real_transcript(),
+            candidate_id="cand_real",
+            job_id="job_real",
         )
         assert len(violations) >= 2
 

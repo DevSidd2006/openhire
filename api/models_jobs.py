@@ -8,6 +8,7 @@ Unlike `QuestionView`/`EvidenceView` in api/models.py, no narrowing view is
 needed - `JobDescription` has no field a caller shouldn't see (it IS the
 public job posting), so responses nest it directly.
 """
+
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -17,10 +18,10 @@ from repositories.interfaces import JobRecord
 from schemas.job import JobDescription
 from schemas.types import NonEmptyStr
 
-
 # ---------------------------------------------------------------------------
 # POST /jobs
 # ---------------------------------------------------------------------------
+
 
 class CreateJobRequest(BaseModel):
     """Raw job-description text is analyzed via the existing `JDAnalyzerAgent`
@@ -40,7 +41,9 @@ class CreateJobRequest(BaseModel):
     # recruiter posting a real opening. GET /jobs excludes these; only the
     # creating candidate (GET /jobs/practice/mine) and admin see them.
     is_practice: bool = False
-    openings: Optional[int] = Field(default=1, ge=1, description="Number of openings/vacancies")
+    openings: Optional[int] = Field(
+        default=1, ge=1, description="Number of openings/vacancies"
+    )
     # Recruiters enter this separately from the free-form description. Keep
     # that exact value instead of asking the JD model to reconstruct it.
     # NonEmptyStr strips first, so a whitespace-only title is a 422 rather
@@ -59,9 +62,12 @@ class JobResponse(BaseModel):
     @classmethod
     def from_record(cls, record: JobRecord) -> "JobResponse":
         return cls(
-            job_id=record.job_id, job=record.job, is_active=record.is_active,
+            job_id=record.job_id,
+            job=record.job,
+            is_active=record.is_active,
             is_practice=record.is_practice,
-            created_at=record.created_at, updated_at=record.updated_at,
+            created_at=record.created_at,
+            updated_at=record.updated_at,
         )
 
 
@@ -69,18 +75,22 @@ class JobResponse(BaseModel):
 # GET /jobs
 # ---------------------------------------------------------------------------
 
+
 class JobListResponse(BaseModel):
     jobs: List[JobResponse]
     total: int
 
     @classmethod
     def from_records(cls, records: List[JobRecord]) -> "JobListResponse":
-        return cls(jobs=[JobResponse.from_record(r) for r in records], total=len(records))
+        return cls(
+            jobs=[JobResponse.from_record(r) for r in records], total=len(records)
+        )
 
 
 # ---------------------------------------------------------------------------
 # PATCH /jobs/{job_id}
 # ---------------------------------------------------------------------------
+
 
 class UpdateJobRequest(BaseModel):
     """A partial edit of a stored `JobDescription`.

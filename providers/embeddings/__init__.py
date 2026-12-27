@@ -1,9 +1,10 @@
 """
 Embedding provider factory and implementations.
 """
+
 from config.settings import (
-    EMBEDDING_PROVIDER,
     EMBEDDING_MODEL,
+    EMBEDDING_PROVIDER,
     GEMINI_API_KEY,
     NVIDIA_NIM_API_KEY,
     NVIDIA_NIM_BASE_URL,
@@ -25,7 +26,7 @@ def get_embedding_provider() -> EmbeddingProvider:
         return NvidiaNimEmbeddingProvider(
             api_key=NVIDIA_NIM_API_KEY,
             model=EMBEDDING_MODEL or "nvidia/nv-embed-v2",
-            base_url=NVIDIA_NIM_BASE_URL
+            base_url=NVIDIA_NIM_BASE_URL,
         )
     elif EMBEDDING_PROVIDER == "gemini":
         if not GEMINI_API_KEY:

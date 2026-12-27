@@ -1,4 +1,5 @@
 """Test doubles for LLMProvider. Never make real network/API calls."""
+
 import asyncio
 import json
 from typing import Any, Dict, List, Optional
@@ -17,7 +18,9 @@ class ScriptedLLMProvider(LLMProvider):
     logic can be exercised without a real network hang.
     """
 
-    def __init__(self, script: Optional[List[Any]] = None, hang_seconds: Optional[float] = None):
+    def __init__(
+        self, script: Optional[List[Any]] = None, hang_seconds: Optional[float] = None
+    ):
         self.script = list(script) if script else ["Mock response to prompt"]
         self.hang_seconds = hang_seconds
         self.calls: List[str] = []
@@ -40,7 +43,9 @@ class ScriptedLLMProvider(LLMProvider):
             raise item
         return item
 
-    async def generate_structured(self, prompt: str, schema: Dict[str, Any], **kwargs) -> Dict[str, Any]:
+    async def generate_structured(
+        self, prompt: str, schema: Dict[str, Any], **kwargs
+    ) -> Dict[str, Any]:
         text = await self.generate(prompt, **kwargs)
         try:
             return json.loads(text)
@@ -52,7 +57,9 @@ class ScriptedLLMProvider(LLMProvider):
             # retry entirely instead of exercising it, giving a false
             # picture of retry/fallback behavior in tests that use this
             # fake to simulate malformed structured output.
-            raise LLMTransientError(f"Malformed JSON from scripted response: {e}") from e
+            raise LLMTransientError(
+                f"Malformed JSON from scripted response: {e}"
+            ) from e
 
 
 class SpyLLMProvider(LLMProvider):
@@ -71,7 +78,9 @@ class SpyLLMProvider(LLMProvider):
         self.generate_calls.append(prompt)
         return await self.delegate.generate(prompt, **kwargs)
 
-    async def generate_structured(self, prompt: str, schema: Dict[str, Any], **kwargs) -> Dict[str, Any]:
+    async def generate_structured(
+        self, prompt: str, schema: Dict[str, Any], **kwargs
+    ) -> Dict[str, Any]:
         self.generate_structured_calls.append(prompt)
         return await self.delegate.generate_structured(prompt, schema, **kwargs)
 
@@ -89,6 +98,8 @@ class SingleResponseLLMProvider(LLMProvider):
         self.calls.append(prompt)
         return self.response_json
 
-    async def generate_structured(self, prompt: str, schema: Dict[str, Any], **kwargs) -> Dict[str, Any]:
+    async def generate_structured(
+        self, prompt: str, schema: Dict[str, Any], **kwargs
+    ) -> Dict[str, Any]:
         text = await self.generate(prompt, **kwargs)
         return json.loads(text)

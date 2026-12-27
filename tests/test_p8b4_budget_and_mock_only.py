@@ -6,6 +6,7 @@ ScriptedLLMProvider standing in for "some real, injected LLMProvider" (the
 same convention tests/test_evaluation_provider_injection.py uses), never an
 actual network call.
 """
+
 import json
 
 import pytest
@@ -30,13 +31,17 @@ def _case(case_id: str):
 # Phase 6: MOCK_ONLY / PROVIDER_FAILURE_CONTRACT classification
 # ---------------------------------------------------------------------------
 
+
 class TestMockOnlyClassification:
-    @pytest.mark.parametrize("case_id", [
-        "jd_malformed_structured_output",
-        "resume_malformed_llm_output_fallback",
-        "resume_permanent_provider_error_falls_back",
-        "interviewer_evaluate_malformed_output_errors_explicitly",
-    ])
+    @pytest.mark.parametrize(
+        "case_id",
+        [
+            "jd_malformed_structured_output",
+            "resume_malformed_llm_output_fallback",
+            "resume_permanent_provider_error_falls_back",
+            "interviewer_evaluate_malformed_output_errors_explicitly",
+        ],
+    )
     def test_known_provider_failure_cases_are_classified_mock_only(self, case_id):
         assert is_mock_only_case(_case(case_id)) is True
 
@@ -53,31 +58,42 @@ class TestBucketBBusinessLogicClassification:
     (MOCK_ONLY_BUSINESS_LOGIC_CONTRACT), distinct from bucket C
     (MOCK_ONLY_PROVIDER_FAILURE_CONTRACT, simulated provider failures)."""
 
-    @pytest.mark.parametrize("case_id", [
-        "jd_weight_normalization",
-        "integrity_weak_evidence_must_not_become_high_severity",
-        "behav_out_of_range_citation_never_grounded",
-        "tech_out_of_range_citation_never_grounded",
-        "audit_ambiguous_evidence_demoted_to_review",
-        # P8B.5: both gated on MIN_CONFIDENCE_FOR_COVERAGE being cleared by
-        # the MODEL's self-reported confidence, which openai/gpt-oss-20b
-        # calibrates conservatively and stochastically - proven
-        # non-deterministic across 4 identical live runs. Testing the
-        # deterministic threshold logic requires controlled confidence.
-        "interviewer_adaptive_sequence_differs_by_answer_quality",
-        "interviewer_adaptive_termination_sufficient_evidence",
-    ])
+    @pytest.mark.parametrize(
+        "case_id",
+        [
+            "jd_weight_normalization",
+            "integrity_weak_evidence_must_not_become_high_severity",
+            "behav_out_of_range_citation_never_grounded",
+            "tech_out_of_range_citation_never_grounded",
+            "audit_ambiguous_evidence_demoted_to_review",
+            # P8B.5: both gated on MIN_CONFIDENCE_FOR_COVERAGE being cleared by
+            # the MODEL's self-reported confidence, which openai/gpt-oss-20b
+            # calibrates conservatively and stochastically - proven
+            # non-deterministic across 4 identical live runs. Testing the
+            # deterministic threshold logic requires controlled confidence.
+            "interviewer_adaptive_sequence_differs_by_answer_quality",
+            "interviewer_adaptive_termination_sufficient_evidence",
+        ],
+    )
     def test_known_business_logic_cases_are_classified_bucket_b(self, case_id):
         case = _case(case_id)
         assert is_mock_only_case(case) is True
         assert mock_only_skip_reason(case) == "MOCK_ONLY_BUSINESS_LOGIC_CONTRACT"
 
-    @pytest.mark.parametrize("case_id", [
-        "jd_malformed_structured_output",
-        "resume_permanent_provider_error_falls_back",
-    ])
-    def test_bucket_c_cases_still_classify_as_provider_failure_not_business_logic(self, case_id):
-        assert mock_only_skip_reason(_case(case_id)) == "MOCK_ONLY_PROVIDER_FAILURE_CONTRACT"
+    @pytest.mark.parametrize(
+        "case_id",
+        [
+            "jd_malformed_structured_output",
+            "resume_permanent_provider_error_falls_back",
+        ],
+    )
+    def test_bucket_c_cases_still_classify_as_provider_failure_not_business_logic(
+        self, case_id
+    ):
+        assert (
+            mock_only_skip_reason(_case(case_id))
+            == "MOCK_ONLY_PROVIDER_FAILURE_CONTRACT"
+        )
 
     def test_behav_irrelevant_answer_stays_bucket_a_real_llm_behavioral(self):
         """This case looked similar to the bucket-B cases (it also failed
@@ -93,7 +109,9 @@ class TestBucketBBusinessLogicClassification:
     @pytest.mark.asyncio
     async def test_bucket_b_case_under_real_provider_is_skipped_not_sent(self):
         case = _case("jd_weight_normalization")
-        provider = ScriptedLLMProvider(script=[json.dumps({"title": "should never be used"})])
+        provider = ScriptedLLMProvider(
+            script=[json.dumps({"title": "should never be used"})]
+        )
 
         result = await run_case(case, provider=provider)
 
@@ -128,7 +146,9 @@ class TestBucketBBusinessLogicClassification:
         """A real (here: scripted-standing-in-for-real) provider must never
         actually be called for a MOCK_ONLY case."""
         case = _case("jd_malformed_structured_output")
-        provider = ScriptedLLMProvider(script=[json.dumps({"title": "should never be used"})])
+        provider = ScriptedLLMProvider(
+            script=[json.dumps({"title": "should never be used"})]
+        )
 
         result = await run_case(case, provider=provider)
 
@@ -153,6 +173,7 @@ class TestBucketBBusinessLogicClassification:
 # Phase 7/8: call budget
 # ---------------------------------------------------------------------------
 
+
 class TestCallBudget:
     def test_unbounded_budget_never_exhausted(self):
         budget = CallBudget(max_calls=None)
@@ -169,7 +190,9 @@ class TestCallBudget:
     async def test_max_calls_none_is_unbounded_default_behavior_unchanged(self):
         """No --max-calls given -> identical to pre-P8B.4: every case in the
         filter runs, regardless of how many calls it needs."""
-        provider = ScriptedLLMProvider(script=[json.dumps({"title": "T", "competencies": []})])
+        provider = ScriptedLLMProvider(
+            script=[json.dumps({"title": "T", "competencies": []})]
+        )
         results = await run_all(["jd_analyzer"], provider=provider, max_calls=None)
         assert all(r.skip_reason != "BUDGET_EXHAUSTED" for r in results)
 
@@ -179,7 +202,9 @@ class TestCallBudget:
         are excluded from actually calling the provider). A budget of 2
         must attempt at most 2 real calls and mark the rest SKIPPED/
         BUDGET_EXHAUSTED - never silently PASS or FAIL them."""
-        provider = ScriptedLLMProvider(script=[json.dumps({"title": "T", "competencies": []})])
+        provider = ScriptedLLMProvider(
+            script=[json.dumps({"title": "T", "competencies": []})]
+        )
         results = await run_all(["jd_analyzer"], provider=provider, max_calls=2)
 
         assert len(provider.calls) <= 2
@@ -197,7 +222,9 @@ class TestCallBudget:
         """A budget of exactly 1 must permit only 1 real call being made,
         even though the filtered case set has many cases - proves the
         counter is calls-based, not len(cases)-based."""
-        provider = ScriptedLLMProvider(script=[json.dumps({"title": "T", "competencies": []})])
+        provider = ScriptedLLMProvider(
+            script=[json.dumps({"title": "T", "competencies": []})]
+        )
         results = await run_all(["jd_analyzer"], provider=provider, max_calls=1)
 
         assert len(provider.calls) == 1

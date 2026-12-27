@@ -7,13 +7,14 @@ Generates detailed interview reports with:
 - Strengths and areas for improvement
 - Hiring recommendations
 """
-from typing import Any, Dict, List, Optional
+
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
+from typing import Any, Dict, List, Optional
 
-from services.background_scoring import InterviewScoring, AnswerScore
 from agents.interview_mediator import InterviewMediatorAgent
+from services.background_scoring import AnswerScore, InterviewScoring
 from utils.logging import get_logger
 
 logger = get_logger("interview_report")
@@ -21,6 +22,7 @@ logger = get_logger("interview_report")
 
 class RecommendationLevel(str, Enum):
     """Hiring recommendation levels."""
+
     STRONG_YES = "strong_yes"
     YES = "yes"
     MAYBE = "maybe"
@@ -31,6 +33,7 @@ class RecommendationLevel(str, Enum):
 @dataclass
 class CompetencyFeedback:
     """Feedback for a specific competency."""
+
     competency: str
     score: float  # 0-1
     evidence: List[str]
@@ -42,6 +45,7 @@ class CompetencyFeedback:
 @dataclass
 class InterviewReport:
     """Comprehensive interview evaluation report."""
+
     session_id: str
     candidate_name: str
     job_title: str
@@ -78,7 +82,9 @@ class InterviewReport:
             "interview_date": self.interview_date,
             "duration_minutes": self.duration_minutes,
             "overall_score": round(self.overall_score * 100, 1),
-            "competency_scores": {k: round(v * 100, 1) for k, v in self.competency_scores.items()},
+            "competency_scores": {
+                k: round(v * 100, 1) for k, v in self.competency_scores.items()
+            },
             "strengths": self.strengths,
             "areas_for_improvement": self.areas_for_improvement,
             "competency_feedback": [
@@ -154,7 +160,9 @@ class InterviewReportGenerator:
 
         # Generate qualitative feedback
         strengths = await self._generate_strengths(candidate_name, scoring.answers)
-        improvements = await self._generate_improvements(candidate_name, scoring.answers)
+        improvements = await self._generate_improvements(
+            candidate_name, scoring.answers
+        )
         competency_feedback = await self._generate_competency_feedback(
             candidate_name, scoring.answers
         )
@@ -224,11 +232,13 @@ class InterviewReportGenerator:
         improvements = []
 
         if low_scoring_answers:
-            improvements.extend([
-                "Focus more directly on relevant experience",
-                "Provide more specific examples and metrics",
-                "Practice concise and structured communication",
-            ])
+            improvements.extend(
+                [
+                    "Focus more directly on relevant experience",
+                    "Provide more specific examples and metrics",
+                    "Practice concise and structured communication",
+                ]
+            )
 
         return improvements[:3]
 
@@ -244,10 +254,9 @@ class InterviewReportGenerator:
 
         feedback = []
         for competency, comp_answers in competency_groups.items():
-            avg_score = (
-                sum(a.clarity + a.completeness + a.relevance for a in comp_answers)
-                / (len(comp_answers) * 30)
-            )
+            avg_score = sum(
+                a.clarity + a.completeness + a.relevance for a in comp_answers
+            ) / (len(comp_answers) * 30)
 
             comp_feedback = CompetencyFeedback(
                 competency=competency,

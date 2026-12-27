@@ -24,6 +24,7 @@ Every test gets a fresh, empty set of the six tables (see the
 `clean_tables` fixture) so tests never depend on each other's data or on
 run order.
 """
+
 from __future__ import annotations
 
 import os
@@ -79,7 +80,11 @@ from repositories.postgres import (  # noqa: E402
 )
 from schemas.application import ApplicationStatus  # noqa: E402
 from schemas.evaluation import MatchingScore  # noqa: E402
-from schemas.interview import InterviewAnswer, InterviewQuestion, InterviewTranscript  # noqa: E402
+from schemas.interview import (  # noqa: E402
+    InterviewAnswer,
+    InterviewQuestion,
+    InterviewTranscript,
+)
 from schemas.job import Competency, JobDescription  # noqa: E402
 from schemas.live_interview import (  # noqa: E402
     LiveInterviewState,
@@ -87,13 +92,22 @@ from schemas.live_interview import (  # noqa: E402
     LiveTranscriptEvent,
 )
 from schemas.resume import ParsedResume  # noqa: E402
-from tests.rubric_fixtures import approved_rubric  # noqa: E402
 from schemas.scoring import CandidateReport, CandidateScores  # noqa: E402
+from tests.rubric_fixtures import approved_rubric  # noqa: E402
 from utils.interview_session import SessionStatus  # noqa: E402
 
-_SCHEMA_PATH = os.path.join(os.path.dirname(__file__), "..", "repositories", "postgres", "schema.sql")
+_SCHEMA_PATH = os.path.join(
+    os.path.dirname(__file__), "..", "repositories", "postgres", "schema.sql"
+)
 
-_TABLES = ("evaluations", "transcripts", "sessions", "applications", "candidates", "jobs")
+_TABLES = (
+    "evaluations",
+    "transcripts",
+    "sessions",
+    "applications",
+    "candidates",
+    "jobs",
+)
 
 
 @pytest.fixture(scope="module")
@@ -120,21 +134,32 @@ def _job(job_id="job_pg_001"):
         job_id=job_id,
         title="Backend Engineer",
         description="Test role",
-        competencies=[Competency(name="Python", weight=0.5), Competency(name="SQL", weight=0.5)],
+        competencies=[
+            Competency(name="Python", weight=0.5),
+            Competency(name="SQL", weight=0.5),
+        ],
     )
 
 
 def _resume(candidate_id="cand_pg_001"):
-    return ParsedResume(candidate_id=candidate_id, candidate_name="Test Candidate", skills=["Python"])
+    return ParsedResume(
+        candidate_id=candidate_id, candidate_name="Test Candidate", skills=["Python"]
+    )
 
 
-async def _seed_job_and_candidate(pool, job_id="job_pg_001", candidate_id="cand_pg_001"):
+async def _seed_job_and_candidate(
+    pool, job_id="job_pg_001", candidate_id="cand_pg_001"
+):
     job_repo = PostgresJobRepository(pool)
     candidate_repo = PostgresCandidateRepository(pool)
     await job_repo.save(JobRecord(job_id=job_id, job=_job(job_id)))
-    await candidate_repo.save(CandidateRecord(
-        candidate_id=candidate_id, user_id="user_pg_001", resume=_resume(candidate_id)
-    ))
+    await candidate_repo.save(
+        CandidateRecord(
+            candidate_id=candidate_id,
+            user_id="user_pg_001",
+            resume=_resume(candidate_id),
+        )
+    )
 
 
 class TestPostgresJobRepository:
@@ -180,7 +205,10 @@ class TestPostgresCandidateRepository:
         repo = PostgresCandidateRepository(pool)
         await repo.save(
             CandidateRecord(
-                candidate_id="cand_a", user_id="user_a", resume=_resume("cand_a"), used_fallback=True
+                candidate_id="cand_a",
+                user_id="user_a",
+                resume=_resume("cand_a"),
+                used_fallback=True,
             )
         )
         fetched = await repo.get("cand_a")
@@ -190,7 +218,11 @@ class TestPostgresCandidateRepository:
 
     async def test_get_many_ignores_missing_ids(self, pool):
         repo = PostgresCandidateRepository(pool)
-        await repo.save(CandidateRecord(candidate_id="cand_b", user_id="user_b", resume=_resume("cand_b")))
+        await repo.save(
+            CandidateRecord(
+                candidate_id="cand_b", user_id="user_b", resume=_resume("cand_b")
+            )
+        )
         result = await repo.get_many(["cand_b", "does-not-exist"])
         assert {r.candidate_id for r in result} == {"cand_b"}
 
@@ -200,23 +232,34 @@ class TestPostgresApplicationRepository:
         await _seed_job_and_candidate(pool)
         repo = PostgresApplicationRepository(pool)
         await repo.save(
-            Application(application_id="app_1", job_id="job_pg_001", candidate_id="cand_pg_001")
+            Application(
+                application_id="app_1", job_id="job_pg_001", candidate_id="cand_pg_001"
+            )
         )
         with pytest.raises(RepositoryError):
             await repo.save(
-                Application(application_id="app_2", job_id="job_pg_001", candidate_id="cand_pg_001")
+                Application(
+                    application_id="app_2",
+                    job_id="job_pg_001",
+                    candidate_id="cand_pg_001",
+                )
             )
 
     async def test_get_for_job_and_candidate(self, pool):
         await _seed_job_and_candidate(pool)
         repo = PostgresApplicationRepository(pool)
         await repo.save(
-            Application(application_id="app_3", job_id="job_pg_001", candidate_id="cand_pg_001")
+            Application(
+                application_id="app_3", job_id="job_pg_001", candidate_id="cand_pg_001"
+            )
         )
         found = await repo.get_for_job_and_candidate("job_pg_001", "cand_pg_001")
         assert found is not None
         assert found.application_id == "app_3"
-        assert await repo.get_for_job_and_candidate("job_pg_001", "no-such-candidate") is None
+        assert (
+            await repo.get_for_job_and_candidate("job_pg_001", "no-such-candidate")
+            is None
+        )
 
     async def test_matching_score_round_trips(self, pool):
         await _seed_job_and_candidate(pool)
@@ -248,8 +291,12 @@ class TestPostgresApplicationRepository:
         await _seed_job_and_candidate(pool, job_id="job_x", candidate_id="cand_x")
         await _seed_job_and_candidate(pool, job_id="job_y", candidate_id="cand_x")
         repo = PostgresApplicationRepository(pool)
-        await repo.save(Application(application_id="app_5", job_id="job_x", candidate_id="cand_x"))
-        await repo.save(Application(application_id="app_6", job_id="job_y", candidate_id="cand_x"))
+        await repo.save(
+            Application(application_id="app_5", job_id="job_x", candidate_id="cand_x")
+        )
+        await repo.save(
+            Application(application_id="app_6", job_id="job_y", candidate_id="cand_x")
+        )
 
         assert {a.application_id for a in await repo.list_for_candidate("cand_x")} == {
             "app_5",
@@ -328,7 +375,9 @@ class TestPostgresSessionRepository:
         assert fetched.job_description.title == "Backend Engineer"
 
     async def test_save_twice_preserves_created_at(self, pool):
-        await _seed_job_and_candidate(pool, job_id="job_snap2", candidate_id="cand_snap2")
+        await _seed_job_and_candidate(
+            pool, job_id="job_snap2", candidate_id="cand_snap2"
+        )
         repo = PostgresSessionRepository(pool)
         first = await repo.save(
             SessionRecord(
@@ -350,15 +399,25 @@ class TestPostgresSessionRepository:
         assert second.status == SessionStatus.ACTIVE
 
     async def test_list_for_candidate_newest_first(self, pool):
-        await _seed_job_and_candidate(pool, job_id="job_snap3", candidate_id="cand_snap3")
+        await _seed_job_and_candidate(
+            pool, job_id="job_snap3", candidate_id="cand_snap3"
+        )
         repo = PostgresSessionRepository(pool)
         await repo.save(
-            SessionRecord(session_id="sess_3", candidate_id="cand_snap3", job_id="job_snap3",
-                          status=SessionStatus.CREATED)
+            SessionRecord(
+                session_id="sess_3",
+                candidate_id="cand_snap3",
+                job_id="job_snap3",
+                status=SessionStatus.CREATED,
+            )
         )
         await repo.save(
-            SessionRecord(session_id="sess_4", candidate_id="cand_snap3", job_id="job_snap3",
-                          status=SessionStatus.CREATED)
+            SessionRecord(
+                session_id="sess_4",
+                candidate_id="cand_snap3",
+                job_id="job_snap3",
+                status=SessionStatus.CREATED,
+            )
         )
         results = await repo.list_for_candidate("cand_snap3")
         assert [r.created_at for r in results] == sorted(
@@ -366,11 +425,17 @@ class TestPostgresSessionRepository:
         )
 
     async def test_get_many_and_delete(self, pool):
-        await _seed_job_and_candidate(pool, job_id="job_snap4", candidate_id="cand_snap4")
+        await _seed_job_and_candidate(
+            pool, job_id="job_snap4", candidate_id="cand_snap4"
+        )
         repo = PostgresSessionRepository(pool)
         await repo.save(
-            SessionRecord(session_id="sess_5", candidate_id="cand_snap4", job_id="job_snap4",
-                          status=SessionStatus.CREATED)
+            SessionRecord(
+                session_id="sess_5",
+                candidate_id="cand_snap4",
+                job_id="job_snap4",
+                status=SessionStatus.CREATED,
+            )
         )
         found = await repo.get_many(["sess_5", "does-not-exist"])
         assert {r.session_id for r in found} == {"sess_5"}
@@ -384,7 +449,11 @@ class TestPostgresTranscriptRepository:
     def _sealed_transcript(self, interview_id="int_seal_1"):
         exchanges = [
             (
-                InterviewQuestion(question_id="q1", question_text="Tell me about yourself.", category="technical"),
+                InterviewQuestion(
+                    question_id="q1",
+                    question_text="Tell me about yourself.",
+                    category="technical",
+                ),
                 InterviewAnswer(question_id="q1", answer_text="I write Python."),
             )
         ]
@@ -406,8 +475,13 @@ class TestPostgresTranscriptRepository:
     async def test_save_then_get_round_trips_exchanges(self, pool):
         await _seed_job_and_candidate(pool)
         await PostgresSessionRepository(pool).save(
-            SessionRecord(session_id="sess_seal", candidate_id="cand_pg_001", job_id="job_pg_001",
-                          status=SessionStatus.SEALED, interview_id="int_seal_1")
+            SessionRecord(
+                session_id="sess_seal",
+                candidate_id="cand_pg_001",
+                job_id="job_pg_001",
+                status=SessionStatus.SEALED,
+                interview_id="int_seal_1",
+            )
         )
         repo = PostgresTranscriptRepository(pool)
         await repo.save(self._sealed_transcript())
@@ -422,8 +496,13 @@ class TestPostgresTranscriptRepository:
     async def test_get_for_candidate_scoped_by_job(self, pool):
         await _seed_job_and_candidate(pool)
         await PostgresSessionRepository(pool).save(
-            SessionRecord(session_id="sess_seal2", candidate_id="cand_pg_001", job_id="job_pg_001",
-                          status=SessionStatus.SEALED, interview_id="int_seal_2")
+            SessionRecord(
+                session_id="sess_seal2",
+                candidate_id="cand_pg_001",
+                job_id="job_pg_001",
+                status=SessionStatus.SEALED,
+                interview_id="int_seal_2",
+            )
         )
         repo = PostgresTranscriptRepository(pool)
         await repo.save(self._sealed_transcript("int_seal_2"))
@@ -434,11 +513,18 @@ class TestPostgresTranscriptRepository:
 
 
 class TestPostgresEvaluationRepository:
-    async def _seeded_session(self, pool, session_id="sess_eval_1", interview_id="int_eval_1"):
+    async def _seeded_session(
+        self, pool, session_id="sess_eval_1", interview_id="int_eval_1"
+    ):
         await _seed_job_and_candidate(pool)
         await PostgresSessionRepository(pool).save(
-            SessionRecord(session_id=session_id, candidate_id="cand_pg_001", job_id="job_pg_001",
-                          status=SessionStatus.SEALED, interview_id=interview_id)
+            SessionRecord(
+                session_id=session_id,
+                candidate_id="cand_pg_001",
+                job_id="job_pg_001",
+                status=SessionStatus.SEALED,
+                interview_id=interview_id,
+            )
         )
 
     async def test_create_if_absent_for_session_is_idempotent(self, pool):
@@ -446,14 +532,20 @@ class TestPostgresEvaluationRepository:
         repo = PostgresEvaluationRepository(pool)
         first = await repo.create_if_absent_for_session(
             EvaluationJob(
-                evaluation_id="eval_1", session_id="sess_eval_1", interview_id="int_eval_1",
-                candidate_id="cand_pg_001", job_id="job_pg_001",
+                evaluation_id="eval_1",
+                session_id="sess_eval_1",
+                interview_id="int_eval_1",
+                candidate_id="cand_pg_001",
+                job_id="job_pg_001",
             )
         )
         second = await repo.create_if_absent_for_session(
             EvaluationJob(
-                evaluation_id="eval_2", session_id="sess_eval_1", interview_id="int_eval_1",
-                candidate_id="cand_pg_001", job_id="job_pg_001",
+                evaluation_id="eval_2",
+                session_id="sess_eval_1",
+                interview_id="int_eval_1",
+                candidate_id="cand_pg_001",
+                job_id="job_pg_001",
             )
         )
         # The second call's job must be discarded - "existing wins".
@@ -469,17 +561,30 @@ class TestPostgresEvaluationRepository:
             job_id="job_pg_001",
             candidate_name="Test Candidate",
             scores=CandidateScores(
-                score_id="scores_1", candidate_id="cand_pg_001", job_id="job_pg_001",
-                technical_score=8.0, behavioral_score=7.0, job_fit_score=7.5,
-                weighted_final_score=7.5, explanation="solid", confidence=0.9,
+                score_id="scores_1",
+                candidate_id="cand_pg_001",
+                job_id="job_pg_001",
+                technical_score=8.0,
+                behavioral_score=7.0,
+                job_fit_score=7.5,
+                weighted_final_score=7.5,
+                explanation="solid",
+                confidence=0.9,
             ),
-            technical_summary="good", behavioral_summary="good", job_fit_summary="good",
-            recommendation="candidate", explanation="overall good",
+            technical_summary="good",
+            behavioral_summary="good",
+            job_fit_summary="good",
+            recommendation="candidate",
+            explanation="overall good",
         )
         job = EvaluationJob(
-            evaluation_id="eval_3", session_id="sess_eval_2", interview_id="int_eval_2",
-            candidate_id="cand_pg_001", job_id="job_pg_001",
-            status=EvaluationStatus.COMPLETED, result=report,
+            evaluation_id="eval_3",
+            session_id="sess_eval_2",
+            interview_id="int_eval_2",
+            candidate_id="cand_pg_001",
+            job_id="job_pg_001",
+            status=EvaluationStatus.COMPLETED,
+            result=report,
         )
         saved = await repo.save(job)
         assert saved.result.scores.weighted_final_score == 7.5
@@ -492,9 +597,13 @@ class TestPostgresEvaluationRepository:
         await self._seeded_session(pool, "sess_eval_3", "int_eval_3")
         repo = PostgresEvaluationRepository(pool)
         job = EvaluationJob(
-            evaluation_id="eval_4", session_id="sess_eval_3", interview_id="int_eval_3",
-            candidate_id="cand_pg_001", job_id="job_pg_001",
-            status=EvaluationStatus.COMPLETED, result=None,
+            evaluation_id="eval_4",
+            session_id="sess_eval_3",
+            interview_id="int_eval_3",
+            candidate_id="cand_pg_001",
+            job_id="job_pg_001",
+            status=EvaluationStatus.COMPLETED,
+            result=None,
         )
         with pytest.raises(asyncpg.PostgresError):
             await repo.save(job)
@@ -504,8 +613,11 @@ class TestPostgresEvaluationRepository:
         repo = PostgresEvaluationRepository(pool)
         await repo.create_if_absent_for_session(
             EvaluationJob(
-                evaluation_id="eval_5", session_id="sess_eval_4", interview_id="int_eval_4",
-                candidate_id="cand_pg_001", job_id="job_pg_001",
+                evaluation_id="eval_5",
+                session_id="sess_eval_4",
+                interview_id="int_eval_4",
+                candidate_id="cand_pg_001",
+                job_id="job_pg_001",
             )
         )
         result = await repo.get_many_for_sessions(["sess_eval_4", "no-such-session"])

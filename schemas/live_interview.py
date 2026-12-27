@@ -4,6 +4,7 @@ Partial transcript events live in :class:`LiveInterviewState` until the
 session is finished.  Only then are they projected into the existing sealed
 ``InterviewTranscript`` representation.
 """
+
 from __future__ import annotations
 
 from datetime import datetime

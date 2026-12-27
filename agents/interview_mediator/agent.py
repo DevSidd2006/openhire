@@ -9,8 +9,9 @@ Analyzes candidate responses in real-time and generates:
 
 Works with any LLM provider configured (Gemini, Claude, etc.)
 """
-import json
+
 from typing import Any, Dict, Optional
+
 from pydantic import BaseModel
 
 from agents.base import BaseAgent
@@ -19,6 +20,7 @@ from providers import LLMProvider
 
 class ResponseAnalysis(BaseModel):
     """Analysis of candidate response."""
+
     clarity: int  # 1-10
     completeness: int  # 1-10
     relevance: int  # 1-10
@@ -29,6 +31,7 @@ class ResponseAnalysis(BaseModel):
 
 class CoachingGuidance(BaseModel):
     """Real-time guidance for candidate."""
+
     guidance_text: str
     encouragement: bool
     suggestion: Optional[str] = None
@@ -85,10 +88,10 @@ Be specific and actionable. The follow-up should probe deeper into areas of inte
         try:
             response = await self.llm_provider.generate_structured(
                 prompt=prompt,
-                schema=ResponseAnalysis,
+                schema=ResponseAnalysis.model_json_schema(),
                 temperature=0.7,
             )
-            return response
+            return ResponseAnalysis.model_validate(response)
         except Exception as e:
             self.logger.error(f"Error analyzing response: {e}")
             # Return default analysis on error
@@ -119,10 +122,12 @@ Be specific and actionable. The follow-up should probe deeper into areas of inte
         Returns:
             A follow-up question string
         """
-        history_text = "\n".join([
-            f"Q: {q.get('question', '')}\nA: {q.get('answer', '')}"
-            for q in question_history[-3:]  # Last 3 exchanges
-        ])
+        history_text = "\n".join(
+            [
+                f"Q: {q.get('question', '')}\nA: {q.get('answer', '')}"
+                for q in question_history[-3:]  # Last 3 exchanges
+            ]
+        )
 
         prompt = f"""
 Generate an adaptive follow-up interview question based on this conversation history:
@@ -190,10 +195,10 @@ Be supportive and constructive. The candidate is nervous and needs confidence.
         try:
             guidance = await self.llm_provider.generate_structured(
                 prompt=prompt,
-                schema=CoachingGuidance,
+                schema=CoachingGuidance.model_json_schema(),
                 temperature=0.7,
             )
-            return guidance
+            return CoachingGuidance.model_validate(guidance)
         except Exception as e:
             self.logger.error(f"Error generating coaching: {e}")
             return CoachingGuidance(

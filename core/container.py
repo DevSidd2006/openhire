@@ -36,17 +36,18 @@ the backend - no service, no route, no other part of this file - needs to
 know or care which one is in use; both sides satisfy the exact same ABCs
 from repositories/interfaces.py.
 """
+
 from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Callable, Optional
+
 from api.registry import SessionRegistry
 from core.config import AppSettings
 from core.logging import get_logger
 from core.security import AnonymousAuthProvider, AuthProvider, JWTAuthProvider
 from repositories.interfaces import (
-    RubricRepository,
     ApplicationRepository,
     AuditLogRepository,
     BugReportRepository,
@@ -54,6 +55,7 @@ from repositories.interfaces import (
     EvaluationRepository,
     JobRepository,
     LLMCredentialRepository,
+    RubricRepository,
     SessionRepository,
     TranscriptRepository,
     UserRepository,
@@ -64,11 +66,12 @@ if TYPE_CHECKING:  # pragma: no cover - import-time only, never at runtime
     # not require asyncpg to be installed unless a database is actually
     # configured - see build_default_container below.
     from repositories.postgres import PostgresConnectionPool
+
 from services.auth_service import AuthService
 from services.background_scoring import BackgroundScoringService
 from services.evaluation_dispatcher import EvaluationDispatcher
-from services.oauth_ticket_store import OAuthTicketStore
 from services.interview_report import InterviewReportGenerator
+from services.oauth_ticket_store import OAuthTicketStore
 
 logger = get_logger("core.container")
 
@@ -126,8 +129,12 @@ class ServiceContainer:
     # session initialized through the scoring API. Previously each route
     # module built its own private singleton, which made `/reports/generate`
     # return "session not found" for every session.
-    scoring_service: BackgroundScoringService = field(default_factory=BackgroundScoringService)
-    report_generator: InterviewReportGenerator = field(default_factory=InterviewReportGenerator)
+    scoring_service: BackgroundScoringService = field(
+        default_factory=BackgroundScoringService
+    )
+    report_generator: InterviewReportGenerator = field(
+        default_factory=InterviewReportGenerator
+    )
 
     # True while any repository above is one of the temporary in-process
     # stubs. Surfaced on /health and warned about at startup - see
@@ -177,9 +184,7 @@ class ServiceContainer:
         every request so replacing ``app.state.gemini_live_token_factory``
         takes effect without rebuilding the container.
         """
-        return getattr(
-            getattr(app, "state", None), "gemini_live_token_factory", None
-        )
+        return getattr(getattr(app, "state", None), "gemini_live_token_factory", None)
 
     def jd_analyzer_factory_for(self, app) -> Optional[Callable]:
         """Chunk 2: the same kind of pure wiring seam as
@@ -274,13 +279,13 @@ def build_default_container(settings: AppSettings) -> ServiceContainer:
             POSTGRES_BACKEND_NAME,
             PostgresApplicationRepository,
             PostgresAuditLogRepository,
-            PostgresRubricRepository,
             PostgresBugReportRepository,
             PostgresCandidateRepository,
             PostgresConnectionPool,
             PostgresEvaluationRepository,
             PostgresJobRepository,
             PostgresLLMCredentialRepository,
+            PostgresRubricRepository,
             PostgresSessionRepository,
             PostgresTranscriptRepository,
             PostgresUserRepository,
@@ -317,12 +322,12 @@ def build_default_container(settings: AppSettings) -> ServiceContainer:
         EPHEMERAL_BACKEND_NAME,
         InMemoryApplicationRepository,
         InMemoryAuditLogRepository,
-        InMemoryRubricRepository,
         InMemoryBugReportRepository,
         InMemoryCandidateRepository,
         InMemoryEvaluationRepository,
         InMemoryJobRepository,
         InMemoryLLMCredentialRepository,
+        InMemoryRubricRepository,
         InMemorySessionRepository,
         InMemoryTranscriptRepository,
         InMemoryUserRepository,

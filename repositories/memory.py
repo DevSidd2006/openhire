@@ -32,15 +32,14 @@ the startup banner logs a warning naming this module, and `/health` reports
 `"persistence": "ephemeral"`. A stub this consequential should never be
 possible to run in production without noticing.
 """
+
 from __future__ import annotations
-from schemas.rubric import JobRubric, RubricStatus
 
 import asyncio
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
 from repositories.interfaces import (
-    RubricRepository,
     Application,
     ApplicationRepository,
     AuditLogRecord,
@@ -49,7 +48,6 @@ from repositories.interfaces import (
     BugReportRepository,
     CandidateRecord,
     CandidateRepository,
-    CredentialStatus,
     EvaluationJob,
     EvaluationRepository,
     JobRecord,
@@ -57,6 +55,7 @@ from repositories.interfaces import (
     LLMCredentialRecord,
     LLMCredentialRepository,
     RepositoryError,
+    RubricRepository,
     SessionRecord,
     SessionRepository,
     TranscriptRepository,
@@ -64,6 +63,7 @@ from repositories.interfaces import (
     UserRepository,
 )
 from schemas.interview import InterviewTranscript
+from schemas.rubric import JobRubric, RubricStatus
 
 # Named so it can be asserted on and logged, rather than described in prose
 # that drifts away from the code.
@@ -101,7 +101,10 @@ class InMemorySessionRepository(SessionRepository):
             created_at = existing.created_at if existing else record.created_at
             stored = record.model_copy(
                 deep=True,
-                update={"created_at": created_at, "updated_at": datetime.now(timezone.utc)},
+                update={
+                    "created_at": created_at,
+                    "updated_at": datetime.now(timezone.utc),
+                },
             )
             self._records[record.session_id] = stored
             return stored.model_copy(deep=True)
@@ -115,7 +118,8 @@ class InMemorySessionRepository(SessionRepository):
         async with self._lock:
             matches = [
                 r.model_copy(deep=True)
-                for r in self._records.values() if r.candidate_id == candidate_id
+                for r in self._records.values()
+                if r.candidate_id == candidate_id
             ]
         return sorted(matches, key=lambda r: r.created_at, reverse=True)
 
@@ -128,7 +132,8 @@ class InMemorySessionRepository(SessionRepository):
         async with self._lock:
             matches = [
                 r.model_copy(deep=True)
-                for sid, r in self._records.items() if sid in wanted
+                for sid, r in self._records.items()
+                if sid in wanted
             ]
         return matches
 
@@ -154,7 +159,9 @@ class InMemoryTranscriptRepository(TranscriptRepository):
             # retroactively change what was "persisted" - a real database
             # would serialise at this point, and the stub must not be more
             # permissive than the thing it stands in for.
-            self._transcripts[transcript.interview_id] = transcript.model_copy(deep=True)
+            self._transcripts[transcript.interview_id] = transcript.model_copy(
+                deep=True
+            )
 
     async def get(self, interview_id: str) -> Optional[InterviewTranscript]:
         async with self._lock:
@@ -186,7 +193,10 @@ class InMemoryJobRepository(JobRepository):
             created_at = existing.created_at if existing else record.created_at
             stored = record.model_copy(
                 deep=True,
-                update={"created_at": created_at, "updated_at": datetime.now(timezone.utc)},
+                update={
+                    "created_at": created_at,
+                    "updated_at": datetime.now(timezone.utc),
+                },
             )
             self._jobs[record.job_id] = stored
             return stored.model_copy(deep=True)
@@ -200,7 +210,8 @@ class InMemoryJobRepository(JobRepository):
         async with self._lock:
             matches = [
                 r.model_copy(deep=True)
-                for r in self._jobs.values() if include_archived or r.is_active
+                for r in self._jobs.values()
+                if include_archived or r.is_active
             ]
         return sorted(matches, key=lambda r: r.created_at, reverse=True)
 
@@ -242,7 +253,10 @@ class InMemoryCandidateRepository(CandidateRepository):
             created_at = existing.created_at if existing else record.created_at
             stored = record.model_copy(
                 deep=True,
-                update={"created_at": created_at, "updated_at": datetime.now(timezone.utc)},
+                update={
+                    "created_at": created_at,
+                    "updated_at": datetime.now(timezone.utc),
+                },
             )
             self._candidates[record.candidate_id] = stored
             return stored.model_copy(deep=True)
@@ -252,22 +266,30 @@ class InMemoryCandidateRepository(CandidateRepository):
             stored = self._candidates.get(candidate_id)
         return stored.model_copy(deep=True) if stored is not None else None
 
-    async def list_candidates(self, *, include_hidden: bool = False) -> List[CandidateRecord]:
+    async def list_candidates(
+        self, *, include_hidden: bool = False
+    ) -> List[CandidateRecord]:
         async with self._lock:
             matches = [
                 c.model_copy(deep=True)
-                for c in self._candidates.values() if include_hidden or not c.is_hidden
+                for c in self._candidates.values()
+                if include_hidden or not c.is_hidden
             ]
         return sorted(matches, key=lambda r: r.created_at, reverse=True)
 
-    async def set_hidden(self, candidate_id: str, is_hidden: bool) -> Optional[CandidateRecord]:
+    async def set_hidden(
+        self, candidate_id: str, is_hidden: bool
+    ) -> Optional[CandidateRecord]:
         async with self._lock:
             existing = self._candidates.get(candidate_id)
             if existing is None:
                 return None
             updated = existing.model_copy(
                 deep=True,
-                update={"is_hidden": is_hidden, "updated_at": datetime.now(timezone.utc)},
+                update={
+                    "is_hidden": is_hidden,
+                    "updated_at": datetime.now(timezone.utc),
+                },
             )
             self._candidates[candidate_id] = updated
             return updated.model_copy(deep=True)
@@ -277,14 +299,16 @@ class InMemoryCandidateRepository(CandidateRepository):
         async with self._lock:
             return [
                 c.model_copy(deep=True)
-                for cid, c in self._candidates.items() if cid in wanted
+                for cid, c in self._candidates.items()
+                if cid in wanted
             ]
 
     async def list_for_user(self, user_id: str) -> List[CandidateRecord]:
         async with self._lock:
             candidates = [
                 c.model_copy(deep=True)
-                for c in self._candidates.values() if c.user_id == user_id
+                for c in self._candidates.values()
+                if c.user_id == user_id
             ]
         return sorted(candidates, key=lambda r: r.created_at, reverse=True)
 
@@ -314,7 +338,10 @@ class InMemoryApplicationRepository(ApplicationRepository):
     ) -> Optional[Application]:
         async with self._lock:
             for application in self._applications.values():
-                if application.job_id == job_id and application.candidate_id == candidate_id:
+                if (
+                    application.job_id == job_id
+                    and application.candidate_id == candidate_id
+                ):
                     return application.model_copy(deep=True)
         return None
 
@@ -336,7 +363,8 @@ class InMemoryApplicationRepository(ApplicationRepository):
             matches = [
                 a.model_copy(deep=True)
                 for a in self._applications.values()
-                if a.candidate_id == candidate_id and (include_hidden or not a.is_hidden)
+                if a.candidate_id == candidate_id
+                and (include_hidden or not a.is_hidden)
             ]
         return sorted(matches, key=lambda a: a.created_at, reverse=True)
 
@@ -344,18 +372,24 @@ class InMemoryApplicationRepository(ApplicationRepository):
         async with self._lock:
             matches = [
                 a.model_copy(deep=True)
-                for a in self._applications.values() if include_hidden or not a.is_hidden
+                for a in self._applications.values()
+                if include_hidden or not a.is_hidden
             ]
         return sorted(matches, key=lambda a: a.created_at, reverse=True)
 
-    async def set_hidden(self, application_id: str, is_hidden: bool) -> Optional[Application]:
+    async def set_hidden(
+        self, application_id: str, is_hidden: bool
+    ) -> Optional[Application]:
         async with self._lock:
             existing = self._applications.get(application_id)
             if existing is None:
                 return None
             updated = existing.model_copy(
                 deep=True,
-                update={"is_hidden": is_hidden, "updated_at": datetime.now(timezone.utc)},
+                update={
+                    "is_hidden": is_hidden,
+                    "updated_at": datetime.now(timezone.utc),
+                },
             )
             self._applications[application_id] = updated
             return updated.model_copy(deep=True)
@@ -385,7 +419,10 @@ class InMemoryEvaluationRepository(EvaluationRepository):
             created_at = existing.created_at if existing else job.created_at
             stored = job.model_copy(
                 deep=True,
-                update={"created_at": created_at, "updated_at": datetime.now(timezone.utc)},
+                update={
+                    "created_at": created_at,
+                    "updated_at": datetime.now(timezone.utc),
+                },
             )
             self._jobs[job.evaluation_id] = stored
             self._by_session[job.session_id] = job.evaluation_id
@@ -414,7 +451,9 @@ class InMemoryEvaluationRepository(EvaluationRepository):
             self._by_session[job.session_id] = job.evaluation_id
             return stored.model_copy(deep=True)
 
-    async def get_many_for_sessions(self, session_ids: List[str]) -> Dict[str, EvaluationJob]:
+    async def get_many_for_sessions(
+        self, session_ids: List[str]
+    ) -> Dict[str, EvaluationJob]:
         wanted = set(session_ids)
         async with self._lock:
             result = {}
@@ -498,8 +537,10 @@ class InMemoryUserRepository(UserRepository):
         if query:
             needle = query.lower()
             matches = [
-                u for u in matches
-                if needle in u.email.lower() or (u.full_name and needle in u.full_name.lower())
+                u
+                for u in matches
+                if needle in u.email.lower()
+                or (u.full_name and needle in u.full_name.lower())
             ]
         return sorted(matches, key=lambda u: u.created_at, reverse=True)
 
@@ -561,7 +602,8 @@ class InMemoryRubricRepository(RubricRepository):
         return sorted(
             (
                 r.model_copy(deep=True)
-                for r in self._rubrics.values() if r.job_id == job_id
+                for r in self._rubrics.values()
+                if r.job_id == job_id
             ),
             key=lambda r: r.version,
         )
@@ -578,7 +620,9 @@ class InMemoryRubricRepository(RubricRepository):
                     deep=True, update={"status": RubricStatus.SUPERSEDED}
                 )
 
-        approved = rubric.model_copy(deep=True, update={"status": RubricStatus.APPROVED})
+        approved = rubric.model_copy(
+            deep=True, update={"status": RubricStatus.APPROVED}
+        )
         self._rubrics[rubric_id] = approved
         return approved.model_copy(deep=True)
 
@@ -596,7 +640,10 @@ class InMemoryBugReportRepository(BugReportRepository):
             created_at = existing.created_at if existing else record.created_at
             stored = record.model_copy(
                 deep=True,
-                update={"created_at": created_at, "updated_at": datetime.now(timezone.utc)},
+                update={
+                    "created_at": created_at,
+                    "updated_at": datetime.now(timezone.utc),
+                },
             )
             self._reports[record.bug_id] = stored
             return stored.model_copy(deep=True)
@@ -625,7 +672,10 @@ class InMemoryLLMCredentialRepository(LLMCredentialRepository):
             created_at = existing.created_at if existing else record.created_at
             stored = record.model_copy(
                 deep=True,
-                update={"created_at": created_at, "updated_at": datetime.now(timezone.utc)},
+                update={
+                    "created_at": created_at,
+                    "updated_at": datetime.now(timezone.utc),
+                },
             )
             self._credentials[record.user_id] = stored
             return stored.model_copy(deep=True)

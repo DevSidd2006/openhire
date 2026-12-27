@@ -4,6 +4,7 @@ Only short-lived, one-use auth tokens leave the backend. The permanent Gemini
 API key is resolved into a local variable, used to mint the token, and never
 stored, logged, or returned.
 """
+
 from __future__ import annotations
 
 import json
@@ -11,7 +12,7 @@ import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Callable, Protocol
+from typing import Protocol
 from uuid import uuid4
 
 import jwt
@@ -22,14 +23,15 @@ from core.errors import ConfigurationError, UnauthorizedError
 from repositories.interfaces import SessionRecord
 from services.llm_credential_service import LLMCredentialService
 
-
 GEMINI_LIVE_WEBSOCKET_URL = (
     "wss://generativelanguage.googleapis.com/ws/"
     "google.ai.generativelanguage.v1beta.GenerativeService."
     "BidiGenerateContentConstrained"
 )
 CONTROL_TOKEN_AUDIENCE = "openhire-live-control"
-_PROMPT_PATH = Path(__file__).resolve().parent.parent / "prompts" / "gemini_live_interviewer.md"
+_PROMPT_PATH = (
+    Path(__file__).resolve().parent.parent / "prompts" / "gemini_live_interviewer.md"
+)
 
 
 class _ClientFactory(Protocol):
@@ -210,7 +212,10 @@ class GeminiLiveTokenService:
             raise ConfigurationError(
                 "Realtime credentials require a Gemini Live interview session."
             )
-        if session_record.job_description is None or session_record.parsed_resume is None:
+        if (
+            session_record.job_description is None
+            or session_record.parsed_resume is None
+        ):
             raise ConfigurationError(
                 "Realtime interview context is incomplete.",
                 internal_detail=f"Live session {session_record.session_id!r} lacks job or resume context",
@@ -313,15 +318,21 @@ class GeminiLiveTokenService:
                 options={"require": ["aud", "sid", "sub", "iat", "exp", "jti"]},
             )
         except jwt.InvalidTokenError as exc:
-            raise UnauthorizedError("The realtime control token is invalid or expired.") from exc
+            raise UnauthorizedError(
+                "The realtime control token is invalid or expired."
+            ) from exc
         if claims.get("sid") != session_id:
-            raise UnauthorizedError("The realtime control token does not match this session.")
+            raise UnauthorizedError(
+                "The realtime control token does not match this session."
+            )
         subject = claims.get("sub")
         if not isinstance(subject, str) or not subject:
             raise UnauthorizedError("The realtime control token has no valid subject.")
         return subject
 
-    def _render_instruction(self, session_record: SessionRecord, *, now: datetime) -> str:
+    def _render_instruction(
+        self, session_record: SessionRecord, *, now: datetime
+    ) -> str:
         live_state = session_record.live_state
         assert live_state is not None
         assert session_record.job_description is not None

@@ -33,6 +33,7 @@ structural requirements (_normalize_for_strict). Adding
 contract - it tightens it, and Pydantic re-validates everything afterwards
 in BaseAgent.call_llm_structured either way.
 """
+
 # The one schema shape Groq's strict mode genuinely cannot express is an
 # OPEN-ENDED MAP - e.g. Dict[str, CompetencyJudgment] in
 # TechnicalEvaluationResult / BehavioralEvaluationResult, whose competency
@@ -51,7 +52,7 @@ import copy
 import json
 from typing import Any, Dict, Tuple
 
-from providers.base import LLMProvider, LLMPermanentError, LLMTransientError
+from providers.base import LLMPermanentError, LLMProvider, LLMTransientError
 
 # Groq surfaces "the model failed to produce JSON satisfying the schema" as
 # an HTTP 400 with this code (also used when the response is cut off by
@@ -75,6 +76,7 @@ class GroqProvider(LLMProvider):
         # (same pattern as OpenAIProvider/GeminiProvider).
         try:
             from groq import AsyncGroq
+
             self.client = AsyncGroq(api_key=api_key)
         except ImportError:
             raise ImportError(
@@ -94,12 +96,15 @@ class GroqProvider(LLMProvider):
         except ImportError:
             return LLMPermanentError(str(e))
 
-        if isinstance(e, (
-            groq.RateLimitError,
-            groq.APITimeoutError,
-            groq.APIConnectionError,
-            groq.InternalServerError,
-        )):
+        if isinstance(
+            e,
+            (
+                groq.RateLimitError,
+                groq.APITimeoutError,
+                groq.APIConnectionError,
+                groq.InternalServerError,
+            ),
+        ):
             return LLMTransientError(str(e))
 
         if isinstance(e, groq.APIStatusError):

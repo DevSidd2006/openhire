@@ -48,7 +48,7 @@ jobs:
       - name: Lint with flake8
         run: |
           flake8 . --count --select=E9,F63,F7,F82 --show-source --statistics
-          flake8 . --count --max-complexity=10 --max-line-length=127 --statistics
+          flake8 . --count --statistics
 
       - name: Run tests with pytest
         run: |
@@ -96,8 +96,9 @@ jobs:
       - name: Check import ordering with isort
         run: isort --check-only .
 
-      - name: Run pylint
-        run: pylint agents providers schemas utils
+      # Black/isort/Flake8 own style; Pylint checks runtime errors independently.
+      - name: Check for errors with pylint
+        run: pylint --errors-only agents providers schemas utils
 
       - name: Type checking with mypy
         run: mypy agents providers schemas utils --ignore-missing-imports

@@ -1,6 +1,7 @@
 """
 Local embedding provider using sentence-transformers.
 """
+
 from providers.base import EmbeddingProvider
 
 
@@ -11,6 +12,7 @@ class LocalEmbeddingProvider(EmbeddingProvider):
         self.model_name = model_name
         try:
             from sentence_transformers import SentenceTransformer
+
             self.model = SentenceTransformer(model_name)
         except ImportError:
             raise ImportError(

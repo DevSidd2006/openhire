@@ -20,6 +20,7 @@ Replacing the stubs later is a two-line change in `core/container.py`; no
 service, route, or domain module needs to change, because none of them
 import from `repositories.memory`.
 """
+
 from repositories.interfaces import (
     RepositoryError,
     SessionRecord,

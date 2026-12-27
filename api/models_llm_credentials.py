@@ -2,6 +2,7 @@
 LLMCredentialRecord the way api/models_bugs.py nests BugReportRecord: that
 record carries `encrypted_key`, which must never appear in a response.
 """
+
 from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -46,7 +47,9 @@ class LLMCredentialResponse(BaseModel):
             key_hint=record.key_hint,
             status=record.status,
             last_error=record.last_error,
-            last_error_at=record.last_error_at.isoformat() if record.last_error_at else None,
+            last_error_at=(
+                record.last_error_at.isoformat() if record.last_error_at else None
+            ),
         )
 
 

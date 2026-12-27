@@ -18,13 +18,13 @@ dependencies in its signature and makes them overridable per-test.
 The routes, their methods, their request bodies and their response shapes
 are all unchanged.
 """
+
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Request
 
 from api.errors import InvalidRequestError
 from api.exceptions import SessionNotFoundError
-from core.errors import ConflictError, NotFoundError
 from api.models import (
     CreateSessionRequest,
     CreateSessionResponse,
@@ -42,6 +42,7 @@ from core.dependencies import (
     get_evaluation_service,
     get_interview_service,
 )
+from core.errors import ConflictError, NotFoundError
 from core.security import Principal, get_principal, require_authenticated
 from repositories.interfaces import EvaluationJob, EvaluationStatus
 from schemas.application import ApplicationStatus
@@ -55,7 +56,10 @@ router = APIRouter(prefix="/sessions", tags=["interview"])
 
 
 async def _trigger_evaluation_if_ready(
-    evaluations: EvaluationService, *, session_id: str, status: SessionStatus,
+    evaluations: EvaluationService,
+    *,
+    session_id: str,
+    status: SessionStatus,
     transcript_persisted: Optional[bool],
 ) -> Optional[EvaluationJob]:
     """Chunk 4's interview-completion integration point (Step 12).
@@ -82,8 +86,12 @@ async def _trigger_evaluation_if_ready(
 
 
 async def _enforce_session_ownership(
-    session_id: str, candidate_id: str, principal: Principal, *,
-    service: InterviewService, candidate_service: CandidateService,
+    session_id: str,
+    candidate_id: str,
+    principal: Principal,
+    *,
+    service: InterviewService,
+    candidate_service: CandidateService,
     allow_recruiter: bool = True,
     allow_public_capability: bool = False,
 ) -> None:
@@ -155,11 +163,16 @@ async def create_session(
     if payload.job_description.job_id != payload.job_id:
         raise InvalidRequestError("job_id does not match job_description.job_id")
     if payload.parsed_resume.candidate_id != payload.candidate_id:
-        raise InvalidRequestError("candidate_id does not match parsed_resume.candidate_id")
+        raise InvalidRequestError(
+            "candidate_id does not match parsed_resume.candidate_id"
+        )
 
     if payload.application_id is not None:
         application = await applications.get_application(payload.application_id)
-        if application.job_id != payload.job_id or application.candidate_id != payload.candidate_id:
+        if (
+            application.job_id != payload.job_id
+            or application.candidate_id != payload.candidate_id
+        ):
             raise InvalidRequestError(
                 "application_id does not match job_id/candidate_id"
             )
@@ -187,16 +200,24 @@ async def create_session(
         # dead (FAILED), this call is treated as a retry of the SAME
         # request and returns the existing session unchanged, making no new
         # LLM call and clobbering nothing.
-        if application.status == ApplicationStatus.INTERVIEW_LINKED and application.session_id is not None:
+        if (
+            application.status == ApplicationStatus.INTERVIEW_LINKED
+            and application.session_id is not None
+        ):
             try:
                 existing_runner = await service.get_runner(application.session_id)
             except SessionNotFoundError:
                 existing_runner = None
-            if existing_runner is not None and existing_runner.status != SessionStatus.FAILED:
+            if (
+                existing_runner is not None
+                and existing_runner.status != SessionStatus.FAILED
+            ):
                 return CreateSessionResponse(
                     session_id=application.session_id,
                     status=existing_runner.status,
-                    current_question=QuestionView.from_domain(existing_runner.get_current_question()),
+                    current_question=QuestionView.from_domain(
+                        existing_runner.get_current_question()
+                    ),
                     application_id=payload.application_id,
                 )
 
@@ -251,15 +272,22 @@ async def get_session_state(
     runner = await service.get_runner(session_id)
     request.state.runner = runner
     await _enforce_session_ownership(
-        session_id, runner.candidate_id, principal,
-        service=service, candidate_service=candidate_service,
+        session_id,
+        runner.candidate_id,
+        principal,
+        service=service,
+        candidate_service=candidate_service,
         allow_public_capability=True,
     )
     state = runner.get_state()
 
-    transcript_persisted = await service.retry_transcript_persistence(session_id, runner)
+    transcript_persisted = await service.retry_transcript_persistence(
+        session_id, runner
+    )
     evaluation_job = await _trigger_evaluation_if_ready(
-        evaluations, session_id=session_id, status=runner.status,
+        evaluations,
+        session_id=session_id,
+        status=runner.status,
         transcript_persisted=transcript_persisted,
     )
 
@@ -304,8 +332,12 @@ async def submit_answer(
     runner = await service.get_runner(session_id)
     request.state.runner = runner
     await _enforce_session_ownership(
-        session_id, runner.candidate_id, principal,
-        service=service, candidate_service=candidate_service, allow_recruiter=False,
+        session_id,
+        runner.candidate_id,
+        principal,
+        service=service,
+        candidate_service=candidate_service,
+        allow_recruiter=False,
         allow_public_capability=True,
     )
 
@@ -315,10 +347,14 @@ async def submit_answer(
     # `runner` is the same object submit_answer() just advanced, so this
     # reflects the outcome of the persistence attempt this call just made -
     # never a stale or optimistic value (see services/interview_service.py).
-    response.transcript_persisted = await service.get_transcript_persistence_status(runner)
+    response.transcript_persisted = await service.get_transcript_persistence_status(
+        runner
+    )
 
     evaluation_job = await _trigger_evaluation_if_ready(
-        evaluations, session_id=session_id, status=result.session_status,
+        evaluations,
+        session_id=session_id,
+        status=result.session_status,
         transcript_persisted=response.transcript_persisted,
     )
     if evaluation_job is not None:
@@ -350,8 +386,12 @@ async def finish_session(
     runner = await service.get_runner(session_id)
     request.state.runner = runner
     await _enforce_session_ownership(
-        session_id, runner.candidate_id, principal,
-        service=service, candidate_service=candidate_service, allow_recruiter=False,
+        session_id,
+        runner.candidate_id,
+        principal,
+        service=service,
+        candidate_service=candidate_service,
+        allow_recruiter=False,
         allow_public_capability=True,
     )
 
@@ -359,7 +399,9 @@ async def finish_session(
 
     transcript_persisted = await service.get_transcript_persistence_status(runner)
     evaluation_job = await _trigger_evaluation_if_ready(
-        evaluations, session_id=session_id, status=runner.status,
+        evaluations,
+        session_id=session_id,
+        status=runner.status,
         transcript_persisted=transcript_persisted,
     )
 
@@ -401,10 +443,15 @@ async def get_session_evaluation(
     Recruiters may read any session's evaluation; a candidate may only read
     their own.
     """
-    runner = await service.get_runner(session_id)  # 404s if the session itself is unknown
+    runner = await service.get_runner(
+        session_id
+    )  # 404s if the session itself is unknown
     await _enforce_session_ownership(
-        session_id, runner.candidate_id, principal,
-        service=service, candidate_service=candidate_service,
+        session_id,
+        runner.candidate_id,
+        principal,
+        service=service,
+        candidate_service=candidate_service,
         allow_public_capability=True,
     )
     evaluation_job = await evaluations.get_evaluation_for_session(session_id)
@@ -429,8 +476,11 @@ async def get_evaluation_report(
     """
     runner = await service.get_runner(session_id)  # 404s if session unknown
     await _enforce_session_ownership(
-        session_id, runner.candidate_id, principal,
-        service=service, candidate_service=candidate_service,
+        session_id,
+        runner.candidate_id,
+        principal,
+        service=service,
+        candidate_service=candidate_service,
         allow_public_capability=True,
     )
     evaluation_job = await evaluations.get_evaluation_for_session(session_id)

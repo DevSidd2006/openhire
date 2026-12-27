@@ -24,6 +24,7 @@ With --retry-evaluation, also finds the application's most recent FAILED
 evaluation job (if any) for its session and retries it immediately after
 the backfill, so a real report is produced in the same run.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -41,7 +42,10 @@ async def backfill(application_id: str, *, retry_evaluation: bool) -> None:
     try:
         application = await container.application_repository.get(application_id)
         if application is None:
-            print(f"No application found for application_id={application_id!r}.", file=sys.stderr)
+            print(
+                f"No application found for application_id={application_id!r}.",
+                file=sys.stderr,
+            )
             sys.exit(1)
 
         if application.matching_score is not None:
@@ -50,7 +54,9 @@ async def backfill(application_id: str, *, retry_evaluation: bool) -> None:
                 f"(rubric_version={application.matching_score.rubric_version!r}); nothing to backfill."
             )
         else:
-            rubric = await container.rubric_repository.get_approved_for_job(application.job_id)
+            rubric = await container.rubric_repository.get_approved_for_job(
+                application.job_id
+            )
             if rubric is None:
                 print(
                     f"No approved rubric for job_id={application.job_id!r} - "
@@ -59,7 +65,9 @@ async def backfill(application_id: str, *, retry_evaluation: bool) -> None:
                 )
                 sys.exit(1)
 
-            candidate = await container.candidate_repository.get(application.candidate_id)
+            candidate = await container.candidate_repository.get(
+                application.candidate_id
+            )
             if candidate is None or candidate.resume is None:
                 print(
                     f"No parsed resume on record for candidate_id={application.candidate_id!r} - "
@@ -71,7 +79,9 @@ async def backfill(application_id: str, *, retry_evaluation: bool) -> None:
             matching_service = MatchingService(
                 resume_matcher_factory=container.resume_matcher_factory_for(None),
             )
-            matching_score = await matching_service.compute_match(rubric, candidate.resume)
+            matching_score = await matching_service.compute_match(
+                rubric, candidate.resume
+            )
             updated = application.model_copy(update={"matching_score": matching_score})
             application = await container.application_repository.save(updated)
             print(
@@ -93,10 +103,15 @@ async def backfill(application_id: str, *, retry_evaluation: bool) -> None:
             agent_factories=container.evaluation_agent_factories_for(None),
         )
         if application.session_id is None:
-            print("Application has no linked session_id; nothing to retry.", file=sys.stderr)
+            print(
+                "Application has no linked session_id; nothing to retry.",
+                file=sys.stderr,
+            )
             return
 
-        evaluation_job = await evaluation_service.get_evaluation_for_session(application.session_id)
+        evaluation_job = await evaluation_service.get_evaluation_for_session(
+            application.session_id
+        )
         if evaluation_job is None:
             print(
                 f"No evaluation job exists yet for session_id={application.session_id!r} - "
@@ -111,7 +126,9 @@ async def backfill(application_id: str, *, retry_evaluation: bool) -> None:
             )
             return
 
-        retried = await evaluation_service.retry_evaluation(evaluation_job.evaluation_id)
+        retried = await evaluation_service.retry_evaluation(
+            evaluation_job.evaluation_id
+        )
         print(f"Retry scheduled for evaluation {retried.evaluation_id}.")
     finally:
         await container.aclose()

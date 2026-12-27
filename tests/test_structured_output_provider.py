@@ -4,19 +4,20 @@ boundary (Step 7). Never makes a real network call - the OpenAI client is
 always a MagicMock/fake, and real openai SDK exception classes are
 constructed directly (not raised over a socket) purely to test
 classification."""
+
 import json
 import time
-import pytest
 from unittest.mock import AsyncMock, MagicMock
 
 import httpx
 import openai as openai_sdk
+import pytest
 
+from agents.base import BaseAgent
+from providers.base import LLMPermanentError, LLMTransientError
 from providers.llm.mock import MockLLMProvider
 from providers.llm.openai import OpenAIProvider
-from providers.base import LLMTransientError, LLMPermanentError
-from schemas.llm_outputs import TechnicalEvaluationResult, JDAnalysisResult
-from agents.base import BaseAgent
+from schemas.llm_outputs import JDAnalysisResult, TechnicalEvaluationResult
 from tests.fakes import ScriptedLLMProvider
 
 TECH_PROMPT = "# Technical Evaluator Agent Prompt\n...transcript..."
@@ -46,7 +47,9 @@ class TestMockProviderStructuredOutput:
     boundary from Step 7)."""
 
     @pytest.mark.asyncio
-    async def test_mock_generate_structured_returns_schema_valid_technical_evaluation(self):
+    async def test_mock_generate_structured_returns_schema_valid_technical_evaluation(
+        self,
+    ):
         provider = MockLLMProvider()
         raw = await provider.generate_structured(
             TECH_PROMPT, schema=TechnicalEvaluationResult.model_json_schema()
@@ -58,7 +61,9 @@ class TestMockProviderStructuredOutput:
     @pytest.mark.asyncio
     async def test_mock_generate_structured_returns_schema_valid_jd_analysis(self):
         provider = MockLLMProvider()
-        raw = await provider.generate_structured(JD_PROMPT, schema=JDAnalysisResult.model_json_schema())
+        raw = await provider.generate_structured(
+            JD_PROMPT, schema=JDAnalysisResult.model_json_schema()
+        )
         validated = JDAnalysisResult.model_validate(raw)
         assert validated.title
         assert len(validated.competencies) > 0
@@ -120,7 +125,9 @@ class TestOpenAIProviderStructuredOutputErrorHandling:
 
     @pytest.mark.asyncio
     async def test_malformed_json_content_is_transient(self):
-        choice = MagicMock(finish_reason="stop", message=MagicMock(content="not valid json {"))
+        choice = MagicMock(
+            finish_reason="stop", message=MagicMock(content="not valid json {")
+        )
         response = MagicMock(choices=[choice])
         client = MagicMock()
         client.chat.completions.create = AsyncMock(return_value=response)
@@ -131,7 +138,9 @@ class TestOpenAIProviderStructuredOutputErrorHandling:
 
     @pytest.mark.asyncio
     async def test_valid_response_returns_parsed_dict(self):
-        choice = MagicMock(finish_reason="stop", message=MagicMock(content='{"technical_score": 7.0}'))
+        choice = MagicMock(
+            finish_reason="stop", message=MagicMock(content='{"technical_score": 7.0}')
+        )
         response = MagicMock(choices=[choice])
         client = MagicMock()
         client.chat.completions.create = AsyncMock(return_value=response)
@@ -157,7 +166,9 @@ class TestOpenAIProviderStructuredOutputErrorHandling:
     async def test_authentication_error_is_classified_permanent_not_retried(self):
         req = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
         resp = httpx.Response(401, request=req)
-        auth_err = openai_sdk.AuthenticationError("invalid api key", response=resp, body=None)
+        auth_err = openai_sdk.AuthenticationError(
+            "invalid api key", response=resp, body=None
+        )
 
         client = MagicMock()
         client.chat.completions.create = AsyncMock(side_effect=auth_err)
@@ -172,7 +183,9 @@ class TestOpenAIProviderStructuredOutputErrorHandling:
         rather than being blindly retried - safer than assuming it's
         transient (see OpenAIProvider._classify)."""
         client = MagicMock()
-        client.chat.completions.create = AsyncMock(side_effect=RuntimeError("something unexpected"))
+        client.chat.completions.create = AsyncMock(
+            side_effect=RuntimeError("something unexpected")
+        )
         provider = _fake_openai_provider(client)
 
         with pytest.raises(LLMPermanentError):

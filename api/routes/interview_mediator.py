@@ -6,20 +6,22 @@ Provides real-time LLM-based guidance during interviews:
 - Intelligent follow-up question generation
 - Coaching and encouragement
 """
+
+from typing import Any, Dict, List, Optional
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
-from typing import Optional, List, Dict, Any
 
 from agents.interview_mediator import InterviewMediatorAgent
 from core.config import AppSettings
 from core.dependencies import get_settings
-from core.security import Principal, require_authenticated
 
 router = APIRouter(prefix="/mediator", tags=["interview-mediator"])
 
 
 class AnalyzeResponseRequest(BaseModel):
     """Request to analyze a candidate response."""
+
     candidate_name: str
     question: str
     answer: str
@@ -29,6 +31,7 @@ class AnalyzeResponseRequest(BaseModel):
 
 class GenerateFollowupRequest(BaseModel):
     """Request to generate a follow-up question."""
+
     question_history: List[Dict[str, str]]
     competency: str
     difficulty_level: str = Field(default="medium", pattern="^(easy|medium|hard)$")
@@ -37,6 +40,7 @@ class GenerateFollowupRequest(BaseModel):
 
 class CoachingRequest(BaseModel):
     """Request for coaching guidance."""
+
     candidate_name: str
     response_quality: int = Field(ge=1, le=10)
     topic: str

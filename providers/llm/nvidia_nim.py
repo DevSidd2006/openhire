@@ -4,10 +4,11 @@ NVIDIA NIM (Inference Microservices) LLM provider.
 NVIDIA NIM provides OpenAI-compatible API for running LLMs.
 Supports both cloud-hosted and self-hosted NIM deployments.
 """
+
 import json
 from typing import Any, Dict
 
-from providers.base import LLMProvider, LLMTransientError, LLMPermanentError
+from providers.base import LLMPermanentError, LLMProvider, LLMTransientError
 
 
 class NvidiaNimProvider(LLMProvider):
@@ -49,12 +50,15 @@ class NvidiaNimProvider(LLMProvider):
         # Import here to avoid hard dependency
         try:
             from openai import AsyncOpenAI
+
             self.client = AsyncOpenAI(
                 api_key=api_key,
                 base_url=base_url,
             )
         except ImportError:
-            raise ImportError("openai package required for NvidiaNimProvider. Install with: pip install openai")
+            raise ImportError(
+                "openai package required for NvidiaNimProvider. Install with: pip install openai"
+            )
 
     def _extra_body(self, **kwargs) -> Dict[str, Any]:
         """Nemotron toggles reasoning through the chat template, not a top-level
@@ -95,14 +99,19 @@ class NvidiaNimProvider(LLMProvider):
         except ImportError:
             return LLMPermanentError(str(e))
 
-        if isinstance(e, (
-            openai.RateLimitError,
-            openai.APITimeoutError,
-            openai.APIConnectionError,
-            openai.InternalServerError,
-        )):
+        if isinstance(
+            e,
+            (
+                openai.RateLimitError,
+                openai.APITimeoutError,
+                openai.APIConnectionError,
+                openai.InternalServerError,
+            ),
+        ):
             return LLMTransientError(str(e))
-        if isinstance(e, openai.APIStatusError) and (e.status_code in (408, 409, 429) or e.status_code >= 500):
+        if isinstance(e, openai.APIStatusError) and (
+            e.status_code in (408, 409, 429) or e.status_code >= 500
+        ):
             return LLMTransientError(str(e))
         return LLMPermanentError(str(e))
 
@@ -163,7 +172,9 @@ class NvidiaNimProvider(LLMProvider):
                     try:
                         return json.loads(content)
                     except json.JSONDecodeError as je:
-                        raise LLMTransientError(f"Invalid JSON in response: {je}") from je
+                        raise LLMTransientError(
+                            f"Invalid JSON in response: {je}"
+                        ) from je
                 except Exception as fallback_e:
                     raise self._classify(fallback_e) from fallback_e
             else:

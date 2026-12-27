@@ -5,6 +5,7 @@ recruiter action taken after reading the ranking. The pipeline previously
 wired match_resumes straight into generate_questions, which made a match
 score sufficient to trigger an interview with no human in between.
 """
+
 from langgraph.graph import END
 
 from orchestration.graph import create_pipeline_graph, route_after_matching
@@ -55,9 +56,7 @@ def test_the_unconditional_auto_advance_edge_is_gone():
     an unconditional one would advance every candidate automatically.
     """
     graph = create_pipeline_graph().get_graph()
-    unconditional = {
-        (e.source, e.target) for e in graph.edges if not e.conditional
-    }
+    unconditional = {(e.source, e.target) for e in graph.edges if not e.conditional}
     assert ("match_resumes", "generate_questions") not in unconditional
 
 

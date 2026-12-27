@@ -5,6 +5,7 @@ OpenBox (bug report) API request/response models.
 pattern api/models_applications.py uses for `Application` - nothing here
 hides a field, so no separate response DTO is needed.
 """
+
 from typing import List, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -12,10 +13,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from repositories.interfaces import BugReportRecord, BugSeverity, BugStatus
 from schemas.types import NonEmptyStr
 
-
 # ---------------------------------------------------------------------------
 # POST /bugs
 # ---------------------------------------------------------------------------
+
 
 class FileBugReportRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -41,6 +42,7 @@ class BugReportResponse(BaseModel):
 # GET /bugs
 # ---------------------------------------------------------------------------
 
+
 class BugReportListResponse(BaseModel):
     bug_reports: List[BugReportRecord]
     total: int
@@ -53,6 +55,7 @@ class BugReportListResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # PATCH /bugs/{bug_id}/status
 # ---------------------------------------------------------------------------
+
 
 class UpdateBugStatusRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")

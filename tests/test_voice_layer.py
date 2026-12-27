@@ -23,24 +23,25 @@ Covered (P9 Phase 6):
   12. duplicate/replayed audio never double-records an answer
   13. disconnect mid-session does not corrupt session state
 """
+
 import base64
 import json
 
 import pytest
 
+from agents.interviewer.agent import InterviewerAgent
 from providers.audio.mock import MockAudioProcessor, MockSpeechSynthesizer
 from providers.base import SpeechPermanentError, SpeechTransientError
 from schemas.job import Competency, JobDescription
 from schemas.resume import ParsedResume
 from tests.fakes import ScriptedLLMProvider
-from agents.interviewer.agent import InterviewerAgent
 from utils.interview_session import InterviewSessionRunner, SessionStatus
 from utils.voice_turn import VoiceTurnError, VoiceTurnOutcome, VoiceTurnService
-
 
 # ---------------------------------------------------------------------------
 # Fixtures / helpers
 # ---------------------------------------------------------------------------
+
 
 def _job(job_id="job_voice", *comps) -> JobDescription:
     # Two competencies by default, deliberately: with only ONE competency a
@@ -51,46 +52,77 @@ def _job(job_id="job_voice", *comps) -> JobDescription:
     # session alive for a second turn without weakening anything.
     comps = comps or (("Python", 0.5), ("SQL", 0.5))
     return JobDescription(
-        job_id=job_id, title="Engineer", description="A role",
+        job_id=job_id,
+        title="Engineer",
+        description="A role",
         competencies=[Competency(name=n, weight=w) for n, w in comps],
     )
 
 
 def _resume(candidate_id="cand_voice") -> ParsedResume:
-    return ParsedResume(candidate_id=candidate_id, candidate_name="Voice Tester", skills=["Python"])
+    return ParsedResume(
+        candidate_id=candidate_id, candidate_name="Voice Tester", skills=["Python"]
+    )
 
 
 def _question_script(*texts):
     """A scripted LLM that alternates question -> evaluation -> question..."""
     script = []
     for text in texts:
-        script.append(json.dumps({
-            "question_text": text, "question_type": "initial",
-            "difficulty": "medium", "reason": "x", "expected_duration_seconds": 60,
-        }))
-        script.append(json.dumps({
-            "score": 8.0, "confidence": 0.9, "evidence_status": "supported",
-            "is_vague": False, "missing_detail": None, "explanation": "good",
-        }))
+        script.append(
+            json.dumps(
+                {
+                    "question_text": text,
+                    "question_type": "initial",
+                    "difficulty": "medium",
+                    "reason": "x",
+                    "expected_duration_seconds": 60,
+                }
+            )
+        )
+        script.append(
+            json.dumps(
+                {
+                    "score": 8.0,
+                    "confidence": 0.9,
+                    "evidence_status": "supported",
+                    "is_vague": False,
+                    "missing_detail": None,
+                    "explanation": "good",
+                }
+            )
+        )
     return script
 
 
 def _intro_json():
-    return json.dumps({
-        "question_text": "Welcome! Tell me about yourself.", "question_type": "introduction",
-        "difficulty": "easy", "reason": "Opening greeting", "expected_duration_seconds": 45,
-    })
+    return json.dumps(
+        {
+            "question_text": "Welcome! Tell me about yourself.",
+            "question_type": "introduction",
+            "difficulty": "easy",
+            "reason": "Opening greeting",
+            "expected_duration_seconds": 45,
+        }
+    )
 
 
-def _runner(job=None, resume=None, script=None, max_questions=None) -> InterviewSessionRunner:
+def _runner(
+    job=None, resume=None, script=None, max_questions=None
+) -> InterviewSessionRunner:
     job = job or _job()
     resume = resume or _resume()
     interviewer = InterviewerAgent(
-        llm_provider=ScriptedLLMProvider(script=script or _question_script("Q1?", "Q2?", "Q3?"))
+        llm_provider=ScriptedLLMProvider(
+            script=script or _question_script("Q1?", "Q2?", "Q3?")
+        )
     )
     return InterviewSessionRunner(
-        job, resume, interviewer=interviewer,
-        candidate_id=resume.candidate_id, max_questions=max_questions,
+        job,
+        resume,
+        interviewer=interviewer,
+        candidate_id=resume.candidate_id,
+        max_questions=max_questions,
     )
 
 
@@ -104,12 +136,15 @@ async def _start_past_intro(runner, intro_answer="Hi, I'm the candidate."):
 
 
 def _service(stt=None, tts=None) -> VoiceTurnService:
-    return VoiceTurnService(stt=stt or MockAudioProcessor(), tts=tts or MockSpeechSynthesizer())
+    return VoiceTurnService(
+        stt=stt or MockAudioProcessor(), tts=tts or MockSpeechSynthesizer()
+    )
 
 
 # ---------------------------------------------------------------------------
 # 1-5: the core voice path
 # ---------------------------------------------------------------------------
+
 
 class TestVoicePathWiring:
     @pytest.mark.asyncio
@@ -174,11 +209,16 @@ class TestVoicePathWiring:
 # 6-7: lifecycle and sealing
 # ---------------------------------------------------------------------------
 
+
 class TestVoiceSessionLifecycle:
     @pytest.mark.asyncio
     async def test_6_7_full_voice_interview_seals_transcript_correctly(self):
-        service = _service(stt=MockAudioProcessor(script=["Answer one.", "Answer two."]))
-        runner = _runner(script=[_intro_json()] + _question_script("Q1?", "Q2?"), max_questions=2)
+        service = _service(
+            stt=MockAudioProcessor(script=["Answer one.", "Answer two."])
+        )
+        runner = _runner(
+            script=[_intro_json()] + _question_script("Q1?", "Q2?"), max_questions=2
+        )
         await _start_past_intro(runner)
         assert runner.status == SessionStatus.ACTIVE
 
@@ -218,13 +258,18 @@ class TestVoiceSessionLifecycle:
 # 8: cross-session isolation
 # ---------------------------------------------------------------------------
 
+
 class TestVoiceCandidateIsolation:
     @pytest.mark.asyncio
     async def test_8_two_voice_sessions_never_cross_candidate_or_job(self):
         service = _service(stt=MockAudioProcessor(script=["Answer from A."]))
         script = [_intro_json()] + _question_script("Q1?", "Q2?", "Q3?")
-        runner_a = _runner(job=_job("job_A"), resume=_resume("cand_A"), script=list(script))
-        runner_b = _runner(job=_job("job_B"), resume=_resume("cand_B"), script=list(script))
+        runner_a = _runner(
+            job=_job("job_A"), resume=_resume("cand_A"), script=list(script)
+        )
+        runner_b = _runner(
+            job=_job("job_B"), resume=_resume("cand_B"), script=list(script)
+        )
         await _start_past_intro(runner_a)
         await _start_past_intro(runner_b)
 
@@ -256,6 +301,7 @@ class TestVoiceCandidateIsolation:
 # ---------------------------------------------------------------------------
 # 9-11: explicit failure semantics
 # ---------------------------------------------------------------------------
+
 
 class TestVoiceFailureSemantics:
     @pytest.mark.asyncio
@@ -289,7 +335,9 @@ class TestVoiceFailureSemantics:
 
         assert result.outcome == VoiceTurnOutcome.ANSWER_RECORDED
         assert result.question_audio is None
-        assert result.tts_error is not None and "Text-to-speech failed" in result.tts_error
+        assert (
+            result.tts_error is not None and "Text-to-speech failed" in result.tts_error
+        )
         # The answer IS recorded exactly once.
         assert runner.get_state().questions_answered == 1
         # ...and the question text is still available as text.
@@ -297,7 +345,9 @@ class TestVoiceFailureSemantics:
 
     @pytest.mark.asyncio
     async def test_10_speak_current_question_failure_is_explicit(self):
-        service = _service(tts=MockSpeechSynthesizer(script=[SpeechTransientError("tts down")]))
+        service = _service(
+            tts=MockSpeechSynthesizer(script=[SpeechTransientError("tts down")])
+        )
         runner = _runner()
         await runner.start()
 
@@ -351,13 +401,16 @@ class TestVoiceFailureSemantics:
 # 12-13: replay and disconnect safety
 # ---------------------------------------------------------------------------
 
+
 class TestVoiceReplayAndDisconnectSafety:
     @pytest.mark.asyncio
     async def test_12_replayed_audio_does_not_double_record_an_answer(self):
         """The runner's per-question idempotency cache (P4 Phase 11) is what
         makes this safe - the voice layer inherits it for free by going
         through submit_answer() rather than reimplementing turn handling."""
-        service = _service(stt=MockAudioProcessor(script=["Answer one.", "Answer one."]))
+        service = _service(
+            stt=MockAudioProcessor(script=["Answer one.", "Answer one."])
+        )
         runner = _runner(script=[_intro_json()] + _question_script("Q1?", "Q2?", "Q3?"))
         await _start_past_intro(runner)
         first_question_id = runner.get_current_question().question_id
@@ -383,15 +436,21 @@ class TestVoiceReplayAndDisconnectSafety:
         targets a different question, and identical text for two different
         questions is not inherently wrong). Only the client knows "this is
         the same recording", so it supplies utterance_id."""
-        service = _service(stt=MockAudioProcessor(script=["Answer one.", "Answer two."]))
+        service = _service(
+            stt=MockAudioProcessor(script=["Answer one.", "Answer two."])
+        )
         runner = _runner(script=[_intro_json()] + _question_script("Q1?", "Q2?", "Q3?"))
         await _start_past_intro(runner)
 
-        first = await service.submit_audio_answer(runner, b"audio", utterance_id="utt-1")
+        first = await service.submit_audio_answer(
+            runner, b"audio", utterance_id="utt-1"
+        )
         assert runner.get_state().questions_answered == 1
 
         # The client re-sends the SAME recording (network retry, double tap).
-        replay = await service.submit_audio_answer(runner, b"audio", utterance_id="utt-1")
+        replay = await service.submit_audio_answer(
+            runner, b"audio", utterance_id="utt-1"
+        )
 
         assert replay is first  # original result returned, nothing resubmitted
         assert runner.get_state().questions_answered == 1  # still exactly one
@@ -399,7 +458,9 @@ class TestVoiceReplayAndDisconnectSafety:
     @pytest.mark.asyncio
     async def test_12_a_distinct_utterance_is_still_accepted(self):
         """The replay guard must not block a genuinely new recording."""
-        service = _service(stt=MockAudioProcessor(script=["Answer one.", "Answer two."]))
+        service = _service(
+            stt=MockAudioProcessor(script=["Answer one.", "Answer two."])
+        )
         runner = _runner(script=[_intro_json()] + _question_script("Q1?", "Q2?", "Q3?"))
         await _start_past_intro(runner)
 
@@ -414,8 +475,12 @@ class TestVoiceReplayAndDisconnectSafety:
         session B - the cache is keyed by (interview_id, utterance_id)."""
         service = _service(stt=MockAudioProcessor(script=["Answer A.", "Answer B."]))
         script = [_intro_json()] + _question_script("Q1?", "Q2?", "Q3?")
-        runner_a = _runner(job=_job("job_A"), resume=_resume("cand_A"), script=list(script))
-        runner_b = _runner(job=_job("job_B"), resume=_resume("cand_B"), script=list(script))
+        runner_a = _runner(
+            job=_job("job_A"), resume=_resume("cand_A"), script=list(script)
+        )
+        runner_b = _runner(
+            job=_job("job_B"), resume=_resume("cand_B"), script=list(script)
+        )
         await _start_past_intro(runner_a)
         await _start_past_intro(runner_b)
 
@@ -433,10 +498,14 @@ class TestVoiceReplayAndDisconnectSafety:
         runner = _runner(script=[_intro_json()] + _question_script("Q1?", "Q2?", "Q3?"))
         await _start_past_intro(runner)
 
-        first = await service.submit_audio_answer(runner, b"silence", utterance_id="utt-1")
+        first = await service.submit_audio_answer(
+            runner, b"silence", utterance_id="utt-1"
+        )
         assert first.outcome == VoiceTurnOutcome.NO_SPEECH_DETECTED
 
-        retry = await service.submit_audio_answer(runner, b"speech", utterance_id="utt-1")
+        retry = await service.submit_audio_answer(
+            runner, b"speech", utterance_id="utt-1"
+        )
         assert retry.outcome == VoiceTurnOutcome.ANSWER_RECORDED
         assert runner.get_state().questions_answered == 1
 
@@ -444,7 +513,9 @@ class TestVoiceReplayAndDisconnectSafety:
     async def test_13_disconnect_between_turns_does_not_corrupt_state(self):
         """A dropped connection is simply "no further calls" - the runner
         holds all state, so a new transport can resume mid-interview."""
-        service = _service(stt=MockAudioProcessor(script=["Answer one.", "Answer two."]))
+        service = _service(
+            stt=MockAudioProcessor(script=["Answer one.", "Answer two."])
+        )
         runner = _runner(script=[_intro_json()] + _question_script("Q1?", "Q2?", "Q3?"))
         await _start_past_intro(runner)
 
@@ -459,7 +530,10 @@ class TestVoiceReplayAndDisconnectSafety:
         replay = await resumed.speak_current_question(runner)
         assert replay.next_question_text == pending.question_text
         # Re-playing the question changed nothing.
-        assert runner.get_state().questions_answered == state_after_disconnect.questions_answered
+        assert (
+            runner.get_state().questions_answered
+            == state_after_disconnect.questions_answered
+        )
 
         await resumed.submit_audio_answer(runner, b"a2")
         assert runner.get_state().questions_answered == 2
@@ -469,8 +543,10 @@ class TestVoiceReplayAndDisconnectSafety:
 # Transport: REST + WebSocket (still fully mock-driven)
 # ---------------------------------------------------------------------------
 
+
 def _client_with_mocks(stt_script=None, tts_script=None):
     from fastapi.testclient import TestClient
+
     from api.app import app
 
     app.state.interviewer_factory = lambda: InterviewerAgent(
@@ -513,7 +589,10 @@ class TestVoiceTransport:
         assert body["next_question"] is not None
         # The returned audio decodes back to exactly the next question.
         audio = base64.b64decode(body["question_audio_base64"])
-        assert MockSpeechSynthesizer.decode(audio) == body["next_question"]["question_text"]
+        assert (
+            MockSpeechSynthesizer.decode(audio)
+            == body["next_question"]["question_text"]
+        )
 
     def test_rest_voice_turn_rejects_bad_base64(self):
         client = _client_with_mocks()
@@ -550,11 +629,13 @@ class TestVoiceTransport:
         session_id = _create_session(client)
 
         with client.websocket_connect(f"/ws/sessions/{session_id}") as ws:
-            ws.send_json({
-                "type": "answer",
-                "audio_base64": base64.b64encode(b"fake-audio").decode("ascii"),
-                "audio_format": "wav",
-            })
+            ws.send_json(
+                {
+                    "type": "answer",
+                    "audio_base64": base64.b64encode(b"fake-audio").decode("ascii"),
+                    "audio_format": "wav",
+                }
+            )
             message = ws.receive_json()
 
         assert message["type"] == "turn_result"
@@ -587,10 +668,12 @@ class TestVoiceTransport:
         session_id = _create_session(client)
 
         with client.websocket_connect(f"/ws/sessions/{session_id}") as ws:
-            ws.send_json({
-                "type": "answer",
-                "audio_base64": base64.b64encode(b"silence").decode("ascii"),
-            })
+            ws.send_json(
+                {
+                    "type": "answer",
+                    "audio_base64": base64.b64encode(b"silence").decode("ascii"),
+                }
+            )
             message = ws.receive_json()
 
         assert message["outcome"] == "no_speech_detected"
@@ -601,10 +684,12 @@ class TestVoiceTransport:
         session_id = _create_session(client)
 
         with client.websocket_connect(f"/ws/sessions/{session_id}") as ws:
-            ws.send_json({
-                "type": "answer",
-                "audio_base64": base64.b64encode(b"audio").decode("ascii"),
-            })
+            ws.send_json(
+                {
+                    "type": "answer",
+                    "audio_base64": base64.b64encode(b"audio").decode("ascii"),
+                }
+            )
             message = ws.receive_json()
 
         assert message["type"] == "error"
@@ -615,6 +700,7 @@ class TestVoiceTransport:
 # Provider factory / configuration
 # ---------------------------------------------------------------------------
 
+
 class TestVoiceProviderConfiguration:
     def test_mock_is_the_default_for_both_stt_and_tts(self):
         from providers.audio import get_audio_processor, get_speech_synthesizer
@@ -622,7 +708,9 @@ class TestVoiceProviderConfiguration:
         assert isinstance(get_audio_processor(), MockAudioProcessor)
         assert isinstance(get_speech_synthesizer(), MockSpeechSynthesizer)
 
-    def test_azure_stt_requires_credentials_and_names_them_without_leaking(self, monkeypatch):
+    def test_azure_stt_requires_credentials_and_names_them_without_leaking(
+        self, monkeypatch
+    ):
         import providers.audio as audio_module
 
         monkeypatch.setattr(audio_module, "AUDIO_PROVIDER", "azure")
@@ -662,6 +750,7 @@ class TestVoiceProviderConfiguration:
         tts = AzureTextToSpeech(key="SUPER_SECRET_NOT_REAL", region="eastus")
         with pytest.raises(SpeechPermanentError) as exc_info:
             import asyncio
+
             asyncio.run(tts.synthesize("   "))
         assert "SUPER_SECRET_NOT_REAL" not in str(exc_info.value)
 
@@ -699,7 +788,7 @@ class TestVoiceProviderConfiguration:
     def test_azure_ssml_escaping_protects_markup(self):
         from providers.audio.azure import AzureTextToSpeech
 
-        escaped = AzureTextToSpeech._escape("Tell me about \"async\" & <state>")
+        escaped = AzureTextToSpeech._escape('Tell me about "async" & <state>')
         assert "&amp;" in escaped
         assert "&lt;state&gt;" in escaped
         assert "&quot;" in escaped

@@ -11,6 +11,7 @@ candidate should not see mid-interview (e.g. InterviewQuestion.reason, which
 can contain text like "SQL evidence is insufficient (confidence 0.32)" - the
 adaptive engine's own internal justification for asking this question).
 """
+
 from typing import TYPE_CHECKING, List, Optional
 
 from pydantic import BaseModel, Field
@@ -19,8 +20,8 @@ from repositories.interfaces import EvaluationStatus
 from schemas.interview import InterviewQuestion, InterviewState
 from schemas.job import JobDescription
 from schemas.resume import ParsedResume
-from utils.interview_session import SessionStatus
 from schemas.types import NonEmptyStr
+from utils.interview_session import SessionStatus
 
 if TYPE_CHECKING:
     from utils.interview_session import AnswerSubmissionResult
@@ -30,11 +31,13 @@ if TYPE_CHECKING:
 # Candidate-facing views of domain objects (never the raw model)
 # ---------------------------------------------------------------------------
 
+
 class QuestionView(BaseModel):
     """A candidate-facing view of InterviewQuestion. Deliberately omits
     `reason` and any future internal-justification field - the adaptive
     engine's own reasoning for asking this question is not the candidate's
     to see (P5 Phase 11: controlled representation)."""
+
     question_id: str
     question_text: str
     competency: Optional[str] = None
@@ -42,7 +45,9 @@ class QuestionView(BaseModel):
     question_type: Optional[str] = None
 
     @classmethod
-    def from_domain(cls, question: Optional[InterviewQuestion]) -> Optional["QuestionView"]:
+    def from_domain(
+        cls, question: Optional[InterviewQuestion]
+    ) -> Optional["QuestionView"]:
         if question is None:
             return None
         return cls(
@@ -60,6 +65,7 @@ class EvidenceView(BaseModel):
     (`text` is just their own answer verbatim, already known to the caller -
     repeating it back adds nothing and this stays a summary view, not a
     1:1 dump of the internal evidence record)."""
+
     evidence_id: str
     competency: Optional[str] = None
     evidence_type: str
@@ -80,6 +86,7 @@ class EvidenceView(BaseModel):
 class ProgressView(BaseModel):
     """A summary of interview progress - not the full InterviewState (which
     carries internal fields like competency_signals/follow_up_counts)."""
+
     questions_asked: int
     questions_answered: int
     max_questions: int
@@ -99,6 +106,7 @@ class ProgressView(BaseModel):
 # POST /sessions
 # ---------------------------------------------------------------------------
 
+
 class CreateSessionRequest(BaseModel):
     """Reuses the existing JobDescription/ParsedResume schemas directly
     (P5 Phase 4: "do not duplicate Candidate or JobDescription schemas
@@ -111,6 +119,7 @@ class CreateSessionRequest(BaseModel):
     handler - a mismatch is a 400, not a 422, since it's a business-rule
     check, not a schema/type error.
     """
+
     candidate_id: str = Field(min_length=1)
     job_id: str = Field(min_length=1)
     job_description: JobDescription
@@ -142,6 +151,7 @@ class CreateSessionResponse(BaseModel):
 # GET /sessions/{session_id}
 # ---------------------------------------------------------------------------
 
+
 class SessionStateResponse(BaseModel):
     session_id: str
     status: SessionStatus
@@ -167,6 +177,7 @@ class SessionStateResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # POST /sessions/{session_id}/answers
 # ---------------------------------------------------------------------------
+
 
 class SubmitAnswerRequest(BaseModel):
     answer_text: NonEmptyStr = Field(max_length=10_000)
@@ -202,6 +213,7 @@ class SubmitAnswerResponse(BaseModel):
 # POST /sessions/{session_id}/finish
 # ---------------------------------------------------------------------------
 
+
 class FinishSessionResponse(BaseModel):
     session_id: str
     status: SessionStatus
@@ -217,6 +229,7 @@ class FinishSessionResponse(BaseModel):
 # GET /health
 # ---------------------------------------------------------------------------
 
+
 class HealthResponse(BaseModel):
     """Liveness only.
 
@@ -227,6 +240,7 @@ class HealthResponse(BaseModel):
     summary (environment, provider names, whether persistence is durable)
     lives on `GET /` instead - see api/app.py.
     """
+
     status: str = "ok"
 
 
@@ -234,10 +248,12 @@ class HealthResponse(BaseModel):
 # Error responses (P5 Phase 8)
 # ---------------------------------------------------------------------------
 
+
 class ErrorResponse(BaseModel):
     """Consistent JSON error shape for every error this API returns.
     `detail` is always a client-safe message - never a raw exception,
     stack trace, filesystem path, or provider credential (see
     api/errors.py)."""
+
     error: str
     detail: str

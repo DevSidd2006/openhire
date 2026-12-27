@@ -11,6 +11,7 @@ These tests pin the user-visible contract rather than the wiring detail:
 initialize a session, generate a report for it, and read the stored report
 back from the same app instance.
 """
+
 import asyncio
 from types import SimpleNamespace
 
@@ -167,9 +168,7 @@ def _create_candidate(client: TestClient, name: str) -> str:
 
 
 def _initialize_for(client: TestClient, session_id: str, candidate_id: str) -> None:
-    _seed_session(
-        client, session_id, candidate_id=candidate_id, job_id="job_report_1"
-    )
+    _seed_session(client, session_id, candidate_id=candidate_id, job_id="job_report_1")
     response = client.post(
         "/scoring/initialize",
         json={
@@ -186,7 +185,12 @@ def test_report_paths_enforce_candidate_ownership(auth_client):
 
     owner_candidate = _create_candidate(client, "Owner Candidate")
     _initialize_for(client, "session_owner", owner_candidate)
-    assert client.post("/reports/generate", json=_report_payload("session_owner")).status_code == 200
+    assert (
+        client.post(
+            "/reports/generate", json=_report_payload("session_owner")
+        ).status_code
+        == 200
+    )
 
     current["principal"] = Principal(
         principal_type=PrincipalType.CANDIDATE, subject_id="user_other"
@@ -198,7 +202,12 @@ def test_report_paths_enforce_candidate_ownership(auth_client):
     forbidden = client.post("/reports/generate", json=_report_payload("session_owner"))
     assert forbidden.status_code == 403
 
-    assert client.post("/reports/generate", json=_report_payload("session_other")).status_code == 200
+    assert (
+        client.post(
+            "/reports/generate", json=_report_payload("session_other")
+        ).status_code
+        == 200
+    )
 
     # Ownership also governs retrieval and listing.
     assert client.get("/reports/session/session_owner").status_code == 403
@@ -250,34 +259,55 @@ async def test_legacy_scoring_session_can_generate_and_read_report_with_auth_ena
     candidates = InMemoryCandidateRepository()
     scoring = BackgroundScoringService()
     reports = InterviewReportGenerator()
-    principal = Principal(principal_type=PrincipalType.CANDIDATE, subject_id="legacy_user")
+    principal = Principal(
+        principal_type=PrincipalType.CANDIDATE, subject_id="legacy_user"
+    )
     settings = AppSettings(auth_enabled=True)
-    await sessions.save(SessionRecord(
-        session_id="legacy_report", candidate_id="legacy_candidate",
-        job_id="job_report", status=SessionStatus.CREATED,
-    ))
+    await sessions.save(
+        SessionRecord(
+            session_id="legacy_report",
+            candidate_id="legacy_candidate",
+            job_id="job_report",
+            status=SessionStatus.CREATED,
+        )
+    )
 
     initialized = await scoring_routes.initialize_scoring(
         scoring_routes.InitializeScoringRequest(
-            session_id="legacy_report", candidate_id="legacy_candidate", job_id="job_report",
+            session_id="legacy_report",
+            candidate_id="legacy_candidate",
+            job_id="job_report",
         ),
-        service=scoring, sessions=sessions, candidates=candidates,
-        principal=principal, settings=settings,
+        service=scoring,
+        sessions=sessions,
+        candidates=candidates,
+        principal=principal,
+        settings=settings,
     )
     assert initialized["status"] == "initialized"
 
     generated = await report_routes.generate_report(
         report_routes.GenerateReportRequest(
-            session_id="legacy_report", candidate_name="Legacy", job_title="Engineer",
+            session_id="legacy_report",
+            candidate_name="Legacy",
+            job_title="Engineer",
         ),
-        generator=reports, scoring_service=scoring, session_repository=sessions,
-        candidate_repository=candidates, principal=principal, settings=settings,
+        generator=reports,
+        scoring_service=scoring,
+        session_repository=sessions,
+        candidate_repository=candidates,
+        principal=principal,
+        settings=settings,
     )
     assert generated["status"] == "generated"
     fetched = await report_routes.get_report(
-        "legacy_report", generator=reports, scoring_service=scoring,
-        session_repository=sessions, candidate_repository=candidates,
-        principal=principal, settings=settings,
+        "legacy_report",
+        generator=reports,
+        scoring_service=scoring,
+        session_repository=sessions,
+        candidate_repository=candidates,
+        principal=principal,
+        settings=settings,
     )
     assert fetched["session_id"] == "legacy_report"
 
@@ -292,39 +322,64 @@ async def test_owner_keeps_report_access_after_scores_are_cleared():
 
     class Candidates:
         async def get(self, candidate_id):
-            return SimpleNamespace(user_id="owner") if candidate_id == "owned_candidate" else None
+            return (
+                SimpleNamespace(user_id="owner")
+                if candidate_id == "owned_candidate"
+                else None
+            )
 
     candidates = Candidates()
-    await sessions.save(SessionRecord(
-        session_id="owned_report", candidate_id="owned_candidate",
-        job_id="job_report", status=SessionStatus.CREATED,
-    ))
+    await sessions.save(
+        SessionRecord(
+            session_id="owned_report",
+            candidate_id="owned_candidate",
+            job_id="job_report",
+            status=SessionStatus.CREATED,
+        )
+    )
     await scoring.initialize_session("owned_report", "owned_candidate", "job_report")
     await report_routes.generate_report(
         report_routes.GenerateReportRequest(
-            session_id="owned_report", candidate_name="Owner", job_title="Engineer",
+            session_id="owned_report",
+            candidate_name="Owner",
+            job_title="Engineer",
         ),
-        generator=reports, scoring_service=scoring, session_repository=sessions,
-        candidate_repository=candidates, principal=principal, settings=settings,
+        generator=reports,
+        scoring_service=scoring,
+        session_repository=sessions,
+        candidate_repository=candidates,
+        principal=principal,
+        settings=settings,
     )
 
     scoring.clear_session("owned_report")
     fetched = await report_routes.get_report(
-        "owned_report", generator=reports, scoring_service=scoring,
-        session_repository=sessions, candidate_repository=candidates,
-        principal=principal, settings=settings,
+        "owned_report",
+        generator=reports,
+        scoring_service=scoring,
+        session_repository=sessions,
+        candidate_repository=candidates,
+        principal=principal,
+        settings=settings,
     )
     assert fetched["session_id"] == "owned_report"
     listed = await report_routes.list_reports(
-        generator=reports, session_repository=sessions,
-        candidate_repository=candidates, principal=principal, settings=settings,
+        generator=reports,
+        session_repository=sessions,
+        candidate_repository=candidates,
+        principal=principal,
+        settings=settings,
     )
     assert listed["reports"] == ["owned_report"]
 
     outsider = Principal(principal_type=PrincipalType.CANDIDATE, subject_id="outsider")
     with pytest.raises(ForbiddenError):
         await report_routes.get_report(
-            "owned_report", generator=reports, scoring_service=scoring,
-            session_repository=sessions, candidate_repository=candidates,
-            principal=outsider, settings=settings,
+            "owned_report",
+            generator=reports,
+            scoring_service=scoring,
+            session_repository=sessions,
+            candidate_repository=candidates,
+            principal=outsider,
+            settings=settings,
         )

@@ -23,6 +23,7 @@ tests assert on the actual constructed prompt text, not on scored output.
    fabricate skills/competencies beyond what the text supports (previously
    the only migrated-agent prompt with zero anti-fabrication guidance).
 """
+
 import pytest
 
 from agents.behavioral_evaluator.agent import BehavioralEvaluatorAgent
@@ -62,7 +63,9 @@ class TestTechnicalEvaluatorCompetencyListInPrompt:
     ):
         from schemas.job import JobDescription
 
-        job = JobDescription(job_id="job_none", title="T", description="d", competencies=[])
+        job = JobDescription(
+            job_id="job_none", title="T", description="d", competencies=[]
+        )
         spy = _spy()
         agent = TechnicalEvaluatorAgent(llm_provider=spy)
 
@@ -112,23 +115,34 @@ class TestCompetencyLookupStaysExactMatch:
         self, sample_parsed_resume, sample_interview_transcript
     ):
         import json
+
         from tests.fakes import ScriptedLLMProvider
 
-        script = [json.dumps({
-            "technical_score": 8.0,
-            "competency_scores": {
-                "Python Programming": {  # not the canonical "Python"
-                    "score": 8.0, "confidence": 0.8,
-                    "evidence_question_number": 1, "explanation": "x",
-                },
-            },
-            "strengths": [], "weaknesses": [], "explanation": "x", "confidence": 0.8,
-        })]
-        from schemas.job import JobDescription
-        from schemas.job import Competency
+        script = [
+            json.dumps(
+                {
+                    "technical_score": 8.0,
+                    "competency_scores": {
+                        "Python Programming": {  # not the canonical "Python"
+                            "score": 8.0,
+                            "confidence": 0.8,
+                            "evidence_question_number": 1,
+                            "explanation": "x",
+                        },
+                    },
+                    "strengths": [],
+                    "weaknesses": [],
+                    "explanation": "x",
+                    "confidence": 0.8,
+                }
+            )
+        ]
+        from schemas.job import Competency, JobDescription
 
         job = JobDescription(
-            job_id="job_x", title="T", description="d",
+            job_id="job_x",
+            title="T",
+            description="d",
             competencies=[Competency(name="Python", weight=1.0)],
         )
         agent = TechnicalEvaluatorAgent(llm_provider=ScriptedLLMProvider(script=script))
@@ -152,7 +166,9 @@ class TestJDAnalyzerPromptNoLongerForcesMinimumCompetencyCount:
 
         prompt = spy.generate_structured_calls[0]
         assert "At least 4 competencies" not in prompt
-        assert "do NOT fabricate" in prompt.lower() or "do not fabricate" in prompt.lower()
+        assert (
+            "do NOT fabricate" in prompt.lower() or "do not fabricate" in prompt.lower()
+        )
 
     @pytest.mark.asyncio
     async def test_prompt_tells_llm_empty_lists_are_valid_for_sparse_input(self):
@@ -194,21 +210,39 @@ class TestBiasCheckerPromptTransmitsExactBiasTypeVocabulary:
         spy = _spy()
         agent = BiasCheckerAgent(llm_provider=spy)
         transcript = InterviewTranscript(
-            interview_id="int_vocab", candidate_id="cand_vocab", job_id="job_vocab",
-            start_time="t0", is_sealed=True, exchanges=[],
+            interview_id="int_vocab",
+            candidate_id="cand_vocab",
+            job_id="job_vocab",
+            start_time="t0",
+            is_sealed=True,
+            exchanges=[],
         )
 
         await agent.execute(
-            interview_transcript=transcript, candidate_id="cand_vocab", job_id="job_vocab",
-            technical_score=7.0, behavioral_score=7.0,
-            evaluation_sections={"technical_evaluation": "Impressive depth for someone so young."},
+            interview_transcript=transcript,
+            candidate_id="cand_vocab",
+            job_id="job_vocab",
+            technical_score=7.0,
+            behavioral_score=7.0,
+            evaluation_sections={
+                "technical_evaluation": "Impressive depth for someone so young."
+            },
         )
 
         prompt = spy.generate_structured_calls[0]
         # Every value the golden dataset and schema actually use must be
         # transmitted, or the model cannot be expected to produce them.
-        for allowed in ("demographic", "age", "appearance", "accent", "personality_assumption", "other"):
-            assert f"`{allowed}`" in prompt, f"bias_type value {allowed!r} not transmitted to the model"
+        for allowed in (
+            "demographic",
+            "age",
+            "appearance",
+            "accent",
+            "personality_assumption",
+            "other",
+        ):
+            assert (
+                f"`{allowed}`" in prompt
+            ), f"bias_type value {allowed!r} not transmitted to the model"
         # And the two variants real Groq actually invented are called out.
         assert "age_bias" in prompt
         assert "appearance_based_judgments" in prompt

@@ -48,6 +48,7 @@ Failure policy (P9 Phase 6), explicit and never silent:
     the audio rendering of a question must never roll back or duplicate a
     successfully recorded answer.
 """
+
 from __future__ import annotations
 
 import time
@@ -173,7 +174,9 @@ class VoiceTurnService:
             logger.warning(f"speech-to-text failed: {type(exc).__name__}")
             raise VoiceTurnError(f"Speech-to-text failed: {exc}") from exc
         except Exception as exc:
-            logger.error(f"speech-to-text raised an unexpected error: {type(exc).__name__}")
+            logger.error(
+                f"speech-to-text raised an unexpected error: {type(exc).__name__}"
+            )
             raise VoiceTurnError(f"Speech-to-text failed: {exc}") from exc
 
         return (text or "").strip()
@@ -189,10 +192,14 @@ class VoiceTurnService:
             logger.warning(f"text-to-speech failed: {type(exc).__name__}")
             raise VoiceTurnError(f"Text-to-speech failed: {exc}") from exc
         except Exception as exc:
-            logger.error(f"text-to-speech raised an unexpected error: {type(exc).__name__}")
+            logger.error(
+                f"text-to-speech raised an unexpected error: {type(exc).__name__}"
+            )
             raise VoiceTurnError(f"Text-to-speech failed: {exc}") from exc
 
-    async def speak_current_question(self, runner: InterviewSessionRunner) -> VoiceTurnResult:
+    async def speak_current_question(
+        self, runner: InterviewSessionRunner
+    ) -> VoiceTurnResult:
         """Render the session's CURRENT pending question as audio, without
         submitting anything. Used to voice the very first question after
         start() (there is no answer yet), and to re-play the pending
@@ -240,11 +247,15 @@ class VoiceTurnService:
         per-question idempotency cannot cover this case. Omitting it
         preserves the previous behavior exactly.
         """
-        replay_key = (runner.get_state().interview_id, utterance_id) if utterance_id else None
+        replay_key = (
+            (runner.get_state().interview_id, utterance_id) if utterance_id else None
+        )
         if replay_key is not None:
             cached = self._seen_utterances.get(replay_key)
             if cached is not None:
-                logger.info("replayed utterance ignored - returning the original turn result")
+                logger.info(
+                    "replayed utterance ignored - returning the original turn result"
+                )
                 return cached
 
         stt_started = time.monotonic()
@@ -320,11 +331,15 @@ class VoiceTurnService:
     ) -> VoiceTurnResult:
         """Submit a pre-transcribed text answer (e.g. from browser-native STT).
         Advances the runner and synthesizes audio for the next question via TTS."""
-        replay_key = (runner.get_state().interview_id, utterance_id) if utterance_id else None
+        replay_key = (
+            (runner.get_state().interview_id, utterance_id) if utterance_id else None
+        )
         if replay_key is not None:
             cached = self._seen_utterances.get(replay_key)
             if cached is not None:
-                logger.info("replayed utterance ignored - returning the original turn result")
+                logger.info(
+                    "replayed utterance ignored - returning the original turn result"
+                )
                 return cached
 
         clean_transcript = (transcript or "").strip()
@@ -372,4 +387,3 @@ class VoiceTurnService:
         if replay_key is not None:
             self._seen_utterances[replay_key] = result
         return result
-

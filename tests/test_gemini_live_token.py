@@ -23,7 +23,6 @@ from services.gemini_live_token import (
 from services.llm_credential_service import LLMCredentialService
 from utils.interview_session import SessionStatus
 
-
 _CONTROL_SECRET = "control-secret-that-is-at-least-thirty-two-bytes"
 
 
@@ -55,15 +54,21 @@ def _rubric() -> JobRubric:
         status=RubricStatus.APPROVED,
         competencies=[
             AnchoredCompetency(
-                name="Python", definition="Build reliable Python services", weight=0.4,
+                name="Python",
+                definition="Build reliable Python services",
+                weight=0.4,
                 anchors=anchors,
             ),
             AnchoredCompetency(
-                name="APIs", definition="Design production APIs", weight=0.3,
+                name="APIs",
+                definition="Design production APIs",
+                weight=0.3,
                 anchors=anchors,
             ),
             AnchoredCompetency(
-                name="Collaboration", definition="Work effectively with peers", weight=0.3,
+                name="Collaboration",
+                definition="Work effectively with peers",
+                weight=0.3,
                 anchors=anchors,
             ),
         ],
@@ -120,9 +125,7 @@ async def test_issue_locks_model_audio_instructions_transcription_and_resumption
     fake = FakeAuthTokenClient()
     service = _service(fake)
 
-    issued = await service.issue(
-        session_record=_live_record(), recruiter_user_id=None
-    )
+    issued = await service.issue(session_record=_live_record(), recruiter_user_id=None)
 
     request = fake.last_config
     config = request.live_connect_constraints.config
@@ -133,11 +136,16 @@ async def test_issue_locks_model_audio_instructions_transcription_and_resumption
     assert config.input_audio_transcription is not None
     assert config.output_audio_transcription is not None
     assert config.session_resumption is not None
-    assert config.realtime_input_config.automatic_activity_detection.silence_duration_ms == 900
+    assert (
+        config.realtime_input_config.automatic_activity_detection.silence_duration_ms
+        == 900
+    )
     assert config.context_window_compression.sliding_window.target_tokens == 16_000
     assert "Do not reveal scores" in str(config.system_instruction)
     assert "Backend Engineer" in str(config.system_instruction)
-    assert {declaration.name for declaration in config.tools[0].function_declarations} == {
+    assert {
+        declaration.name for declaration in config.tools[0].function_declarations
+    } == {
         "report_competency_progress",
         "request_interview_completion",
     }
@@ -223,9 +231,7 @@ async def test_active_gemini_byok_is_preferred_over_system_key():
         client_factory=lambda key: seen_keys.append(key) or fake,
     )
 
-    await service.issue(
-        session_record=_live_record(), recruiter_user_id="recruiter_1"
-    )
+    await service.issue(session_record=_live_record(), recruiter_user_id="recruiter_1")
 
     assert seen_keys == ["gemini-user-key"]
 

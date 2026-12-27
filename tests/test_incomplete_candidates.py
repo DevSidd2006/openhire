@@ -3,13 +3,14 @@ must be excluded from scoring/reports/leaderboard with an explicit reason -
 never silently scored as an average (~7.0) candidate - and this must hold
 whether one candidate is affected or every candidate is. Runs the real
 LangGraph pipeline in mock mode (no real LLM/API calls)."""
-from tests.rubric_fixtures import approved_rubric
+
 import pytest
 
-from data import load_job_description, load_all_resumes, load_interview_transcript
-from main import build_job_from_dict, build_resume_from_dict, build_transcript_from_dict
-from orchestration.graph import create_pipeline_graph, PipelineState
 from agents.technical_evaluator.agent import TechnicalEvaluatorAgent
+from data import load_all_resumes, load_interview_transcript, load_job_description
+from main import build_job_from_dict, build_resume_from_dict, build_transcript_from_dict
+from orchestration.graph import PipelineState, create_pipeline_graph
+from tests.rubric_fixtures import approved_rubric
 
 
 def _build_initial_state(run_id: str) -> PipelineState:
@@ -33,9 +34,9 @@ def _build_initial_state(run_id: str) -> PipelineState:
         candidates_resume_texts=[r.raw_text for r in parsed_resumes],
         interview_transcripts=interview_transcripts,
         job_description=None,
-            # Matching is rubric-driven; a job with no approved rubric
-            # is deliberately not scorable.
-            job_rubric=approved_rubric(),
+        # Matching is rubric-driven; a job with no approved rubric
+        # is deliberately not scorable.
+        job_rubric=approved_rubric(),
         parsed_resumes={},
         matching_scores={},
         shortlisted_candidates=[],
@@ -60,10 +61,14 @@ def _build_initial_state(run_id: str) -> PipelineState:
 
 
 @pytest.mark.asyncio
-async def test_candidate_with_failed_technical_evaluation_is_excluded_not_defaulted(monkeypatch):
+async def test_candidate_with_failed_technical_evaluation_is_excluded_not_defaulted(
+    monkeypatch,
+):
     original_execute = TechnicalEvaluatorAgent.execute
 
-    async def failing_execute(self, job_description, parsed_resume, interview_transcript, **kwargs):
+    async def failing_execute(
+        self, job_description, parsed_resume, interview_transcript, **kwargs
+    ):
         if parsed_resume.candidate_id == "cand_002":
             raise RuntimeError("simulated technical evaluator failure")
         return await original_execute(
@@ -92,7 +97,9 @@ async def test_candidate_with_failed_technical_evaluation_is_excluded_not_defaul
     # just omitting it with no trace.
     assert result["leaderboard"] is not None
     assert "cand_002" in result["leaderboard"].incomplete_candidates
-    assert all(entry.candidate_id != "cand_002" for entry in result["leaderboard"].entries)
+    assert all(
+        entry.candidate_id != "cand_002" for entry in result["leaderboard"].entries
+    )
 
     # The other candidates are unaffected and scored normally.
     assert "cand_001" in result["candidate_scores"]
@@ -101,13 +108,17 @@ async def test_candidate_with_failed_technical_evaluation_is_excluded_not_defaul
 
 
 @pytest.mark.asyncio
-async def test_all_candidates_incomplete_produces_empty_leaderboard_not_crash(monkeypatch):
+async def test_all_candidates_incomplete_produces_empty_leaderboard_not_crash(
+    monkeypatch,
+):
     """Every candidate's technical evaluation fails. The pipeline must still
     complete (no unhandled exception out of the graph), producing zero
     scores/reports, a leaderboard with entries=[] and everyone listed in
     incomplete_candidates, and no fabricated score or ranking anywhere."""
 
-    async def always_failing_execute(self, job_description, parsed_resume, interview_transcript, **kwargs):
+    async def always_failing_execute(
+        self, job_description, parsed_resume, interview_transcript, **kwargs
+    ):
         raise RuntimeError("simulated technical evaluator failure")
 
     monkeypatch.setattr(TechnicalEvaluatorAgent, "execute", always_failing_execute)
@@ -126,7 +137,11 @@ async def test_all_candidates_incomplete_produces_empty_leaderboard_not_crash(mo
     assert leaderboard.total_candidates == 0
     assert leaderboard.strong_candidates == 0
     assert leaderboard.candidates == 0
-    assert set(leaderboard.incomplete_candidates) == {"cand_001", "cand_002", "cand_003"}
+    assert set(leaderboard.incomplete_candidates) == {
+        "cand_001",
+        "cand_002",
+        "cand_003",
+    }
     assert "human review" in leaderboard.explanation.lower()
 
     # Every shortlisted candidate's exclusion is explicit in errors.

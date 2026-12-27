@@ -92,8 +92,13 @@ def test_projector_does_not_pair_interrupted_interviewer_fragment_with_candidate
 
     assert len(transcript.exchanges) == 1
     assert transcript.exchanges[0][0].question_text == "Go ahead."
-    assert transcript.exchanges[0][1].answer_text == "I have worked with distributed systems."
-    assert "[interviewer interrupted] Could you tell me about" in transcript.raw_transcript
+    assert (
+        transcript.exchanges[0][1].answer_text
+        == "I have worked with distributed systems."
+    )
+    assert (
+        "[interviewer interrupted] Could you tell me about" in transcript.raw_transcript
+    )
 
 
 def test_event_text_is_normalized_and_blank_text_is_rejected():

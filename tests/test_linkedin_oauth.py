@@ -11,10 +11,10 @@ Covers:
 6. CSRF state cookie validation.
 7. Network / JSON error handling in external LinkedIn communication.
 """
+
 from __future__ import annotations
 
-import time
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import httpx
 import pytest
@@ -23,7 +23,7 @@ from fastapi.testclient import TestClient
 from api.app import create_app
 from core.config import AppSettings, get_settings
 from core.container import ServiceContainer
-from core.errors import BadRequestError, UnauthorizedError
+from core.errors import BadRequestError
 from core.security import JWTAuthProvider
 from repositories.interfaces import UserRecord
 from repositories.memory import (
@@ -43,13 +43,14 @@ from services.auth_service import AuthService
 from services.evaluation_dispatcher import AsyncTaskEvaluationDispatcher
 from services.linkedin_auth_service import LinkedInAuthService
 
-
 # ---------------------------------------------------------------------------
 # Test Helpers & Fixtures
 # ---------------------------------------------------------------------------
 
 
-def _build_test_app(settings: AppSettings, user_repo: InMemoryUserRepository | None = None):
+def _build_test_app(
+    settings: AppSettings, user_repo: InMemoryUserRepository | None = None
+):
     if user_repo is None:
         user_repo = InMemoryUserRepository()
     auth_service = AuthService(user_repository=user_repo, settings=settings)
@@ -82,7 +83,9 @@ def _build_test_app(settings: AppSettings, user_repo: InMemoryUserRepository | N
 
 
 class TestLinkedInMockGating:
-    def test_mock_code_rejected_when_live_credentials_configured_without_mock_flag(self):
+    def test_mock_code_rejected_when_live_credentials_configured_without_mock_flag(
+        self,
+    ):
         """When live credentials are set and LINKEDIN_MOCK_ENABLED is False, mock_* codes must be rejected."""
         settings = AppSettings(
             environment="development",
@@ -98,8 +101,9 @@ class TestLinkedInMockGating:
             pytest.importorskip("asyncio").run(
                 service.exchange_code_for_userinfo("mock_recruiter_bypass_code")
             )
-        assert "Mock codes are not permitted when live LinkedIn authentication is active" in str(
-            exc_info.value
+        assert (
+            "Mock codes are not permitted when live LinkedIn authentication is active"
+            in str(exc_info.value)
         )
 
     def test_mock_mode_never_allowed_in_production(self):
@@ -167,12 +171,16 @@ class TestOAuthTicketExchangeFlow:
         client = TestClient(app)
         return client, user_repo
 
-    def test_oauth_flow_issues_ticket_without_credentials_in_url(self, mock_oauth_client):
+    def test_oauth_flow_issues_ticket_without_credentials_in_url(
+        self, mock_oauth_client
+    ):
         """Callback must redirect with a ?ticket= parameter, NOT access_token or refresh_token."""
         client, user_repo = mock_oauth_client
 
         # 1. Authorize step initiates CSRF state cookie
-        auth_resp = client.get("/auth/linkedin/authorize?role=candidate", follow_redirects=False)
+        auth_resp = client.get(
+            "/auth/linkedin/authorize?role=candidate", follow_redirects=False
+        )
         assert auth_resp.status_code == 302
         assert "oauth_state" in auth_resp.cookies
 
@@ -216,7 +224,10 @@ class TestOAuthTicketExchangeFlow:
     def test_invalid_or_expired_ticket_rejected(self, mock_oauth_client):
         """Exchange must reject non-existent or manipulated tickets."""
         client, _ = mock_oauth_client
-        resp = client.post("/auth/linkedin/exchange", json={"ticket": "non_existent_fake_ticket_123456"})
+        resp = client.post(
+            "/auth/linkedin/exchange",
+            json={"ticket": "non_existent_fake_ticket_123456"},
+        )
         assert resp.status_code == 401
 
 
@@ -234,16 +245,26 @@ class TestServerLogoutEndpoint:
 
     def test_logout_clears_auth_cookies(self, test_client):
         """POST /auth/logout must set Set-Cookie headers that delete auth cookies."""
-        test_client.cookies.set("openhire_access_token", "fake_token", domain="testserver", path="/")
-        test_client.cookies.set("openhire_refresh_token", "fake_refresh", domain="testserver", path="/")
-        test_client.cookies.set("oauth_state", "fake_state", domain="testserver", path="/")
+        test_client.cookies.set(
+            "openhire_access_token", "fake_token", domain="testserver", path="/"
+        )
+        test_client.cookies.set(
+            "openhire_refresh_token", "fake_refresh", domain="testserver", path="/"
+        )
+        test_client.cookies.set(
+            "oauth_state", "fake_state", domain="testserver", path="/"
+        )
 
         response = test_client.post("/auth/logout")
         assert response.status_code == 200
         assert response.json() == {"status": "logged_out"}
 
         # Inspect cookies to verify expiration
-        set_cookie_headers = response.headers.get_list("set-cookie") if hasattr(response.headers, "get_list") else [response.headers.get("set-cookie", "")]
+        set_cookie_headers = (
+            response.headers.get_list("set-cookie")
+            if hasattr(response.headers, "get_list")
+            else [response.headers.get("set-cookie", "")]
+        )
         raw_cookies = " ".join(set_cookie_headers)
 
         assert "openhire_access_token" in raw_cookies
@@ -326,13 +347,18 @@ class TestSecurityAndErrorHandling:
         service = LinkedInAuthService(settings)
 
         # Simulate timeout on token exchange
-        with patch("httpx.AsyncClient.post", side_effect=httpx.TimeoutException("Connection timed out")):
+        with patch(
+            "httpx.AsyncClient.post",
+            side_effect=httpx.TimeoutException("Connection timed out"),
+        ):
             with pytest.raises(BadRequestError) as exc_info:
                 await service.exchange_code_for_userinfo("real_code_123")
             assert "timed out" in str(exc_info.value).lower()
 
         # Simulate transport failure
-        with patch("httpx.AsyncClient.post", side_effect=httpx.ConnectError("DNS failed")):
+        with patch(
+            "httpx.AsyncClient.post", side_effect=httpx.ConnectError("DNS failed")
+        ):
             with pytest.raises(BadRequestError) as exc_info:
                 await service.exchange_code_for_userinfo("real_code_123")
             assert "unable to communicate" in str(exc_info.value).lower()
