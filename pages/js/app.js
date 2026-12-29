@@ -3,7 +3,7 @@
  */
 // Prefer an explicit per-page override. Local pages use the same FastAPI origin
 // so development-only routes such as /live-sessions/demo stay local.
-const DEFAULT_RENDER_BACKEND = 'https://openhire.devsidd.tech';
+const DEFAULT_RENDER_BACKEND = 'https://8081-agrmey3onqwy7kz4u4wto7elqe.instabox.tech';
 const API_BASE = typeof window.OPENHIRE_API_URL === 'string'
   ? window.OPENHIRE_API_URL.replace(/\/+$/, '')
   : ((location.hostname === 'localhost' || location.hostname === '127.0.0.1')
