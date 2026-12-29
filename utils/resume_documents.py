@@ -31,6 +31,7 @@ text-based resume on the fast, cheap path and reserves OCR (slower, and a
 lossier re-derivation of the text) for the case it actually exists to
 handle: a scanned/image-based document with no real text layer.
 """
+
 from __future__ import annotations
 
 import io
@@ -151,6 +152,7 @@ def _ocr_docx_images(content: bytes) -> str:
 # ---------------------------------------------------------------------
 # Public entry point
 # ---------------------------------------------------------------------
+
 
 def extract_resume_text(filename: str, content: bytes) -> Tuple[str, str]:
     """Returns (plain_text, source_format) for a `.pdf` or `.docx` file's

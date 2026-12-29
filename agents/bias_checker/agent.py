@@ -2,8 +2,9 @@
 Bias Checker Agent.
 Audits evaluation outputs for potential bias or unfairness.
 """
-from typing import Any, Dict, Optional
+
 import uuid
+from typing import Any, Dict, Optional
 
 from agents.base import BaseAgent
 from schemas.evaluation import BiasAudit, BiasFlag
@@ -37,7 +38,7 @@ class BiasCheckerAgent(BaseAgent):
         technical_score: Optional[float] = None,
         behavioral_score: Optional[float] = None,
         evaluation_sections: Optional[Dict[str, str]] = None,
-        **kwargs
+        **kwargs,
     ) -> Dict[str, Any]:
         """
         Audit the SYSTEM'S EVALUATION (not the raw candidate transcript) for bias.
@@ -68,8 +69,14 @@ class BiasCheckerAgent(BaseAgent):
             prompt = self.load_prompt("bias_checker.md")
             prompt = prompt.format(
                 transcript=transcript_text,
-                technical_score=technical_score if technical_score is not None else "not evaluated",
-                behavioral_score=behavioral_score if behavioral_score is not None else "not evaluated",
+                technical_score=(
+                    technical_score if technical_score is not None else "not evaluated"
+                ),
+                behavioral_score=(
+                    behavioral_score
+                    if behavioral_score is not None
+                    else "not evaluated"
+                ),
                 evaluation_text=evaluation_text,
             )
 
@@ -128,7 +135,10 @@ class BiasCheckerAgent(BaseAgent):
                 fairness_status=result.fairness_status,
                 explanation=result.explanation,
                 confidence=result.confidence,
-                requires_human_review=len([f for f in flags if f.severity in ["high", "critical"]]) > 0,
+                requires_human_review=len(
+                    [f for f in flags if f.severity in ["high", "critical"]]
+                )
+                > 0,
             )
 
             return {"bias_audit": audit}
@@ -156,4 +166,8 @@ class BiasCheckerAgent(BaseAgent):
             text = sections.get(key)
             if text:
                 blocks.append(f"### {header} ({key})\n{text}")
-        return "\n\n".join(blocks) if blocks else "No evaluator rationale was provided for this audit."
+        return (
+            "\n\n".join(blocks)
+            if blocks
+            else "No evaluator rationale was provided for this audit."
+        )

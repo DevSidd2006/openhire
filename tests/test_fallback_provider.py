@@ -3,6 +3,7 @@ rate-limited key falls back to the system key for THAT call, and reports
 the failure via a callback (which Task 11 uses to mark the credential
 status='failed'), while any other transient error still propagates so
 BaseAgent's existing retry logic (agents/base.py) handles it unchanged."""
+
 from unittest.mock import AsyncMock
 
 import pytest

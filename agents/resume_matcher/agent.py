@@ -10,6 +10,7 @@ Here every competency in the job's rubric is scored 1-5 against written
 anchors, and every score must cite the resume spans that justify it. Scores
 citing nothing real are excluded rather than counted as zero.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -59,8 +60,10 @@ class ResumeMatcherAgent(BaseAgent):
 
         retrieved: Dict[str, List[ResumeSpan]] = {}
         for comp in job_rubric.competencies:
-            retrieved[comp.name] = await self.semantic_matcher.retrieve_spans_for_competency(
-                comp, spans, k=RETRIEVAL_K
+            retrieved[comp.name] = (
+                await self.semantic_matcher.retrieve_spans_for_competency(
+                    comp, spans, k=RETRIEVAL_K
+                )
             )
 
         verdicts = await self._verify(job_rubric, retrieved, parsed_resume)
@@ -84,13 +87,18 @@ class ResumeMatcherAgent(BaseAgent):
         }
 
     async def _verify(
-        self, rubric: JobRubric, retrieved: Dict[str, List[ResumeSpan]], resume: ParsedResume
+        self,
+        rubric: JobRubric,
+        retrieved: Dict[str, List[ResumeSpan]],
+        resume: ParsedResume,
     ) -> List[CompetencyVerdict]:
         """One LLM call scoring every competency, then citation validation."""
         prompt = self._build_prompt(rubric, retrieved, resume)
 
         batch = await self.call_llm_structured(
-            prompt, _VerdictBatch.model_json_schema(), validate=_VerdictBatch.model_validate
+            prompt,
+            _VerdictBatch.model_json_schema(),
+            validate=_VerdictBatch.model_validate,
         )
 
         validated: List[CompetencyVerdict] = []
@@ -100,20 +108,29 @@ class ResumeMatcherAgent(BaseAgent):
         return validated
 
     def _build_prompt(
-        self, rubric: JobRubric, retrieved: Dict[str, List[ResumeSpan]], resume: ParsedResume
+        self,
+        rubric: JobRubric,
+        retrieved: Dict[str, List[ResumeSpan]],
+        resume: ParsedResume,
     ) -> str:
         template = self.load_prompt("competency_verifier.md")
         blocks = []
         for comp in rubric.competencies:
-            spans_block = "\n".join(
-                f"[{s.span_id}] ({s.span_type}) {s.text}" for s in retrieved.get(comp.name, [])
-            ) or "(no evidence retrieved for this competency)"
+            spans_block = (
+                "\n".join(
+                    f"[{s.span_id}] ({s.span_type}) {s.text}"
+                    for s in retrieved.get(comp.name, [])
+                )
+                or "(no evidence retrieved for this competency)"
+            )
             blocks.append(
                 template.format(
                     competency_name=comp.name,
                     competency_definition=comp.definition,
-                    anchor_1=comp.anchors[1], anchor_2=comp.anchors[2],
-                    anchor_3=comp.anchors[3], anchor_4=comp.anchors[4],
+                    anchor_1=comp.anchors[1],
+                    anchor_2=comp.anchors[2],
+                    anchor_3=comp.anchors[3],
+                    anchor_4=comp.anchors[4],
                     anchor_5=comp.anchors[5],
                     spans_block=spans_block,
                     structured_features=(
@@ -138,4 +155,6 @@ class ResumeMatcherAgent(BaseAgent):
             for v in verdicts
             if v.competency_name in result.scored_competencies
         ]
-        return f"Band {result.band}, coverage {result.coverage:.0%}. " + "; ".join(parts)
+        return f"Band {result.band}, coverage {result.coverage:.0%}. " + "; ".join(
+            parts
+        )

@@ -5,6 +5,7 @@ Thin translators, same pattern as api/routes/jobs.py: no resume-parsing
 logic lives here - that stays inside `agents/resume_parser/agent.py` via
 `services/candidate_service.py`.
 """
+
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 
 from api.models_candidates import (
@@ -38,7 +39,9 @@ _MAX_RESUME_FILE_BYTES = 5 * 1024 * 1024
     response_model=CandidateResponse,
     status_code=201,
     responses={
-        409: {"description": "A candidate with the supplied candidate_id already exists."},
+        409: {
+            "description": "A candidate with the supplied candidate_id already exists."
+        },
     },
 )
 async def register_candidate(
@@ -104,12 +107,15 @@ async def parse_resume_file(
         )
 
     try:
-        resume_text, source_format = extract_resume_text(resume_file.filename or "", content)
+        resume_text, source_format = extract_resume_text(
+            resume_file.filename or "", content
+        )
     except (UnsupportedResumeFormatError, ResumeExtractionError) as exc:
         raise BadRequestError(str(exc)) from exc
 
     parsed_resume, used_fallback, warning = await service.preview_resume(
-        resume_text=resume_text, candidate_name=candidate_name,
+        resume_text=resume_text,
+        candidate_name=candidate_name,
     )
     parsed_resume = parsed_resume.model_copy(update={"source_format": source_format})
     return ParseResumeFileResponse(
@@ -212,5 +218,7 @@ async def update_candidate(
     await service.validate_candidate_ownership(candidate_id, user_id)
     data = payload.model_dump(exclude_unset=True)
     resume_text = data.pop("resume_text", None)
-    record = await service.update_candidate(candidate_id, resume_text=resume_text, patch=data)
+    record = await service.update_candidate(
+        candidate_id, resume_text=resume_text, patch=data
+    )
     return CandidateResponse.from_record(record)

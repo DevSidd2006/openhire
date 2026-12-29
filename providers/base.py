@@ -1,6 +1,7 @@
 """
 Base provider interfaces.
 """
+
 from abc import ABC, abstractmethod
 from typing import Any, Dict, Optional
 
@@ -58,12 +59,16 @@ class VectorStore(ABC):
     """Abstract base class for vector stores."""
 
     @abstractmethod
-    async def add(self, ids: list[str], texts: list[str], embeddings: list[list[float]]) -> None:
+    async def add(
+        self, ids: list[str], texts: list[str], embeddings: list[list[float]]
+    ) -> None:
         """Add items to the store."""
         pass
 
     @abstractmethod
-    async def search(self, query_embedding: list[float], top_k: int = 5) -> list[Dict[str, Any]]:
+    async def search(
+        self, query_embedding: list[float], top_k: int = 5
+    ) -> list[Dict[str, Any]]:
         """Search for similar items."""
         pass
 

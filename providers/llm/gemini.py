@@ -8,10 +8,12 @@ already understands, same "never fabricate on failure" policy. No second
 retry mechanism is introduced here; classification is this provider's only
 job, exactly like OpenAIProvider.
 """
+
 import json
 from typing import Any, Dict
 
-from providers.base import LLMProvider, LLMPermanentError, LLMTransientError
+from providers.base import LLMPermanentError, LLMProvider, LLMTransientError
+
 
 class GeminiProvider(LLMProvider):
     """Gemini LLM provider (Google `google-genai` SDK)."""
@@ -29,6 +31,7 @@ class GeminiProvider(LLMProvider):
         # (same pattern as OpenAIProvider).
         try:
             from google import genai
+
             self.client = genai.Client(api_key=api_key)
         except ImportError:
             raise ImportError(
@@ -72,8 +75,8 @@ class GeminiProvider(LLMProvider):
             raise self._classify(e) from e
 
         self._require_completed(response)
-        text = response.output_text
-        if not text:
+        text = getattr(response, "output_text", None)
+        if not isinstance(text, str) or not text:
             raise LLMTransientError("Gemini response had empty content")
         return text
 
@@ -116,14 +119,16 @@ class GeminiProvider(LLMProvider):
             raise self._classify(e) from e
 
         self._require_completed(response)
-        text = response.output_text
-        if not text:
+        text = getattr(response, "output_text", None)
+        if not isinstance(text, str) or not text:
             raise LLMTransientError("Gemini structured response had empty content")
 
         try:
             return json.loads(text)
         except (json.JSONDecodeError, ValueError, TypeError) as e:
-            raise LLMTransientError(f"Gemini returned malformed structured JSON: {e}") from e
+            raise LLMTransientError(
+                f"Gemini returned malformed structured JSON: {e}"
+            ) from e
 
     @staticmethod
     def _require_completed(response) -> None:

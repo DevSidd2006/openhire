@@ -4,6 +4,7 @@ The approval gate is the point of these tests: a malformed rubric silently
 corrupts every ranking on its job, so `validate_approvable` must catch every
 violation rather than warn about them.
 """
+
 import pytest
 from pydantic import ValidationError
 
@@ -15,7 +16,13 @@ def _comp(name, weight):
         name=name,
         definition=f"Ability to do {name}",
         weight=weight,
-        anchors={1: "none", 2: "emerging", 3: "proficient", 4: "strong", 5: "exceptional"},
+        anchors={
+            1: "none",
+            2: "emerging",
+            3: "proficient",
+            4: "strong",
+            5: "exceptional",
+        },
     )
 
 

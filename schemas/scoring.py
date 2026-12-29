@@ -1,14 +1,22 @@
 """
 Scoring and reporting related schemas.
 """
+
 from typing import List, Optional
+
 from pydantic import BaseModel, Field
 
-from schemas.evaluation import IntegrityFlag, BiasFlag, CompetencyScore, ClaimVerification
+from schemas.evaluation import (
+    BiasFlag,
+    ClaimVerification,
+    CompetencyScore,
+    IntegrityFlag,
+)
 
 
 class CandidateScores(BaseModel):
     """Complete candidate scores, synthesized by the ScoringAgent."""
+
     score_id: str
     candidate_id: str
     job_id: str
@@ -47,6 +55,7 @@ class CandidateScores(BaseModel):
 
 class CandidateReport(BaseModel):
     """Comprehensive candidate evaluation report, produced by the ReportGeneratorAgent."""
+
     report_id: str
     candidate_id: str
     job_id: str
@@ -80,6 +89,7 @@ class CandidateReport(BaseModel):
 
 class LeaderboardEntry(BaseModel):
     """Single entry in candidate leaderboard, produced by the LeaderboardAgent."""
+
     entry_id: str
     rank: int
     candidate_id: str
@@ -96,12 +106,18 @@ class LeaderboardEntry(BaseModel):
     has_bias_concerns: bool
     requires_human_review: bool
 
-    is_selected: bool = Field(default=False, description="Whether this candidate is selected for one of the job openings")
-    selection_status: str = Field(default="pending", description="selected, waitlisted, or rejected")
+    is_selected: bool = Field(
+        default=False,
+        description="Whether this candidate is selected for one of the job openings",
+    )
+    selection_status: str = Field(
+        default="pending", description="selected, waitlisted, or rejected"
+    )
 
 
 class CandidateLeaderboard(BaseModel):
     """Ranked candidate leaderboard, produced by the LeaderboardAgent."""
+
     leaderboard_id: str
     job_id: str
     openings: int = Field(default=1, description="Number of job openings/vacancies")

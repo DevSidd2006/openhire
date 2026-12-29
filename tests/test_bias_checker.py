@@ -1,12 +1,14 @@
 """Tests for P0-5: the bias checker must actually receive evaluator
 rationale (not just the raw transcript), and must ground any evidence it
 cites in that real rationale text rather than fabricating it."""
+
 import json
+
 import pytest
 
 from agents.bias_checker.agent import BiasCheckerAgent
 from orchestration.graph import _build_evaluation_sections
-from schemas.evaluation import TechnicalEvaluation, BehavioralEvaluation
+from schemas.evaluation import BehavioralEvaluation, TechnicalEvaluation
 from tests.fakes import SingleResponseLLMProvider
 
 
@@ -53,16 +55,22 @@ class TestBuildEvaluationSections:
 
 class TestBiasCheckerReceivesRationale:
     @pytest.mark.asyncio
-    async def test_evaluation_rationale_reaches_the_prompt(self, sample_interview_transcript):
+    async def test_evaluation_rationale_reaches_the_prompt(
+        self, sample_interview_transcript
+    ):
         """The orchestration bug (P0-5) was that evaluation_text never
         reached the bias checker at all. Assert the actual evaluator
         rationale text is present in the prompt the LLM sees."""
-        fake = SingleResponseLLMProvider(json.dumps({
-            "flags": [],
-            "fairness_status": "pass",
-            "explanation": "No bias detected",
-            "confidence": 0.8,
-        }))
+        fake = SingleResponseLLMProvider(
+            json.dumps(
+                {
+                    "flags": [],
+                    "fairness_status": "pass",
+                    "explanation": "No bias detected",
+                    "confidence": 0.8,
+                }
+            )
+        )
         agent = BiasCheckerAgent(llm_provider=fake)
 
         sections = _build_evaluation_sections(_tech_eval(), _behav_eval(), None, None)
@@ -81,22 +89,28 @@ class TestBiasCheckerReceivesRationale:
         assert "articulate and collaborative" in prompt
 
     @pytest.mark.asyncio
-    async def test_flag_evidence_grounded_in_real_rationale_text(self, sample_interview_transcript):
-        fake = SingleResponseLLMProvider(json.dumps({
-            "flags": [
+    async def test_flag_evidence_grounded_in_real_rationale_text(
+        self, sample_interview_transcript
+    ):
+        fake = SingleResponseLLMProvider(
+            json.dumps(
                 {
-                    "bias_type": "personality_assumption",
-                    "severity": "low",
-                    "confidence": 0.6,
-                    "evidence_source": "behavioral_evaluation",
-                    "description": "Praise focuses on personality trait, not a demonstrated skill",
-                    "recommendation": "Re-anchor to job-relevant behaviors",
+                    "flags": [
+                        {
+                            "bias_type": "personality_assumption",
+                            "severity": "low",
+                            "confidence": 0.6,
+                            "evidence_source": "behavioral_evaluation",
+                            "description": "Praise focuses on personality trait, not a demonstrated skill",
+                            "recommendation": "Re-anchor to job-relevant behaviors",
+                        }
+                    ],
+                    "fairness_status": "flagged",
+                    "explanation": "One concern found",
+                    "confidence": 0.7,
                 }
-            ],
-            "fairness_status": "flagged",
-            "explanation": "One concern found",
-            "confidence": 0.7,
-        }))
+            )
+        )
         agent = BiasCheckerAgent(llm_provider=fake)
         behav_eval = _behav_eval()
         sections = _build_evaluation_sections(_tech_eval(), behav_eval, None, None)
@@ -121,21 +135,25 @@ class TestBiasCheckerReceivesRationale:
     async def test_flag_with_unresolvable_source_keeps_flag_without_fabricated_evidence(
         self, sample_interview_transcript
     ):
-        fake = SingleResponseLLMProvider(json.dumps({
-            "flags": [
+        fake = SingleResponseLLMProvider(
+            json.dumps(
                 {
-                    "bias_type": "other",
-                    "severity": "low",
+                    "flags": [
+                        {
+                            "bias_type": "other",
+                            "severity": "low",
+                            "confidence": 0.5,
+                            "evidence_source": "resume_audit",  # not provided this run
+                            "description": "Unclear",
+                            "recommendation": "Review manually",
+                        }
+                    ],
+                    "fairness_status": "flagged",
+                    "explanation": "N/A",
                     "confidence": 0.5,
-                    "evidence_source": "resume_audit",  # not provided this run
-                    "description": "Unclear",
-                    "recommendation": "Review manually",
                 }
-            ],
-            "fairness_status": "flagged",
-            "explanation": "N/A",
-            "confidence": 0.5,
-        }))
+            )
+        )
         agent = BiasCheckerAgent(llm_provider=fake)
         sections = _build_evaluation_sections(_tech_eval(), _behav_eval(), None, None)
 
@@ -151,12 +169,16 @@ class TestBiasCheckerReceivesRationale:
 
     @pytest.mark.asyncio
     async def test_no_bias_is_a_valid_empty_result(self, sample_interview_transcript):
-        fake = SingleResponseLLMProvider(json.dumps({
-            "flags": [],
-            "fairness_status": "pass",
-            "explanation": "Evaluation appears fair and job-relevant",
-            "confidence": 0.8,
-        }))
+        fake = SingleResponseLLMProvider(
+            json.dumps(
+                {
+                    "flags": [],
+                    "fairness_status": "pass",
+                    "explanation": "Evaluation appears fair and job-relevant",
+                    "confidence": 0.8,
+                }
+            )
+        )
         agent = BiasCheckerAgent(llm_provider=fake)
         sections = _build_evaluation_sections(_tech_eval(), _behav_eval(), None, None)
 

@@ -1,8 +1,8 @@
 """
 Mock vector store for testing.
 """
+
 from typing import Any, Dict, List
-import json
 
 from providers.base import VectorStore
 
@@ -13,7 +13,9 @@ class MockVectorStore(VectorStore):
     def __init__(self):
         self.store: Dict[str, Dict[str, Any]] = {}
 
-    async def add(self, ids: List[str], texts: List[str], embeddings: List[List[float]]) -> None:
+    async def add(
+        self, ids: List[str], texts: List[str], embeddings: List[List[float]]
+    ) -> None:
         """Add items to the store."""
         for id_, text, embedding in zip(ids, texts, embeddings):
             self.store[id_] = {
@@ -22,7 +24,9 @@ class MockVectorStore(VectorStore):
                 "embedding": embedding,
             }
 
-    async def search(self, query_embedding: List[float], top_k: int = 5) -> List[Dict[str, Any]]:
+    async def search(
+        self, query_embedding: List[float], top_k: int = 5
+    ) -> List[Dict[str, Any]]:
         """Search for similar items using simple cosine similarity."""
         if not self.store:
             return []
@@ -30,6 +34,7 @@ class MockVectorStore(VectorStore):
         # Calculate cosine similarity
         def cosine_similarity(a: List[float], b: List[float]) -> float:
             import math
+
             dot_product = sum(x * y for x, y in zip(a, b))
             norm_a = math.sqrt(sum(x * x for x in a))
             norm_b = math.sqrt(sum(x * x for x in b))

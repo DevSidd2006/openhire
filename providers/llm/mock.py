@@ -1,6 +1,7 @@
 """
 Mock LLM provider for development and testing.
 """
+
 import json
 import re
 from typing import Any, Dict
@@ -120,7 +121,6 @@ class MockLLMProvider(LLMProvider):
         span ids would be silently thrown away and every competency would
         come back insufficient.
         """
-        import re
 
         competencies = re.findall(r"^Name: (.+)$", prompt, flags=re.MULTILINE)
         blocks = prompt.split("# Competency Verifier Agent Prompt")
@@ -148,7 +148,9 @@ class MockLLMProvider(LLMProvider):
                     "score": 4 if demonstrated else (2 if span_ids else 1),
                     "cited_span_ids": span_ids[:2],
                     "rationale": f"Mock verdict for {name}",
-                    "evidence_sufficiency": "sufficient" if span_ids else "insufficient",
+                    "evidence_sufficiency": (
+                        "sufficient" if span_ids else "insufficient"
+                    ),
                 }
             )
 
@@ -207,7 +209,11 @@ class MockLLMProvider(LLMProvider):
                     {"name": "SQL", "weight": 0.20},
                     {"name": "Problem Solving", "weight": 0.20},
                 ],
-                "interview_topics": ["Python fundamentals", "API design", "SQL queries"],
+                "interview_topics": [
+                    "Python fundamentals",
+                    "API design",
+                    "SQL queries",
+                ],
             }
         )
 
@@ -376,9 +382,11 @@ class MockLLMProvider(LLMProvider):
         """Mock report generation."""
         return "Mock comprehensive evaluation report for the candidate."
 
-    def _create_mock_structure(self, schema: Dict[str, Any], prompt: str) -> Dict[str, Any]:
+    def _create_mock_structure(
+        self, schema: Dict[str, Any], prompt: str
+    ) -> Dict[str, Any]:
         """Create a mock structure matching the schema."""
-        result = {}
+        result: Dict[str, Any] = {}
         if "properties" in schema:
             for key, prop in schema["properties"].items():
                 if prop.get("type") == "string":

@@ -91,6 +91,7 @@ recorded, and a restored copy of that session would incorrectly still look
 ACTIVE. Both methods now persist the record on that exception path too,
 before re-raising it unchanged.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
@@ -179,7 +180,9 @@ class InterviewService:
             parsed_resume,
             candidate_id=candidate_id,
             max_questions=max_questions,
-            interviewer=self._interviewer_factory() if self._interviewer_factory else None,
+            interviewer=(
+                self._interviewer_factory() if self._interviewer_factory else None
+            ),
         )
         await runner.start()
 
@@ -191,12 +194,13 @@ class InterviewService:
         record = record.model_copy(update={"application_id": application_id})
         try:
             await self._sessions.save(record)
-        except Exception as exc:
+        except Exception:
             logger.error(
                 "Failed to persist session record on creation (fatal)",
                 exc_info=True,
-                extra=log_context(event="session_creation_persistence_failure",
-                                  session_id=session_id),
+                extra=log_context(
+                    event="session_creation_persistence_failure", session_id=session_id
+                ),
             )
             raise
 
@@ -242,7 +246,9 @@ class InterviewService:
         runner = await self._restore_runner(session_id)
         return await self._registry.restore_session(session_id, runner)
 
-    async def submit_answer(self, session_id: str, answer_text: str) -> AnswerSubmissionResult:
+    async def submit_answer(
+        self, session_id: str, answer_text: str
+    ) -> AnswerSubmissionResult:
         """Submit one answer.
 
         The answer text is untrusted candidate content and is passed
@@ -408,7 +414,10 @@ class InterviewService:
     # ------------------------------------------------------------------
 
     async def _on_sealed(
-        self, session_id: str, runner: InterviewSessionRunner, termination_reason: Optional[str]
+        self,
+        session_id: str,
+        runner: InterviewSessionRunner,
+        termination_reason: Optional[str],
     ) -> None:
         logger.info(
             "interview finished",
@@ -466,18 +475,24 @@ class InterviewService:
             existing = await self._sessions.get(session_id)
             record = SessionRecord.from_runner(session_id, runner)
             carried_application_id = (
-                application_id if application_id is not None
+                application_id
+                if application_id is not None
                 else (existing.application_id if existing is not None else None)
             )
-            record = record.model_copy(update={"application_id": carried_application_id})
+            record = record.model_copy(
+                update={"application_id": carried_application_id}
+            )
             await self._sessions.save(record)
         except Exception as exc:  # noqa: BLE001
             logger.error(
                 "PERSISTENCE_FAILURE session record not saved: %s",
                 exc,
                 exc_info=True,
-                extra=log_context(event="persistence_failure", kind="session_record",
-                                  session_id=session_id),
+                extra=log_context(
+                    event="persistence_failure",
+                    kind="session_record",
+                    session_id=session_id,
+                ),
             )
 
     async def _restore_runner(self, session_id: str) -> InterviewSessionRunner:
@@ -517,7 +532,9 @@ class InterviewService:
                 status=record.status,
                 candidate_id=record.candidate_id,
                 interview_id=record.interview_id,
-                interviewer=self._interviewer_factory() if self._interviewer_factory else None,
+                interviewer=(
+                    self._interviewer_factory() if self._interviewer_factory else None
+                ),
             )
         except InterviewSessionError as exc:
             # The persisted state exists but is not internally consistent
@@ -534,12 +551,16 @@ class InterviewService:
         logger.info(
             "session restored from persisted state",
             extra=log_context(
-                event="session_restored", session_id=session_id, status=record.status.value,
+                event="session_restored",
+                session_id=session_id,
+                status=record.status.value,
             ),
         )
         return runner
 
-    async def _persist_transcript(self, session_id: str, runner: InterviewSessionRunner) -> bool:
+    async def _persist_transcript(
+        self, session_id: str, runner: InterviewSessionRunner
+    ) -> bool:
         """Attempt to store the sealed transcript. Returns whether it is now
         actually present in the repository.
 
@@ -567,8 +588,11 @@ class InterviewService:
                 "PERSISTENCE_FAILURE sealed transcript unavailable: %s",
                 exc,
                 exc_info=True,
-                extra=log_context(event="persistence_failure", kind="transcript",
-                                  session_id=session_id),
+                extra=log_context(
+                    event="persistence_failure",
+                    kind="transcript",
+                    session_id=session_id,
+                ),
             )
             return False
 
@@ -580,8 +604,11 @@ class InterviewService:
                 transcript.interview_id,
                 exc,
                 exc_info=True,
-                extra=log_context(event="persistence_failure", kind="transcript",
-                                  session_id=session_id),
+                extra=log_context(
+                    event="persistence_failure",
+                    kind="transcript",
+                    session_id=session_id,
+                ),
             )
             return False
 

@@ -2,24 +2,25 @@
 LangGraph-based orchestration for the hiring evaluation pipeline.
 Defines the flow from input to final leaderboard.
 """
+
 import asyncio
 from typing import Any, Dict, List, Optional, TypedDict
 
-from langgraph.graph import StateGraph, START, END
+from langgraph.graph import END, START, StateGraph
 
 from agents import (
-    JDAnalyzerAgent,
-    ResumeParserAgent,
-    ResumeMatcherAgent,
-    InterviewerAgent,
-    TechnicalEvaluatorAgent,
     BehavioralEvaluatorAgent,
-    ResumeAuditorAgent,
-    IntegrityAgent,
     BiasCheckerAgent,
-    ScoringAgent,
-    ReportGeneratorAgent,
+    IntegrityAgent,
+    InterviewerAgent,
+    JDAnalyzerAgent,
     LeaderboardAgent,
+    ReportGeneratorAgent,
+    ResumeAuditorAgent,
+    ResumeMatcherAgent,
+    ResumeParserAgent,
+    ScoringAgent,
+    TechnicalEvaluatorAgent,
 )
 
 
@@ -117,13 +118,18 @@ def _build_evaluation_sections(
 
     if resume_audit:
         sections["resume_audit"] = "\n".join(
-            f"- Claim \"{v.claim.resume_claim}\" -> {v.verification_status}: {v.explanation}"
+            f'- Claim "{v.claim.resume_claim}" -> {v.verification_status}: {v.explanation}'
             for v in resume_audit
         )
 
     if integrity_evaluation:
-        parts = [f"Overall integrity: {integrity_evaluation.overall_integrity}. {integrity_evaluation.explanation}"]
-        parts.extend(f"- Flag ({flag.severity}): {flag.description}" for flag in integrity_evaluation.flags)
+        parts = [
+            f"Overall integrity: {integrity_evaluation.overall_integrity}. {integrity_evaluation.explanation}"
+        ]
+        parts.extend(
+            f"- Flag ({flag.severity}): {flag.description}"
+            for flag in integrity_evaluation.flags
+        )
         sections["integrity"] = "\n".join(parts)
 
     return sections
@@ -185,7 +191,10 @@ def create_pipeline_graph():
         result = _unwrap(agent_result)
         audit_logs = state["audit_logs"] + _audit_logs(agent_result)
         if result.get("job_description"):
-            return {"job_description": result["job_description"], "audit_logs": audit_logs}
+            return {
+                "job_description": result["job_description"],
+                "audit_logs": audit_logs,
+            }
         # The failure reason is normally inside the unwrapped result (see
         # JDAnalyzerAgent.execute's except branch); agent_result.get("error")
         # is only populated in the rarer case where execute() itself raised
@@ -236,7 +245,10 @@ def create_pipeline_graph():
         informational evidence-quality flag.
         """
         if not state["job_description"]:
-            return {"errors": state["errors"] + ["No job description; skipping resume matching"]}
+            return {
+                "errors": state["errors"]
+                + ["No job description; skipping resume matching"]
+            }
 
         rubric = state.get("job_rubric")
         if not rubric:
@@ -288,7 +300,10 @@ def create_pipeline_graph():
         against the separately-supplied `interview_transcript`, not this
         node's `interview_questions` output."""
         if not state["job_description"]:
-            return {"errors": state["errors"] + ["No job description; skipping interview questions"]}
+            return {
+                "errors": state["errors"]
+                + ["No job description; skipping interview questions"]
+            }
 
         candidate_ids = [
             c for c in state["shortlisted_candidates"] if c in state["parsed_resumes"]
@@ -315,19 +330,24 @@ def create_pipeline_graph():
                 errors.append(f"Question generation failed for {candidate_id}")
 
         return {
-            "interview_questions": {**state["interview_questions"], **interview_questions},
+            "interview_questions": {
+                **state["interview_questions"],
+                **interview_questions,
+            },
             "errors": state["errors"] + errors,
             "audit_logs": state["audit_logs"] + _audit_logs(agent_results),
         }
 
     async def node_run_parallel_evaluations(state: PipelineState) -> Dict[str, Any]:
         """Run technical, behavioral, resume audit, and integrity evaluations for every
-        eligible candidate concurrently (all candidates x all 4 eval types in one gather)."""
+        eligible candidate concurrently (all candidates x all 4 eval types in one gather).
+        """
 
         eligible_candidates = [
             candidate_id
             for candidate_id in state["shortlisted_candidates"]
-            if candidate_id in state["parsed_resumes"] and candidate_id in state["interview_transcripts"]
+            if candidate_id in state["parsed_resumes"]
+            and candidate_id in state["interview_transcripts"]
         ]
 
         # Flat list of (candidate_id, eval_type, coroutine) so every evaluation for
@@ -339,28 +359,52 @@ def create_pipeline_graph():
             resume = state["parsed_resumes"][candidate_id]
             transcript = state["interview_transcripts"][candidate_id]
 
-            task_specs.append((candidate_id, "technical", technical_evaluator.run(
-                run_id=state.get("run_id"),
-                job_description=job_desc,
-                parsed_resume=resume,
-                interview_transcript=transcript,
-            )))
-            task_specs.append((candidate_id, "behavioral", behavioral_evaluator.run(
-                run_id=state.get("run_id"),
-                job_description=job_desc,
-                parsed_resume=resume,
-                interview_transcript=transcript,
-            )))
-            task_specs.append((candidate_id, "resume_audit", resume_auditor.run(
-                run_id=state.get("run_id"),
-                parsed_resume=resume,
-                interview_transcript=transcript,
-            )))
-            task_specs.append((candidate_id, "integrity", integrity_agent.run(
-                run_id=state.get("run_id"),
-                parsed_resume=resume,
-                interview_transcript=transcript,
-            )))
+            task_specs.append(
+                (
+                    candidate_id,
+                    "technical",
+                    technical_evaluator.run(
+                        run_id=state.get("run_id"),
+                        job_description=job_desc,
+                        parsed_resume=resume,
+                        interview_transcript=transcript,
+                    ),
+                )
+            )
+            task_specs.append(
+                (
+                    candidate_id,
+                    "behavioral",
+                    behavioral_evaluator.run(
+                        run_id=state.get("run_id"),
+                        job_description=job_desc,
+                        parsed_resume=resume,
+                        interview_transcript=transcript,
+                    ),
+                )
+            )
+            task_specs.append(
+                (
+                    candidate_id,
+                    "resume_audit",
+                    resume_auditor.run(
+                        run_id=state.get("run_id"),
+                        parsed_resume=resume,
+                        interview_transcript=transcript,
+                    ),
+                )
+            )
+            task_specs.append(
+                (
+                    candidate_id,
+                    "integrity",
+                    integrity_agent.run(
+                        run_id=state.get("run_id"),
+                        parsed_resume=resume,
+                        interview_transcript=transcript,
+                    ),
+                )
+            )
 
         agent_results = await asyncio.gather(*[spec[2] for spec in task_specs])
 
@@ -370,34 +414,54 @@ def create_pipeline_graph():
         integrity_evaluations = {}
         errors = []
 
-        for (candidate_id, eval_type, _), agent_result in zip(task_specs, agent_results):
+        for (candidate_id, eval_type, _), agent_result in zip(
+            task_specs, agent_results
+        ):
             result = _unwrap(agent_result)
             if eval_type == "technical" and result.get("technical_evaluation"):
                 technical_evaluations[candidate_id] = result["technical_evaluation"]
             elif eval_type == "behavioral" and result.get("behavioral_evaluation"):
                 behavioral_evaluations[candidate_id] = result["behavioral_evaluation"]
-            elif eval_type == "resume_audit" and result.get("claim_verifications") is not None:
+            elif (
+                eval_type == "resume_audit"
+                and result.get("claim_verifications") is not None
+            ):
                 resume_audits[candidate_id] = result["claim_verifications"]
             elif eval_type == "integrity" and result.get("integrity_evaluation"):
                 integrity_evaluations[candidate_id] = result["integrity_evaluation"]
             else:
-                errors.append(f"{eval_type} evaluation failed for {candidate_id}: {agent_result.get('error')}")
+                errors.append(
+                    f"{eval_type} evaluation failed for {candidate_id}: {agent_result.get('error')}"
+                )
 
         return {
-            "technical_evaluations": {**state["technical_evaluations"], **technical_evaluations},
-            "behavioral_evaluations": {**state["behavioral_evaluations"], **behavioral_evaluations},
+            "technical_evaluations": {
+                **state["technical_evaluations"],
+                **technical_evaluations,
+            },
+            "behavioral_evaluations": {
+                **state["behavioral_evaluations"],
+                **behavioral_evaluations,
+            },
             "resume_audits": {**state["resume_audits"], **resume_audits},
-            "integrity_evaluations": {**state["integrity_evaluations"], **integrity_evaluations},
+            "integrity_evaluations": {
+                **state["integrity_evaluations"],
+                **integrity_evaluations,
+            },
             "errors": state["errors"] + errors,
             "audit_logs": state["audit_logs"] + _audit_logs(agent_results),
         }
 
     async def node_run_bias_check(state: PipelineState) -> Dict[str, Any]:
         """Check for bias in evaluations, for every candidate concurrently."""
-        job_id = state["job_description"].job_id if state["job_description"] else "unknown"
+        job_id = (
+            state["job_description"].job_id if state["job_description"] else "unknown"
+        )
 
         candidate_ids = [
-            c for c in state["shortlisted_candidates"] if c in state["interview_transcripts"]
+            c
+            for c in state["shortlisted_candidates"]
+            if c in state["interview_transcripts"]
         ]
         bias_tasks = []
         for candidate_id in candidate_ids:
@@ -407,19 +471,23 @@ def create_pipeline_graph():
             resume_audit = state["resume_audits"].get(candidate_id)
             integrity_eval = state["integrity_evaluations"].get(candidate_id)
 
-            bias_tasks.append(bias_checker.run(
-                run_id=state.get("run_id"),
-                candidate_id=candidate_id,
-                job_id=job_id,
-                interview_transcript=transcript,
-                # A missing evaluation is passed through as None rather than
-                # disguised as an average 7.0 score (P0-4).
-                technical_score=tech_eval.technical_score if tech_eval else None,
-                behavioral_score=behav_eval.behavioral_score if behav_eval else None,
-                evaluation_sections=_build_evaluation_sections(
-                    tech_eval, behav_eval, resume_audit, integrity_eval
-                ),
-            ))
+            bias_tasks.append(
+                bias_checker.run(
+                    run_id=state.get("run_id"),
+                    candidate_id=candidate_id,
+                    job_id=job_id,
+                    interview_transcript=transcript,
+                    # A missing evaluation is passed through as None rather than
+                    # disguised as an average 7.0 score (P0-4).
+                    technical_score=tech_eval.technical_score if tech_eval else None,
+                    behavioral_score=(
+                        behav_eval.behavioral_score if behav_eval else None
+                    ),
+                    evaluation_sections=_build_evaluation_sections(
+                        tech_eval, behav_eval, resume_audit, integrity_eval
+                    ),
+                )
+            )
 
         agent_results = await asyncio.gather(*bias_tasks)
 
@@ -497,7 +565,9 @@ def create_pipeline_graph():
 
     async def node_generate_reports(state: PipelineState) -> Dict[str, Any]:
         """Generate comprehensive reports for all candidates."""
-        candidate_ids = [c for c in state["shortlisted_candidates"] if c in state["candidate_scores"]]
+        candidate_ids = [
+            c for c in state["shortlisted_candidates"] if c in state["candidate_scores"]
+        ]
 
         report_tasks = [
             report_generator.run(
@@ -547,19 +617,28 @@ def create_pipeline_graph():
         reports = list(state["candidate_reports"].values())
 
         if not state["shortlisted_candidates"]:
-            return {"errors": state["errors"] + ["No shortlisted candidates; nothing to rank"]}
+            return {
+                "errors": state["errors"]
+                + ["No shortlisted candidates; nothing to rank"]
+            }
 
         # Candidates that were shortlisted but never made it to a report
         # (missing evaluation, failed report generation, etc.) are surfaced
         # explicitly on the leaderboard rather than silently disappearing (P0-4).
         incomplete_candidates = [
-            c for c in state["shortlisted_candidates"] if c not in state["candidate_reports"]
+            c
+            for c in state["shortlisted_candidates"]
+            if c not in state["candidate_reports"]
         ]
 
         agent_result = await leaderboard_agent.run(
             run_id=state.get("run_id"),
             reports=reports,
-            job_id=state["job_description"].job_id if state["job_description"] else "unknown",
+            job_id=(
+                state["job_description"].job_id
+                if state["job_description"]
+                else "unknown"
+            ),
             incomplete_candidates=incomplete_candidates,
         )
         result = _unwrap(agent_result)
@@ -573,8 +652,15 @@ def create_pipeline_graph():
             ]
 
         if result.get("leaderboard"):
-            return {"leaderboard": result["leaderboard"], "audit_logs": audit_logs, "errors": errors}
-        return {"errors": errors + ["Leaderboard creation failed"], "audit_logs": audit_logs}
+            return {
+                "leaderboard": result["leaderboard"],
+                "audit_logs": audit_logs,
+                "errors": errors,
+            }
+        return {
+            "errors": errors + ["Leaderboard creation failed"],
+            "audit_logs": audit_logs,
+        }
 
     # ==== Add nodes to graph ====
     graph.add_node("analyze_job", node_analyze_job)

@@ -4,22 +4,27 @@ Scoring API endpoints - Real-time scoring during interviews.
 Provides endpoints to score answers and retrieve accumulated scores
 and summaries during and after interviews.
 """
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
-from typing import Optional, Dict, Any
 
-from services.background_scoring import BackgroundScoringService
-from core.dependencies import get_scoring_service
-from services.background_scoring import BackgroundScoringService, AnswerScore
+from typing import Any, Dict, Optional
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+
 from core.config import AppSettings
 from core.dependencies import (
     get_app_settings,
     get_candidate_repository,
+    get_scoring_service,
     get_session_repository,
 )
 from core.errors import ConflictError, NotFoundError
 from core.security import Principal, PrincipalType, require_authenticated
-from repositories.interfaces import CandidateRepository, SessionRecord, SessionRepository
+from repositories.interfaces import (
+    CandidateRepository,
+    SessionRecord,
+    SessionRepository,
+)
+from services.background_scoring import BackgroundScoringService
 
 router = APIRouter(prefix="/scoring", tags=["scoring"])
 
@@ -74,7 +79,10 @@ async def _authorize_scoring_session(
         )
     if principal.principal_type in _ELEVATED_SCORING_ROLES:
         return session
-    if principal.principal_type is not PrincipalType.CANDIDATE or principal.subject_id is None:
+    if (
+        principal.principal_type is not PrincipalType.CANDIDATE
+        or principal.subject_id is None
+    ):
         raise _hidden_session(
             session_id,
             (
@@ -98,6 +106,7 @@ async def _authorize_scoring_session(
 
 class InitializeScoringRequest(BaseModel):
     """Request to initialize scoring for a session."""
+
     session_id: str
     candidate_id: str
     job_id: str
@@ -105,6 +114,7 @@ class InitializeScoringRequest(BaseModel):
 
 class ScoreAnswerRequest(BaseModel):
     """Request to score a single answer."""
+
     session_id: str
     question_id: str
     question_text: str
@@ -115,6 +125,7 @@ class ScoreAnswerRequest(BaseModel):
 
 class ScoringResponse(BaseModel):
     """Response with scoring summary."""
+
     clarity: int
     completeness: int
     relevance: int
@@ -183,8 +194,11 @@ async def score_answer(
 ) -> Dict[str, Any]:
     """Score a candidate's answer in real-time."""
     await _authorize_scoring_session(
-        session_id=request.session_id, principal=principal, settings=settings,
-        sessions=sessions, candidates=candidates,
+        session_id=request.session_id,
+        principal=principal,
+        settings=settings,
+        sessions=sessions,
+        candidates=candidates,
     )
     score = await service.score_answer(
         session_id=request.session_id,
@@ -202,7 +216,9 @@ async def score_answer(
             "competency": score.competency,
             "timestamp": score.timestamp,
         },
-        "average": round((score.clarity + score.completeness + score.relevance) / 30, 2),
+        "average": round(
+            (score.clarity + score.completeness + score.relevance) / 30, 2
+        ),
     }
 
 
@@ -217,8 +233,11 @@ async def get_session_summary(
 ) -> Optional[Dict[str, Any]]:
     """Get scoring summary for a session."""
     await _authorize_scoring_session(
-        session_id=session_id, principal=principal, settings=settings,
-        sessions=sessions, candidates=candidates,
+        session_id=session_id,
+        principal=principal,
+        settings=settings,
+        sessions=sessions,
+        candidates=candidates,
     )
     return await service.get_session_summary(session_id)
 
@@ -234,8 +253,11 @@ async def get_session_scores(
 ) -> Optional[Dict[str, Any]]:
     """Get accumulated scores for a session."""
     await _authorize_scoring_session(
-        session_id=session_id, principal=principal, settings=settings,
-        sessions=sessions, candidates=candidates,
+        session_id=session_id,
+        principal=principal,
+        settings=settings,
+        sessions=sessions,
+        candidates=candidates,
     )
     scoring = await service.get_session_scores(session_id)
     if not scoring:
@@ -247,8 +269,7 @@ async def get_session_scores(
         "total_answers": len(scoring.answers),
         "average_score": round(scoring.get_average_score() * 100, 1),
         "competency_scores": {
-            k: round(v * 100, 1)
-            for k, v in scoring.get_competency_scores().items()
+            k: round(v * 100, 1) for k, v in scoring.get_competency_scores().items()
         },
     }
 
@@ -264,8 +285,11 @@ async def finalize_scoring(
 ) -> Optional[Dict[str, Any]]:
     """Finalize scoring when interview is complete."""
     await _authorize_scoring_session(
-        session_id=session_id, principal=principal, settings=settings,
-        sessions=sessions, candidates=candidates,
+        session_id=session_id,
+        principal=principal,
+        settings=settings,
+        sessions=sessions,
+        candidates=candidates,
     )
     return await service.finalize_scoring(session_id)
 
@@ -281,8 +305,11 @@ async def clear_session_scores(
 ) -> Dict[str, str]:
     """Clear scores for a session."""
     await _authorize_scoring_session(
-        session_id=session_id, principal=principal, settings=settings,
-        sessions=sessions, candidates=candidates,
+        session_id=session_id,
+        principal=principal,
+        settings=settings,
+        sessions=sessions,
+        candidates=candidates,
     )
     service.clear_session(session_id)
     return {

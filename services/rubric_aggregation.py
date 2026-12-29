@@ -8,6 +8,7 @@ Coverage is a first-class output, not a footnote. A resume too sparse to
 judge receives an evidence-quality flag, but any valid evidence remains
 automatically scoreable so the signal does not block ranking.
 """
+
 from __future__ import annotations
 
 from typing import List, Optional
@@ -58,7 +59,10 @@ def aggregate(
         # A missing verdict and an uncited one are the same thing: no
         # evidence was established, so the competency is unscored rather
         # than scored badly.
-        if verdict is None or verdict.evidence_sufficiency is EvidenceSufficiency.INSUFFICIENT:
+        if (
+            verdict is None
+            or verdict.evidence_sufficiency is EvidenceSufficiency.INSUFFICIENT
+        ):
             uncited.append(comp.name)
             continue
         weighted_sum += comp.weight * verdict.score

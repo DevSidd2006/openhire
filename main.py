@@ -2,27 +2,24 @@
 Main entry point for the OpenHire hiring evaluation pipeline.
 Demonstrates the complete flow from job description through leaderboard generation.
 """
+
 import asyncio
 import json
 import uuid
-from pathlib import Path
-from typing import List
 
 from config.settings import OUTPUTS_DIR
-from utils.logging import setup_logging
-from agents import JDAnalyzerAgent, ResumeParserAgent, InterviewerAgent
-from orchestration.graph import get_pipeline, PipelineState
-from schemas.job import JobDescription
-from schemas.resume import ParsedResume
-from schemas.interview import InterviewTranscript, InterviewQuestion, InterviewAnswer
 from data import (
-    load_job_description,
     load_all_resumes,
     load_interview_transcript,
+    load_job_description,
 )
+from orchestration.graph import PipelineState, get_pipeline
+from schemas.interview import InterviewAnswer, InterviewQuestion, InterviewTranscript
+from schemas.job import JobDescription
+from schemas.resume import ParsedResume
+from utils.logging import setup_logging
 
 # FastAPI app for deployment (Render expects uvicorn main:app)
-from api.app import app
 
 logger = setup_logging(__name__)
 
@@ -30,17 +27,17 @@ logger = setup_logging(__name__)
 def build_job_from_dict(job_dict: dict) -> JobDescription:
     """Convert loaded job dict to JobDescription schema."""
     from schemas.job import Competency
-    
+
     competencies = [
         Competency(
             name=c["name"],
             weight=c.get("weight", 1.0 / len(job_dict["competencies"])),
             importance="high",
-            description=""
+            description="",
         )
         for c in job_dict.get("competencies", [])
     ]
-    
+
     return JobDescription(
         job_id=job_dict.get("job_id", f"job_{uuid.uuid4().hex[:8]}"),
         title=job_dict.get("title", "Unknown Position"),
@@ -56,7 +53,8 @@ def build_job_from_dict(job_dict: dict) -> JobDescription:
 def build_resume_from_dict(resume_dict: dict) -> ParsedResume:
     """Convert loaded resume dict to ParsedResume schema."""
     from datetime import datetime
-    from schemas.resume import WorkExperience, Education
+
+    from schemas.resume import Education, WorkExperience
 
     current_year = datetime.now().year
 
@@ -65,7 +63,8 @@ def build_resume_from_dict(resume_dict: dict) -> ParsedResume:
             position=w.get("position", ""),
             company=w.get("company", ""),
             start_year=current_year - int(w.get("duration_years", 0)),
-            duration_months=w.get("duration_years", 0) * 12 + w.get("duration_months", 0),
+            duration_months=w.get("duration_years", 0) * 12
+            + w.get("duration_months", 0),
             description=w.get("description", ""),
             achievements=w.get("achievements", []),
         )
@@ -81,7 +80,7 @@ def build_resume_from_dict(resume_dict: dict) -> ParsedResume:
         )
         for e in resume_dict.get("education", [])
     ]
-    
+
     return ParsedResume(
         candidate_id=resume_dict.get("candidate_id", f"cand_{uuid.uuid4().hex[:8]}"),
         candidate_name=resume_dict.get("candidate_name", "Unknown"),
@@ -102,7 +101,7 @@ def build_transcript_from_dict(transcript_dict: dict) -> InterviewTranscript:
     for ex in transcript_dict.get("exchanges", []):
         question_data = ex.get("question", {})
         answer_data = ex.get("answer", {})
-        
+
         question = InterviewQuestion(
             question_id=question_data.get("question_id", f"q_{uuid.uuid4().hex[:8]}"),
             question_text=question_data.get("question_text", ""),
@@ -112,7 +111,7 @@ def build_transcript_from_dict(transcript_dict: dict) -> InterviewTranscript:
             reason="",
             expected_duration_seconds=question_data.get("duration_seconds", 60),
         )
-        
+
         answer = InterviewAnswer(
             question_id=question.question_id,
             answer_text=answer_data.get("answer_text", ""),
@@ -231,26 +230,26 @@ async def main():
 
         # Save the full resulting pipeline state (real evaluation/report/leaderboard data)
         state_file = output_dir / f"run_{run_id}_state.json"
-        with open(state_file, 'w') as f:
+        with open(state_file, "w") as f:
             json.dump(_serialize(dict(result)), f, indent=2, default=str)
         logger.info(f"✓ Full pipeline state saved to: {state_file}")
 
         # Save the leaderboard separately for convenience
         if result.get("leaderboard"):
             leaderboard_file = output_dir / f"run_{run_id}_leaderboard.json"
-            with open(leaderboard_file, 'w') as f:
+            with open(leaderboard_file, "w") as f:
                 json.dump(_serialize(result["leaderboard"]), f, indent=2, default=str)
             logger.info(f"✓ Leaderboard saved to: {leaderboard_file}")
 
         # Save sample inputs
         job_file = output_dir / f"sample_job_{job_description.job_id}.json"
-        with open(job_file, 'w') as f:
+        with open(job_file, "w") as f:
             json.dump(job_dict, f, indent=2)
         logger.info(f"✓ Job description saved to: {job_file}")
 
         for i, resume in enumerate(parsed_resumes):
             resume_file = output_dir / f"sample_resume_{resume.candidate_id}.json"
-            with open(resume_file, 'w') as f:
+            with open(resume_file, "w") as f:
                 json.dump(resumes_dicts[i], f, indent=2)
             logger.info(f"✓ Resume saved to: {resume_file}")
 
@@ -264,7 +263,9 @@ async def main():
         logger.info(f"Competencies: {len(job_description.competencies)}")
         logger.info(f"Candidates: {len(parsed_resumes)}")
         logger.info(f"Shortlisted: {result.get('shortlisted_candidates', [])}")
-        logger.info(f"Scored candidates: {list(result.get('candidate_scores', {}).keys())}")
+        logger.info(
+            f"Scored candidates: {list(result.get('candidate_scores', {}).keys())}"
+        )
         if result.get("leaderboard"):
             for entry in result["leaderboard"].entries:
                 logger.info(

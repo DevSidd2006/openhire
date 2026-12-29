@@ -10,8 +10,9 @@ therefore silently converted an outage into a wave of rejections. Callers
 are expected to route the affected application to SCORING_PENDING - a
 system failure must never look like a candidate failure.
 """
-from typing import List, Sequence, Tuple
+
 import math
+from typing import List, Sequence, Tuple
 
 from core.logging import get_logger
 from providers import get_embedding_provider
@@ -66,7 +67,10 @@ class SemanticMatcher:
         return [span for _, span in scored[:k]]
 
     async def calculate_skill_semantic_similarity(
-        self, candidate_skills: List[str], required_skills: List[str], preferred_skills: List[str]
+        self,
+        candidate_skills: List[str],
+        required_skills: List[str],
+        preferred_skills: List[str],
     ) -> Tuple[float, List[str]]:
         """Calculate semantic similarity between candidate skills and job requirements.
 
@@ -77,7 +81,9 @@ class SemanticMatcher:
             return 0.0, []
 
         try:
-            all_skills = list(set(candidate_skills + required_skills + preferred_skills))
+            all_skills = list(
+                set(candidate_skills + required_skills + preferred_skills)
+            )
             skill_embeddings = await self.embedding_provider.embed_batch(all_skills)
         except Exception as e:
             logger.error(f"Embedding provider failed during skill matching: {e}")

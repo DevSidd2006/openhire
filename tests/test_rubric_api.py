@@ -5,19 +5,20 @@ installed, which makes the app refuse to start - a pre-existing environment
 condition unrelated to these routes. These tests disable auth and reset the
 cached settings so both create_app and the security dependencies agree.
 """
+
 import pytest
 from fastapi.testclient import TestClient
 
 from api.app import create_app
 from api.routes.rubrics import get_match_leaderboard
 from core.config import get_settings
+from repositories.interfaces import JobRecord
 from repositories.memory import (
     InMemoryApplicationRepository,
     InMemoryCandidateRepository,
     InMemoryJobRepository,
     InMemoryRubricRepository,
 )
-from repositories.interfaces import JobRecord
 from schemas.application import Application, ApplicationStatus
 from schemas.evaluation import MatchingScore
 from schemas.job import JobDescription
@@ -72,7 +73,9 @@ def test_drafting_a_new_version_does_not_replace_the_active_rubric(client, job_i
     assert draft["version"] == 2
 
     active = client.get(f"/jobs/{job_id}/rubric").json()
-    assert active["rubric_id"] == active_before["rubric_id"], "drafting must never replace the active rubric"
+    assert (
+        active["rubric_id"] == active_before["rubric_id"]
+    ), "drafting must never replace the active rubric"
 
 
 def test_approving_makes_the_rubric_active(client, job_id):
@@ -140,7 +143,9 @@ def test_match_leaderboard_reports_the_rubric_version_it_ranks_under(client, job
     assert body["rubric_version"] == draft["version"]
 
 
-def test_leaderboard_reports_the_auto_approved_rubric_version_immediately(client, job_id):
+def test_leaderboard_reports_the_auto_approved_rubric_version_immediately(
+    client, job_id
+):
     """No manual draft/approve is needed for the ordinary flow: job creation
     already produced an approved rubric (version 1), so the leaderboard is
     scorable from the moment the job exists."""
@@ -156,25 +161,41 @@ async def test_flagged_but_scored_rows_are_ranked_and_remain_in_needs_review():
     candidates = InMemoryCandidateRepository()
     rubrics = InMemoryRubricRepository()
 
-    await jobs.save(JobRecord(
-        job_id=job_id,
-        job=JobDescription(job_id=job_id, title="Engineer", description="Build things"),
-    ))
+    await jobs.save(
+        JobRecord(
+            job_id=job_id,
+            job=JobDescription(
+                job_id=job_id, title="Engineer", description="Build things"
+            ),
+        )
+    )
     await rubrics.save(approved_rubric(job_id))
 
     flagged = MatchingScore(
-        match_id="match_flagged", candidate_id="cand_flagged", job_id=job_id,
-        match_score=0.8, coverage=0.25, band="strong",
-        needs_human_review=True, explanation="partial evidence", confidence=0.7,
+        match_id="match_flagged",
+        candidate_id="cand_flagged",
+        job_id=job_id,
+        match_score=0.8,
+        coverage=0.25,
+        band="strong",
+        needs_human_review=True,
+        explanation="partial evidence",
+        confidence=0.7,
     )
     unscored = Application(
-        application_id="app_pending", job_id=job_id, candidate_id="cand_pending",
+        application_id="app_pending",
+        job_id=job_id,
+        candidate_id="cand_pending",
         status=ApplicationStatus.SCORING_PENDING,
     )
-    await applications.save(Application(
-        application_id="app_flagged", job_id=job_id, candidate_id="cand_flagged",
-        matching_score=flagged,
-    ))
+    await applications.save(
+        Application(
+            application_id="app_flagged",
+            job_id=job_id,
+            candidate_id="cand_flagged",
+            matching_score=flagged,
+        )
+    )
     await applications.save(unscored)
 
     response = await get_match_leaderboard(

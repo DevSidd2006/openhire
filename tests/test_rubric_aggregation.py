@@ -3,6 +3,7 @@
 Coverage is a first-class output: partial evidence is scoreable while still
 being flagged for informational human review.
 """
+
 import pytest
 
 from schemas.rubric import AnchoredCompetency
@@ -12,16 +13,22 @@ from services.rubric_aggregation import COVERAGE_THRESHOLD, aggregate
 
 def _comp(name, weight):
     return AnchoredCompetency(
-        name=name, definition="d", weight=weight,
+        name=name,
+        definition="d",
+        weight=weight,
         anchors={1: "a", 2: "b", 3: "c", 4: "d", 5: "e"},
     )
 
 
 def _verdict(name, score, sufficiency=EvidenceSufficiency.SUFFICIENT):
     return CompetencyVerdict(
-        competency_name=name, score=score,
-        cited_span_ids=["sp_1"] if sufficiency is not EvidenceSufficiency.INSUFFICIENT else [],
-        rationale="r", evidence_sufficiency=sufficiency,
+        competency_name=name,
+        score=score,
+        cited_span_ids=(
+            ["sp_1"] if sufficiency is not EvidenceSufficiency.INSUFFICIENT else []
+        ),
+        rationale="r",
+        evidence_sufficiency=sufficiency,
     )
 
 

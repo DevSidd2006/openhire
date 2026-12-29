@@ -1,11 +1,16 @@
 """Tests for core/llm_context.py's ContextVar seam - the mechanism that
 lets a request-scoped BYOK provider reach get_llm_provider() (Task 7)
 without threading it through every agent/container constructor."""
+
 import asyncio
 
 import pytest
 
-from core.llm_context import get_context_provider, reset_context_provider, set_context_provider
+from core.llm_context import (
+    get_context_provider,
+    reset_context_provider,
+    set_context_provider,
+)
 from providers.base import LLMProvider
 
 

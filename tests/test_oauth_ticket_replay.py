@@ -1,6 +1,8 @@
 """One-time OAuth tickets must stay one-time under concurrency."""
-from concurrent.futures import ThreadPoolExecutor
+
 import threading
+from concurrent.futures import ThreadPoolExecutor
+from http.cookies import SimpleCookie
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -54,7 +56,10 @@ def _issue_ticket(app) -> tuple[str, str]:
 
     location = callback.headers["location"]
     ticket = location.split("ticket=")[1].split("&")[0]
-    encrypted = callback.cookies[_TICKET_COOKIE]
+    # httpx preserves cookie quoting; Fernet needs the original token bytes.
+    cookies = SimpleCookie()
+    cookies.load(f"{_TICKET_COOKIE}={callback.cookies[_TICKET_COOKIE]}")
+    encrypted = cookies[_TICKET_COOKIE].value
     return ticket, encrypted
 
 
@@ -69,6 +74,7 @@ def _settings() -> AppSettings:
         environment="development",
         linkedin_mock_enabled=True,
         auth_enabled=True,
+        log_access=False,
     )
 
 
@@ -111,10 +117,17 @@ def test_exchange_rejects_replay_during_fernet_final_valid_second():
     app, _, _ = _build_test_app(settings)
     ticket, encrypted = _issue_ticket(app)
     cipher = _oauth_ticket_cipher(settings)
-    issued = cipher.extract_timestamp(encrypted.encode())
+    # The response cookie is quoted (`"gAAAA...="`) because the Fernet token
+    # ends in `=`. The server unquotes it when it parses the request cookie,
+    # but this test hands the raw value straight to the cipher. cryptography
+    # < 51 silently ignored the quotes while base64-decoding; 51's stricter
+    # Fernet rejects them with InvalidToken, so unquote first.
+    token = encrypted.strip('"').encode()
+    issued = cipher.extract_timestamp(token)
 
-    with patch("time.time", return_value=issued + 0.10), patch(
-        "services.oauth_ticket_store.time.monotonic", return_value=500.0
+    with (
+        patch("time.time", return_value=issued + 0.10),
+        patch("services.oauth_ticket_store.time.monotonic", return_value=500.0),
     ):
         first = _client_with_ticket(app, encrypted).post(
             "/auth/linkedin/exchange", json={"ticket": ticket}
@@ -123,10 +136,11 @@ def test_exchange_rejects_replay_during_fernet_final_valid_second():
 
     # 60.01 seconds have elapsed, but Fernet still accepts this cookie
     # because its integer timestamp age is exactly 60 seconds.
-    with patch("time.time", return_value=issued + 60.11), patch(
-        "services.oauth_ticket_store.time.monotonic", return_value=560.01
+    with (
+        patch("time.time", return_value=issued + 60.11),
+        patch("services.oauth_ticket_store.time.monotonic", return_value=560.01),
     ):
-        cipher.decrypt(encrypted.encode(), ttl=60)
+        cipher.decrypt(token, ttl=60)
         replay = _client_with_ticket(app, encrypted).post(
             "/auth/linkedin/exchange", json={"ticket": ticket}
         )

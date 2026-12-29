@@ -23,6 +23,7 @@ only the recruiter who owns the job, the candidate it is about, or an admin.
 Anyone else gets 404 - the same answer as an unknown id - so the id cannot be
 used as a capability token to read another tenant's report.
 """
+
 from fastapi import APIRouter, Depends
 
 from api.authorization import require_evaluation_access, require_evaluation_management

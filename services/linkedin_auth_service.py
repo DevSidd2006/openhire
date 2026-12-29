@@ -5,10 +5,12 @@ Handles authorization URL generation, code-to-token exchange, and userinfo
 retrieval from https://api.linkedin.com/v2/userinfo.
 Includes offline Mock Mode when LINKEDIN_CLIENT_ID / SECRET are not configured.
 """
+
 from __future__ import annotations
 
 import urllib.parse
 from typing import Any, Dict
+
 import httpx
 
 from core.config import AppSettings
@@ -45,12 +47,15 @@ class LinkedInAuthService:
             return False
         if self.client_id and self.client_secret:
             return self.settings.linkedin_mock_enabled
-        return self.settings.environment == "development" or self.settings.linkedin_mock_enabled
+        return (
+            self.settings.environment == "development"
+            or self.settings.linkedin_mock_enabled
+        )
 
     def get_authorization_url(self, state: str) -> str:
         """Build LinkedIn OIDC authorization URL or redirect to mock callback."""
         if self.is_mock_mode:
-            logger.info("Operating in offline MOCK LinkedIn mode")
+            logger.debug("Operating in offline MOCK LinkedIn mode")
             return f"{self.redirect_uri}?code=mock_linkedin_code_123&state={urllib.parse.quote(state)}"
 
         params = {
@@ -70,7 +75,9 @@ class LinkedInAuthService:
         """
         if not self.is_mock_mode:
             if code.startswith("mock_"):
-                logger.warning("Rejected mock OAuth code when live LinkedIn credentials are active")
+                logger.warning(
+                    "Rejected mock OAuth code when live LinkedIn credentials are active"
+                )
                 raise BadRequestError(
                     "Mock codes are not permitted when live LinkedIn authentication is active."
                 )
@@ -115,12 +122,16 @@ class LinkedInAuthService:
                     token_data = token_response.json()
                 except Exception:
                     logger.error("Failed to parse LinkedIn token response JSON")
-                    raise BadRequestError("Invalid token response received from LinkedIn.")
+                    raise BadRequestError(
+                        "Invalid token response received from LinkedIn."
+                    )
 
                 access_token = token_data.get("access_token")
                 if not access_token:
                     logger.error("LinkedIn token response missing access_token field")
-                    raise BadRequestError("LinkedIn access token missing from response.")
+                    raise BadRequestError(
+                        "LinkedIn access token missing from response."
+                    )
 
                 # 2. Fetch UserInfo from https://api.linkedin.com/v2/userinfo
                 userinfo_response = await client.get(
@@ -134,17 +145,27 @@ class LinkedInAuthService:
                         "LinkedIn userinfo request failed with status %s",
                         userinfo_response.status_code,
                     )
-                    raise BadRequestError("Failed to fetch LinkedIn profile information.")
+                    raise BadRequestError(
+                        "Failed to fetch LinkedIn profile information."
+                    )
 
                 try:
                     return userinfo_response.json()
                 except Exception:
                     logger.error("Failed to parse LinkedIn userinfo response JSON")
-                    raise BadRequestError("Invalid profile data received from LinkedIn.")
+                    raise BadRequestError(
+                        "Invalid profile data received from LinkedIn."
+                    )
 
         except httpx.TimeoutException:
             logger.error("LinkedIn API request timed out")
-            raise BadRequestError("LinkedIn authentication request timed out. Please try again.")
+            raise BadRequestError(
+                "LinkedIn authentication request timed out. Please try again."
+            )
         except httpx.RequestError as exc:
-            logger.error(f"LinkedIn API network communication error: {type(exc).__name__}")
-            raise BadRequestError("Unable to communicate with LinkedIn servers. Please try again.")
+            logger.error(
+                f"LinkedIn API network communication error: {type(exc).__name__}"
+            )
+            raise BadRequestError(
+                "Unable to communicate with LinkedIn servers. Please try again."
+            )

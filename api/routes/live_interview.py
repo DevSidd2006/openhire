@@ -1,4 +1,5 @@
 """REST lifecycle and durable control channel for Gemini Live interviews."""
+
 from __future__ import annotations
 
 import asyncio
@@ -17,9 +18,9 @@ from api.models_live_interview import (
     ControlProgress,
     ControlResumptionHandle,
     ControlTranscriptFinal,
+    LiveAudioTestTokenResponse,
     LiveFinishRequest,
     LiveFinishResponse,
-    LiveAudioTestTokenResponse,
     LiveSessionResponse,
     LiveTokenRequest,
     LiveTokenResponse,
@@ -58,7 +59,6 @@ from services.candidate_service import CandidateService
 from services.evaluation_service import EvaluationService
 from services.gemini_live_token import GeminiLiveTokenService
 from services.live_interview_service import LiveInterviewService
-
 
 router = APIRouter(tags=["live-interview"])
 
@@ -263,7 +263,10 @@ async def create_live_session(
         ):
             existing = await container.session_repository.get(application.session_id)
             if existing is not None and existing.status.value != "failed":
-                if existing.interview_mode == "gemini_live" and existing.live_state is not None:
+                if (
+                    existing.interview_mode == "gemini_live"
+                    and existing.live_state is not None
+                ):
                     return _response(
                         existing,
                         reconnect_after_seconds=settings.gemini_live_reconnect_seconds,
@@ -288,12 +291,14 @@ async def create_live_session(
     candidate_record = await container.candidate_repository.get(payload.candidate_id)
     job_desc = (
         job_record.job_description
-        if job_record is not None and getattr(job_record, "job_description", None) is not None
+        if job_record is not None
+        and getattr(job_record, "job_description", None) is not None
         else payload.job_description
     )
     parsed_res = (
         candidate_record.parsed_resume
-        if candidate_record is not None and getattr(candidate_record, "parsed_resume", None) is not None
+        if candidate_record is not None
+        and getattr(candidate_record, "parsed_resume", None) is not None
         else payload.parsed_resume
     )
 
@@ -308,12 +313,12 @@ async def create_live_session(
         await applications.link_interview_session(
             payload.application_id, record.session_id
         )
-    return _response(record, reconnect_after_seconds=settings.gemini_live_reconnect_seconds)
+    return _response(
+        record, reconnect_after_seconds=settings.gemini_live_reconnect_seconds
+    )
 
 
-@router.post(
-    "/live-sessions/demo", response_model=LiveSessionResponse, status_code=201
-)
+@router.post("/live-sessions/demo", response_model=LiveSessionResponse, status_code=201)
 async def create_demo_live_session(
     request: Request,
     live: LiveInterviewService = Depends(get_live_interview_service),
@@ -342,7 +347,9 @@ async def create_demo_live_session(
         rubric_snapshot=rubric,
         candidate_id=resume.candidate_id,
     )
-    return _response(record, reconnect_after_seconds=settings.gemini_live_reconnect_seconds)
+    return _response(
+        record, reconnect_after_seconds=settings.gemini_live_reconnect_seconds
+    )
 
 
 @router.get("/live-sessions/{session_id}", response_model=LiveSessionResponse)
@@ -358,15 +365,18 @@ async def get_live_session(
     except ConflictError as exc:
         raise NotFoundError("The live interview session was not found.") from exc
     await _enforce_ownership(
-        record, principal, candidates, allow_recruiter=True,
+        record,
+        principal,
+        candidates,
+        allow_recruiter=True,
         allow_public_capability=True,
     )
-    return _response(record, reconnect_after_seconds=settings.gemini_live_reconnect_seconds)
+    return _response(
+        record, reconnect_after_seconds=settings.gemini_live_reconnect_seconds
+    )
 
 
-@router.post(
-    "/live-sessions/{session_id}/token", response_model=LiveTokenResponse
-)
+@router.post("/live-sessions/{session_id}/token", response_model=LiveTokenResponse)
 async def issue_live_token(
     session_id: str,
     payload: LiveTokenRequest = LiveTokenRequest(),
@@ -378,7 +388,10 @@ async def issue_live_token(
 ) -> LiveTokenResponse:
     record = await live.get(session_id)
     await _enforce_ownership(
-        record, principal, candidates, allow_recruiter=False,
+        record,
+        principal,
+        candidates,
+        allow_recruiter=False,
         allow_public_capability=True,
     )
     job_record = await container.job_repository.get(record.job_id)
@@ -392,9 +405,7 @@ async def issue_live_token(
     return LiveTokenResponse(**issued.__dict__)
 
 
-@router.post(
-    "/live-sessions/{session_id}/finish", response_model=LiveFinishResponse
-)
+@router.post("/live-sessions/{session_id}/finish", response_model=LiveFinishResponse)
 async def finish_live_session(
     session_id: str,
     payload: LiveFinishRequest | None = None,
@@ -405,20 +416,22 @@ async def finish_live_session(
 ) -> LiveFinishResponse:
     existing = await live.get(session_id)
     await _enforce_ownership(
-        existing, principal, candidates, allow_recruiter=False,
+        existing,
+        principal,
+        candidates,
+        allow_recruiter=False,
         allow_public_capability=True,
     )
     if (
         payload
         and payload.pending_events
         and existing.live_state
-        and existing.live_state.status in {LiveInterviewStatus.ACTIVE, LiveInterviewStatus.RECONNECTING}
+        and existing.live_state.status
+        in {LiveInterviewStatus.ACTIVE, LiveInterviewStatus.RECONNECTING}
     ):
         for event in sorted(payload.pending_events, key=lambda item: item.sequence):
             await live.append_event(session_id, event)
-    record = await live.finish(
-        session_id, reason="candidate_or_time_complete"
-    )
+    record = await live.finish(session_id, reason="candidate_or_time_complete")
     assert record.live_state is not None
     if record.application_id is None:
         return LiveFinishResponse(
@@ -447,7 +460,11 @@ async def _authenticate_control_socket(
         tokens.verify_control_token(message.token, session_id)
     except (asyncio.TimeoutError, ValidationError, UnauthorizedError, ValueError):
         await websocket.send_json(
-            {"type": "error", "code": "unauthorized", "detail": "Control authentication failed."}
+            {
+                "type": "error",
+                "code": "unauthorized",
+                "detail": "Control authentication failed.",
+            }
         )
         await websocket.close(code=4401)
         raise
@@ -496,8 +513,12 @@ async def live_control_socket(websocket: WebSocket, session_id: str) -> None:
                 "type": "authenticated",
                 "next_sequence": state.last_sequence + 1,
                 "status": state.status.value,
-                "wrap_up_at": state.wrap_up_at.isoformat() if state.wrap_up_at else None,
-                "hard_stop_at": state.hard_stop_at.isoformat() if state.hard_stop_at else None,
+                "wrap_up_at": (
+                    state.wrap_up_at.isoformat() if state.wrap_up_at else None
+                ),
+                "hard_stop_at": (
+                    state.hard_stop_at.isoformat() if state.hard_stop_at else None
+                ),
                 "has_resumption_handle": bool(state.resumption_handle),
                 "reconnect_after_seconds": settings.gemini_live_reconnect_seconds,
             }
@@ -509,7 +530,11 @@ async def live_control_socket(websocket: WebSocket, session_id: str) -> None:
             model = CONTROL_MESSAGE_MODELS.get(message_type)
             if model is None or message_type == "authenticate":
                 await websocket.send_json(
-                    {"type": "error", "code": "unknown_message", "detail": "Unknown control message type."}
+                    {
+                        "type": "error",
+                        "code": "unknown_message",
+                        "detail": "Unknown control message type.",
+                    }
                 )
                 continue
             try:
@@ -571,7 +596,11 @@ async def live_control_socket(websocket: WebSocket, session_id: str) -> None:
                         await websocket.send_json({"type": "failed_ack"})
             except ValidationError:
                 await websocket.send_json(
-                    {"type": "error", "code": "validation_error", "detail": "The control message was invalid."}
+                    {
+                        "type": "error",
+                        "code": "validation_error",
+                        "detail": "The control message was invalid.",
+                    }
                 )
             except ConflictError as exc:
                 await websocket.send_json(
@@ -583,7 +612,11 @@ async def live_control_socket(websocket: WebSocket, session_id: str) -> None:
         return
     except NotFoundError:
         await websocket.send_json(
-            {"type": "error", "code": "not_found", "detail": "The live interview session was not found."}
+            {
+                "type": "error",
+                "code": "not_found",
+                "detail": "The live interview session was not found.",
+            }
         )
         await websocket.close(code=4404)
 

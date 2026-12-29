@@ -9,6 +9,7 @@ codebase (the interview engine, the matching agent, the evaluators all key
 off `ParsedResume.candidate_id`); this service does not introduce a second,
 competing "Candidate" representation.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -64,7 +65,9 @@ class CandidateService:
                 context={"candidate_id": candidate_id},
             )
         parsed_resume, used_fallback, warning = await self._parse(
-            resume_text=resume_text, candidate_id=candidate_id, candidate_name=candidate_name,
+            resume_text=resume_text,
+            candidate_id=candidate_id,
+            candidate_name=candidate_name,
         )
 
         record = CandidateRecord(
@@ -78,7 +81,8 @@ class CandidateService:
         logger.info(
             "candidate registered",
             extra=log_context(
-                event="candidate_registered", candidate_id=candidate_id,
+                event="candidate_registered",
+                candidate_id=candidate_id,
                 user_id=user_id,
                 used_fallback=used_fallback,
             ),
@@ -102,7 +106,9 @@ class CandidateService:
         """
         preview_id = f"preview_{uuid.uuid4().hex[:8]}"
         return await self._parse(
-            resume_text=resume_text, candidate_id=preview_id, candidate_name=candidate_name,
+            resume_text=resume_text,
+            candidate_id=preview_id,
+            candidate_name=candidate_name,
         )
 
     async def get_candidate(self, candidate_id: str) -> CandidateRecord:
@@ -114,7 +120,9 @@ class CandidateService:
             )
         return record
 
-    async def validate_candidate_ownership(self, candidate_id: str, user_id: str) -> CandidateRecord:
+    async def validate_candidate_ownership(
+        self, candidate_id: str, user_id: str
+    ) -> CandidateRecord:
         """Get a candidate and validate that it belongs to the authenticated user.
 
         Raises ForbiddenError if the candidate does not belong to this user.
@@ -145,7 +153,9 @@ class CandidateService:
         matches = await self._candidates.list_for_user(user_id)
         return matches[0] if matches else None
 
-    async def list_candidates(self, *, include_hidden: bool = False) -> list[CandidateRecord]:
+    async def list_candidates(
+        self, *, include_hidden: bool = False
+    ) -> list[CandidateRecord]:
         return await self._candidates.list_candidates(include_hidden=include_hidden)
 
     async def update_candidate(
@@ -189,7 +199,11 @@ class CandidateService:
             resume = ParsedResume(**merged)
 
         updated_record = record.model_copy(
-            update={"resume": resume, "used_fallback": used_fallback, "parse_warning": warning}
+            update={
+                "resume": resume,
+                "used_fallback": used_fallback,
+                "parse_warning": warning,
+            }
         )
         stored = await self._candidates.save(updated_record)
         logger.info(
@@ -201,7 +215,11 @@ class CandidateService:
     async def _parse(
         self, *, resume_text: str, candidate_id: str, candidate_name: str
     ) -> tuple[ParsedResume, bool, Optional[str]]:
-        parser = self._resume_parser_factory() if self._resume_parser_factory else ResumeParserAgent()
+        parser = (
+            self._resume_parser_factory()
+            if self._resume_parser_factory
+            else ResumeParserAgent()
+        )
 
         agent_result = await parser.run(
             run_id=f"candidate_parse_{candidate_id}",
@@ -221,7 +239,9 @@ class CandidateService:
             logger.error(
                 "resume parsing failed: %s",
                 error_reason,
-                extra=log_context(event="resume_parse_failed", candidate_id=candidate_id),
+                extra=log_context(
+                    event="resume_parse_failed", candidate_id=candidate_id
+                ),
             )
             raise DependencyError(
                 "The resume could not be parsed. Please try again.",

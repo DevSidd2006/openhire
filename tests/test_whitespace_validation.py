@@ -63,7 +63,10 @@ def test_submit_answer_rejects_blank_answer(blank):
 
 
 def test_valid_inputs_still_accepted():
-    assert CreateJobRequest(description="Backend engineer").description == "Backend engineer"
+    assert (
+        CreateJobRequest(description="Backend engineer").description
+        == "Backend engineer"
+    )
     assert SubmitAnswerRequest(answer_text="My answer").answer_text == "My answer"
 
 
@@ -97,7 +100,10 @@ def test_update_candidate_rejects_blank_resume_text(blank):
 
 
 def test_update_candidate_strips_name_and_allows_omission():
-    assert UpdateCandidateRequest(candidate_name="  Jane Doe  ").candidate_name == "Jane Doe"
+    assert (
+        UpdateCandidateRequest(candidate_name="  Jane Doe  ").candidate_name
+        == "Jane Doe"
+    )
     assert UpdateCandidateRequest().candidate_name is None
 
 

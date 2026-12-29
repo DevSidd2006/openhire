@@ -5,6 +5,7 @@ Development runs over plain HTTP, so the auth cookies intentionally omit
 Secure there. Production runs over TLS and must set it on every auth cookie
 and on every matching deletion.
 """
+
 from fastapi.testclient import TestClient
 
 from api.routes.auth import get_linkedin_service
@@ -64,7 +65,9 @@ def _development_settings() -> AppSettings:
 def test_production_authorize_sets_secure_state_cookie():
     client = _build_client(_production_settings())
 
-    response = client.get("/auth/linkedin/authorize?role=candidate", follow_redirects=False)
+    response = client.get(
+        "/auth/linkedin/authorize?role=candidate", follow_redirects=False
+    )
 
     assert response.status_code == 302
     raw = _set_cookie_headers(response)
@@ -74,7 +77,9 @@ def test_production_authorize_sets_secure_state_cookie():
 
 def test_production_callback_sets_secure_auth_cookies():
     client = _build_client(_production_settings())
-    authorize = client.get("/auth/linkedin/authorize?role=candidate", follow_redirects=False)
+    authorize = client.get(
+        "/auth/linkedin/authorize?role=candidate", follow_redirects=False
+    )
     state = authorize.cookies["oauth_state"]
 
     callback = client.get(
@@ -110,7 +115,9 @@ def test_production_logout_deletes_secure_cookies():
 def test_development_cookies_remain_usable_over_http():
     client = _build_client(_development_settings())
 
-    authorize = client.get("/auth/linkedin/authorize?role=candidate", follow_redirects=False)
+    authorize = client.get(
+        "/auth/linkedin/authorize?role=candidate", follow_redirects=False
+    )
     assert "oauth_state=" in _set_cookie_headers(authorize)
     assert "Secure" not in _set_cookie_headers(authorize)
 

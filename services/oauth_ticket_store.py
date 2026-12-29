@@ -9,6 +9,7 @@ The interface is deliberately small. If OpenHire is later run with multiple
 workers, the same `consume()` contract can be backed by a shared cache
 without changing the route.
 """
+
 from __future__ import annotations
 
 import hashlib

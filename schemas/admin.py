@@ -10,19 +10,20 @@ self-service profile update must never be able to touch (see
 services/auth_service.py:_PROTECTED_ACCOUNT_FIELDS) - the two request
 shapes are deliberately disjoint, not one widened to cover both roles.
 """
+
 from __future__ import annotations
 
 from typing import List, Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 
 from repositories.interfaces import UserRecord
 from schemas.auth import UserProfileResponse
 
-
 # ---------------------------------------------------------------------------
 # GET /admin/users
 # ---------------------------------------------------------------------------
+
 
 class AdminUserListResponse(BaseModel):
     users: List[UserProfileResponse]
@@ -40,6 +41,7 @@ class AdminUserListResponse(BaseModel):
 # PATCH /admin/users/{user_id}
 # ---------------------------------------------------------------------------
 
+
 class AdminUpdateUserRequest(BaseModel):
     """Every field optional so an admin can change just one. Validated
     further in AdminService.update_user (user_type must be one of
@@ -56,6 +58,7 @@ class AdminUpdateUserRequest(BaseModel):
 # PATCH /admin/jobs/{job_id}
 # ---------------------------------------------------------------------------
 
+
 class AdminSetJobActiveRequest(BaseModel):
     is_active: bool
 
@@ -64,6 +67,7 @@ class AdminSetJobActiveRequest(BaseModel):
 # PATCH /admin/candidates/{candidate_id}, PATCH /admin/applications/{application_id}
 # ---------------------------------------------------------------------------
 
+
 class AdminSetHiddenRequest(BaseModel):
     is_hidden: bool
 
@@ -71,6 +75,7 @@ class AdminSetHiddenRequest(BaseModel):
 # ---------------------------------------------------------------------------
 # GET /admin/metrics
 # ---------------------------------------------------------------------------
+
 
 class UserTypeCounts(BaseModel):
     candidate: int = 0
@@ -97,6 +102,7 @@ class AdminMetricsResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # GET /admin/system/status
 # ---------------------------------------------------------------------------
+
 
 class DatabaseStatus(BaseModel):
     connected: bool
@@ -129,6 +135,7 @@ class SystemStatusResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # POST /admin/impersonate/{user_id}
 # ---------------------------------------------------------------------------
+
 
 class ImpersonateResponse(BaseModel):
     access_token: str

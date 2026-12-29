@@ -5,6 +5,7 @@ that calls it without awaiting can issue its first authenticated request
 while that exchange is still in flight, so these pages wrap their initial
 work in an async function and await the guard first.
 """
+
 import re
 from pathlib import Path
 

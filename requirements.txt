@@ -1,5 +1,5 @@
 pydantic>=2.0
-python-dotenv>=1.0.0
+python-dotenv>=1.2.0
 pytest>=7.0
 pytest-asyncio>=0.21.0
 langgraph>=0.2.0

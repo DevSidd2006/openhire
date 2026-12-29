@@ -28,6 +28,7 @@ Two rules this module exists to enforce:
    InterviewSessionError to 409 *or* 500 depending on the runner's status)
    continue to own their translation.
 """
+
 from __future__ import annotations
 
 from typing import Any, Dict, Optional
@@ -72,6 +73,7 @@ class AppError(Exception):
 # ---------------------------------------------------------------------------
 # 4xx - the caller can fix these
 # ---------------------------------------------------------------------------
+
 
 class BadRequestError(AppError):
     """Well-formed for the schema, but violates a business rule the schema
@@ -134,6 +136,7 @@ class PayloadTooLargeError(AppError):
 # ---------------------------------------------------------------------------
 # 5xx - the caller cannot fix these
 # ---------------------------------------------------------------------------
+
 
 class InternalError(AppError):
     """500 - an unexpected server-side failure."""

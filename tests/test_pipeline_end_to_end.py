@@ -27,7 +27,6 @@ one a refactor is most likely to break quietly: the resume leaderboard and
 the final leaderboard are different rankings at different stages, and a
 resume score never appears in the final one.
 """
-import json
 
 import pytest
 from fastapi.testclient import TestClient
@@ -37,7 +36,6 @@ from api.app import create_app
 from core.config import get_settings
 from tests.fakes import ScriptedLLMProvider
 from tests.test_api import _eval_json, _intro_json, _question_json
-
 
 _JD_TEXT = (
     "Software Development Engineer. Design, develop and deploy scalable "
@@ -127,11 +125,17 @@ async def test_resume_submission_reaches_the_final_leaderboard(client):
 
     # -- 4. apply() already scored and decided; /match is a genuine no-op --
     run = client.post(f"/jobs/{job_id}/match").json()
-    assert run["matched"] == 0, "apply() already scored this application; nothing left to match"
+    assert (
+        run["matched"] == 0
+    ), "apply() already scored this application; nothing left to match"
     application = client.get(f"/applications/{application_id}").json()["application"]
     assert application["matching_score"] is not None
-    assert application["status"] == "shortlisted", "apply() scores and shortlists qualifying candidates immediately"
-    assert application["semantic_score"] is not None, "the semantic score must survive rubric scoring"
+    assert (
+        application["status"] == "shortlisted"
+    ), "apply() scores and shortlists qualifying candidates immediately"
+    assert (
+        application["semantic_score"] is not None
+    ), "the semantic score must survive rubric scoring"
 
     board = client.get(f"/jobs/{job_id}/match-leaderboard").json()
     assert board["rubric_version"] == approved["version"]
@@ -196,7 +200,9 @@ async def test_resume_submission_reaches_the_final_leaderboard(client):
     reached = [e["candidate_id"] for e in leaderboard["entries"]] + list(
         leaderboard.get("incomplete_candidates") or []
     )
-    assert candidate_id in reached, "the candidate fell out of the pipeline after interviewing"
+    assert (
+        candidate_id in reached
+    ), "the candidate fell out of the pipeline after interviewing"
 
     # The two leaderboards are distinct rankings and must not borrow scores
     # from each other: no resume-stage field may appear on a final entry.

@@ -22,13 +22,14 @@ Until that phase, this class is a documented placeholder: safe to keep, not
 wired into anything, and should not be forced into orchestration/graph.py
 just to look "used" - that would misrepresent what it actually does.
 """
-from typing import Any, Dict, List, Optional
+
 import uuid
+from typing import Any, Dict, List
 
 from agents.base import BaseAgent
+from schemas.interview import InterviewTranscript
 from schemas.job import JobDescription
 from schemas.resume import ParsedResume
-from schemas.interview import InterviewTranscript
 
 
 class OrchestratorAgent(BaseAgent):
@@ -41,19 +42,19 @@ class OrchestratorAgent(BaseAgent):
 
     async def execute(
         self,
-        job_description: JobDescription = None,
-        candidates: List[ParsedResume] = None,
-        interview_transcripts: Dict[str, InterviewTranscript] = None,
-        **kwargs
+        job_description: JobDescription | None = None,
+        candidates: List[ParsedResume] | None = None,
+        interview_transcripts: Dict[str, InterviewTranscript] | None = None,
+        **kwargs,
     ) -> Dict[str, Any]:
         """
         Orchestrate full pipeline.
-        
+
         Args:
             job_description: Job description
             candidates: List of candidate resumes
             interview_transcripts: Interview transcripts by candidate_id
-            
+
         Returns:
             Pipeline status and intermediate results
         """
@@ -66,13 +67,17 @@ class OrchestratorAgent(BaseAgent):
             if not candidates or len(candidates) == 0:
                 raise ValueError("At least one candidate required")
 
-            self.logger.info(f"Orchestrating evaluation for {len(candidates)} candidates")
+            self.logger.info(
+                f"Orchestrating evaluation for {len(candidates)} candidates"
+            )
 
             # Pipeline state
             pipeline_state = {
                 "job_id": job_description.job_id,
                 "candidates_count": len(candidates),
-                "transcripts_available": len(interview_transcripts) if interview_transcripts else 0,
+                "transcripts_available": (
+                    len(interview_transcripts) if interview_transcripts else 0
+                ),
                 "stage": "initialized",
                 "run_id": f"run_{uuid.uuid4().hex[:8]}",
             }
@@ -97,6 +102,6 @@ class OrchestratorAgent(BaseAgent):
 
         for candidate in candidates:
             if not candidate.candidate_id:
-                raise ValueError(f"Candidate missing ID")
+                raise ValueError("Candidate missing ID")
 
         return True

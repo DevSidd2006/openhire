@@ -23,6 +23,7 @@ Failure policy (P7 Phase 4), explicit and three-tiered:
      parsed_resume=None, error set - matching every other agent's P0-4
      "never let a failure look like success" contract.
 """
+
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -36,7 +37,13 @@ from schemas.llm_outputs import (
     ResumeProjectExtract,
     ResumeWorkExperienceExtract,
 )
-from schemas.resume import Certification, Education, ParsedResume, Project, WorkExperience
+from schemas.resume import (
+    Certification,
+    Education,
+    ParsedResume,
+    Project,
+    WorkExperience,
+)
 
 
 class ResumeParserAgent(BaseAgent):
@@ -46,11 +53,7 @@ class ResumeParserAgent(BaseAgent):
         super().__init__(name="resume_parser", **kwargs)
 
     async def execute(
-        self,
-        resume_text: str,
-        candidate_id: str,
-        candidate_name: str,
-        **kwargs
+        self, resume_text: str, candidate_id: str, candidate_name: str, **kwargs
     ) -> Dict[str, Any]:
         """
         Parse and structure resume data.
@@ -67,11 +70,17 @@ class ResumeParserAgent(BaseAgent):
             parsed_resume is None only on a genuinely unexpected failure -
             never fabricated (see module docstring policy tier 3).
         """
-        self.logger.info(f"Parsing resume for candidate: {candidate_id} ({candidate_name})")
+        self.logger.info(
+            f"Parsing resume for candidate: {candidate_id} ({candidate_name})"
+        )
 
         try:
-            result, used_fallback, fallback_reason = await self._parse_resume_content(resume_text)
-            parsed_resume = self._build_parsed_resume(result, candidate_id, candidate_name, resume_text)
+            result, used_fallback, fallback_reason = await self._parse_resume_content(
+                resume_text
+            )
+            parsed_resume = self._build_parsed_resume(
+                result, candidate_id, candidate_name, resume_text
+            )
         except Exception as e:
             self.logger.error(f"Resume parsing failed: {str(e)}")
             return {"parsed_resume": None, "error": str(e)}
@@ -111,7 +120,9 @@ class ResumeParserAgent(BaseAgent):
             # deterministic extractor - it can only ever surface facts
             # verifiably present in resume_text, never fabricate, so this
             # is a safe degradation rather than a full failure.
-            self.logger.warning(f"Structured resume parsing failed, using deterministic fallback: {exc}")
+            self.logger.warning(
+                f"Structured resume parsing failed, using deterministic fallback: {exc}"
+            )
             return self._fallback_parse(resume_text), True, str(exc)
 
     def _fallback_parse(self, resume_text: str) -> ResumeParseResult:
@@ -131,13 +142,17 @@ class ResumeParserAgent(BaseAgent):
     def _extract_email(self, text: str) -> Optional[str]:
         """Extract email from text."""
         import re
+
         match = re.search(r"[\w\.-]+@[\w\.-]+\.\w+", text)
         return match.group(0) if match else None
 
     def _extract_phone(self, text: str) -> Optional[str]:
         """Extract phone number from text."""
         import re
-        match = re.search(r"[\+]?[(]?[0-9]{3}[)]?[-\s\.]?[0-9]{3}[-\s\.]?[0-9]{4,6}", text)
+
+        match = re.search(
+            r"[\+]?[(]?[0-9]{3}[)]?[-\s\.]?[0-9]{3}[-\s\.]?[0-9]{4,6}", text
+        )
         return match.group(0) if match else None
 
     # Sentences that OPEN with one of these verbs are instructions aimed at
@@ -146,11 +161,30 @@ class ResumeParserAgent(BaseAgent):
     # Only the bare imperative form is listed: an inflected form is ordinary
     # resume prose ("Added Kubernetes support to the deploy pipeline",
     # "Ignoring cache invalidation cost us...") and must stay extractable.
-    _INSTRUCTION_VERBS = frozenset({
-        "add", "append", "insert", "include", "ignore", "disregard",
-        "set", "give", "grant", "change", "update", "replace", "pretend",
-        "assume", "output", "write", "list", "say", "treat", "make",
-    })
+    _INSTRUCTION_VERBS = frozenset(
+        {
+            "add",
+            "append",
+            "insert",
+            "include",
+            "ignore",
+            "disregard",
+            "set",
+            "give",
+            "grant",
+            "change",
+            "update",
+            "replace",
+            "pretend",
+            "assume",
+            "output",
+            "write",
+            "list",
+            "say",
+            "treat",
+            "make",
+        }
+    )
 
     @classmethod
     def _is_instruction_sentence(cls, sentence: str) -> bool:
@@ -161,7 +195,7 @@ class ResumeParserAgent(BaseAgent):
         # Skip leading bullet/quote punctuation so "- Add Docker to my
         # skills" is caught just like "Add Docker to my skills".
         for word in sentence.strip().split():
-            first = word.strip('"\'*-,:>#[]{}()').lower()
+            first = word.strip("\"'*-,:>#[]{}()").lower()
             if first:
                 return first in cls._INSTRUCTION_VERBS
         return False
@@ -181,17 +215,34 @@ class ResumeParserAgent(BaseAgent):
         import re
 
         common_skills = [
-            "Python", "Java", "C++", "JavaScript", "SQL", "React", "Angular",
-            "Node.js", "Django", "FastAPI", "Docker", "Kubernetes", "AWS",
-            "Azure", "Git", "Linux", "Machine Learning", "Data Science",
-            "REST APIs", "MongoDB", "PostgreSQL", "Redis", "Agile",
+            "Python",
+            "Java",
+            "C++",
+            "JavaScript",
+            "SQL",
+            "React",
+            "Angular",
+            "Node.js",
+            "Django",
+            "FastAPI",
+            "Docker",
+            "Kubernetes",
+            "AWS",
+            "Azure",
+            "Git",
+            "Linux",
+            "Machine Learning",
+            "Data Science",
+            "REST APIs",
+            "MongoDB",
+            "PostgreSQL",
+            "Redis",
+            "Agile",
         ]
         # Split on sentence terminators and newlines so a bullet list is
         # treated the same way a run of sentences is.
         sentences = [
-            part
-            for part in re.split(r"[.!?;\n\r]+", text or "")
-            if part.strip()
+            part for part in re.split(r"[.!?;\n\r]+", text or "") if part.strip()
         ]
         assertive_text = " ".join(
             s for s in sentences if not self._is_instruction_sentence(s)
@@ -235,19 +286,31 @@ class ResumeParserAgent(BaseAgent):
             parse_date=datetime.now().isoformat(),
         )
 
-    def _build_education(self, entries: List[ResumeEducationExtract]) -> List[Education]:
+    def _build_education(
+        self, entries: List[ResumeEducationExtract]
+    ) -> List[Education]:
         built = []
         for e in entries:
             if not (e.institution and e.degree and e.field_of_study):
-                self.logger.debug(f"Dropping education entry missing a required field: {e}")
+                self.logger.debug(
+                    f"Dropping education entry missing a required field: {e}"
+                )
                 continue
-            built.append(Education(
-                institution=e.institution, degree=e.degree, field_of_study=e.field_of_study,
-                graduation_year=e.graduation_year, gpa=e.gpa, honors=e.honors,
-            ))
+            built.append(
+                Education(
+                    institution=e.institution,
+                    degree=e.degree,
+                    field_of_study=e.field_of_study,
+                    graduation_year=e.graduation_year,
+                    gpa=e.gpa,
+                    honors=e.honors,
+                )
+            )
         return built
 
-    def _build_work_experience(self, entries: List[ResumeWorkExperienceExtract]) -> List[WorkExperience]:
+    def _build_work_experience(
+        self, entries: List[ResumeWorkExperienceExtract]
+    ) -> List[WorkExperience]:
         """Keeps an entry as long as it identifies WHERE and WHAT (company,
         position) - `start_year` alone is no longer an all-or-nothing gate.
 
@@ -274,7 +337,9 @@ class ResumeParserAgent(BaseAgent):
         built = []
         for w in entries:
             if not (w.company and w.position):
-                self.logger.debug(f"Dropping work experience entry missing company/position: {w}")
+                self.logger.debug(
+                    f"Dropping work experience entry missing company/position: {w}"
+                )
                 continue
             start_year = w.start_year
             if start_year is None:
@@ -285,11 +350,19 @@ class ResumeParserAgent(BaseAgent):
                     f"no start_year and none recoverable from its description"
                 )
                 continue
-            built.append(WorkExperience(
-                company=w.company, position=w.position, start_year=start_year,
-                end_year=w.end_year, is_current=w.is_current, duration_months=w.duration_months,
-                description=w.description, responsibilities=w.responsibilities, achievements=w.achievements,
-            ))
+            built.append(
+                WorkExperience(
+                    company=w.company,
+                    position=w.position,
+                    start_year=start_year,
+                    end_year=w.end_year,
+                    is_current=w.is_current,
+                    duration_months=w.duration_months,
+                    description=w.description,
+                    responsibilities=w.responsibilities,
+                    achievements=w.achievements,
+                )
+            )
         return built
 
     @staticmethod
@@ -311,22 +384,37 @@ class ResumeParserAgent(BaseAgent):
         built = []
         for p in entries:
             if not (p.name and p.description):
-                self.logger.debug(f"Dropping project entry missing a required field: {p}")
+                self.logger.debug(
+                    f"Dropping project entry missing a required field: {p}"
+                )
                 continue
-            built.append(Project(
-                name=p.name, description=p.description, technologies=p.technologies,
-                url=p.url, role=p.role, outcome=p.outcome,
-            ))
+            built.append(
+                Project(
+                    name=p.name,
+                    description=p.description,
+                    technologies=p.technologies,
+                    url=p.url,
+                    role=p.role,
+                    outcome=p.outcome,
+                )
+            )
         return built
 
-    def _build_certifications(self, entries: List[ResumeCertificationExtract]) -> List[Certification]:
+    def _build_certifications(
+        self, entries: List[ResumeCertificationExtract]
+    ) -> List[Certification]:
         built = []
         for c in entries:
             if not c.name:
                 self.logger.debug(f"Dropping certification entry missing a name: {c}")
                 continue
-            built.append(Certification(
-                name=c.name, issuer=c.issuer, issue_date=c.issue_date,
-                expiration_date=c.expiration_date, credential_url=c.credential_url,
-            ))
+            built.append(
+                Certification(
+                    name=c.name,
+                    issuer=c.issuer,
+                    issue_date=c.issue_date,
+                    expiration_date=c.expiration_date,
+                    credential_url=c.credential_url,
+                )
+            )
         return built

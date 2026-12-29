@@ -3,6 +3,7 @@ PostgreSQL implementation of AuditLogRepository - the impersonation
 accountability trail. See repositories/postgres/schema.sql's `audit_logs`
 table.
 """
+
 from __future__ import annotations
 
 import asyncpg

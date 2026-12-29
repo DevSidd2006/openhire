@@ -4,8 +4,9 @@ Span IDs must be deterministic: Stage 2 scores cite them and the leaderboard
 renders the quoted text behind every score, so an ID that shifted between
 runs would silently invalidate stored citations.
 """
+
 from schemas.resume import ParsedResume, Project, WorkExperience
-from services.resume_spans import ResumeSpan, extract_spans
+from services.resume_spans import extract_spans
 
 
 def _resume():
@@ -24,7 +25,11 @@ def _resume():
                 achievements=["Cut p99 latency by 40%"],
             )
         ],
-        projects=[Project(name="Sched", description="Built a job scheduler", technologies=["Go"])],
+        projects=[
+            Project(
+                name="Sched", description="Built a job scheduler", technologies=["Go"]
+            )
+        ],
     )
 
 
@@ -50,7 +55,9 @@ def test_span_ids_are_stable_across_runs():
 
 
 def test_blank_text_produces_no_span():
-    resume = ParsedResume(candidate_id="c", candidate_name="n", skills=[], summary="   ")
+    resume = ParsedResume(
+        candidate_id="c", candidate_name="n", skills=[], summary="   "
+    )
     assert extract_spans(resume) == []
 
 

@@ -13,6 +13,7 @@ drives the adaptive interview and scoring exactly as before - this layer
 only creates, stores, updates and archives that object. It never invents a
 competency, a skill, or a weight.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -119,7 +120,11 @@ class JobService:
                         internal_detail=f"job_id={job_id!r} is already stored",
                         context={"job_id": job_id},
                     )
-        analyzer = self._jd_analyzer_factory() if self._jd_analyzer_factory else JDAnalyzerAgent()
+        analyzer = (
+            self._jd_analyzer_factory()
+            if self._jd_analyzer_factory
+            else JDAnalyzerAgent()
+        )
 
         agent_result = await analyzer.run(
             run_id=f"job_create_{job_id}",
@@ -188,8 +193,11 @@ class JobService:
         stored = await self._jobs.save(record)
         logger.info(
             "job created",
-            extra=log_context(event="job_created", job_id=job_id,
-                              competency_count=len(job_description.competencies)),
+            extra=log_context(
+                event="job_created",
+                job_id=job_id,
+                competency_count=len(job_description.competencies),
+            ),
         )
 
         # Rubric AFTER the job is persisted: PostgresRubricRepository's
@@ -203,7 +211,9 @@ class JobService:
         # roll the JobRecord back with) rather than left live and
         # silently unscorable.
         if self._rubrics is not None:
-            await self._draft_and_approve_rubric(job_id=job_id, job_description=job_description)
+            await self._draft_and_approve_rubric(
+                job_id=job_id, job_description=job_description
+            )
 
         return stored
 
@@ -225,11 +235,17 @@ class JobService:
         Raises DependencyError on any failure, after archiving the job so
         it does not linger in a live-but-unscorable state.
         """
-        generator = self._rubric_generator_factory() if self._rubric_generator_factory else RubricGeneratorAgent()
+        generator = (
+            self._rubric_generator_factory()
+            if self._rubric_generator_factory
+            else RubricGeneratorAgent()
+        )
         try:
             result = await generator.execute(job_description=job_description)
             drafted = result["rubric"]
-            saved = await self._rubrics.save(drafted.model_copy(update={"job_id": job_id, "version": 1}))
+            saved = await self._rubrics.save(
+                drafted.model_copy(update={"job_id": job_id, "version": 1})
+            )
             await self._rubrics.approve(saved.rubric_id)
         except Exception as exc:
             logger.error(
@@ -314,7 +330,9 @@ class JobService:
 
             updated_record = record.model_copy(update={"job": updated_job})
             stored = await self._jobs.save(updated_record)
-            logger.info("job updated", extra=log_context(event="job_updated", job_id=job_id))
+            logger.info(
+                "job updated", extra=log_context(event="job_updated", job_id=job_id)
+            )
             return stored
 
     async def archive_job(self, job_id: str) -> JobRecord:
@@ -333,7 +351,9 @@ class JobService:
                     "No job found for the given job_id",
                     internal_detail=f"job record missing for job_id={job_id!r}",
                 )
-            logger.info("job archived", extra=log_context(event="job_archived", job_id=job_id))
+            logger.info(
+                "job archived", extra=log_context(event="job_archived", job_id=job_id)
+            )
             return record
 
 

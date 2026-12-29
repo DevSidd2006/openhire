@@ -1,14 +1,19 @@
 """
 NVIDIA NIM embedding provider using OpenAI-compatible API.
 """
-import os
+
 from providers.base import EmbeddingProvider
 
 
 class NvidiaNimEmbeddingProvider(EmbeddingProvider):
     """Embeddings via NVIDIA NIM API (OpenAI-compatible)."""
 
-    def __init__(self, api_key: str, model: str = "nvidia/nemotron-3-embed-1b", base_url: str = None):
+    def __init__(
+        self,
+        api_key: str,
+        model: str = "nvidia/nemotron-3-embed-1b",
+        base_url: str | None = None,
+    ):
         """Initialize NVIDIA NIM embedding provider."""
         self.api_key = api_key
         self.model = model
@@ -22,10 +27,8 @@ class NvidiaNimEmbeddingProvider(EmbeddingProvider):
         if self.client is None:
             try:
                 from openai import AsyncOpenAI
-                self.client = AsyncOpenAI(
-                    api_key=self.api_key,
-                    base_url=self.base_url
-                )
+
+                self.client = AsyncOpenAI(api_key=self.api_key, base_url=self.base_url)
             except ImportError:
                 raise ImportError(
                     "openai package required for NvidiaNimEmbeddingProvider. "
@@ -36,19 +39,13 @@ class NvidiaNimEmbeddingProvider(EmbeddingProvider):
     async def embed(self, text: str) -> list[float]:
         """Generate embedding for a single text using NVIDIA NIM."""
         client = self._get_client()
-        response = await client.embeddings.create(
-            model=self.model,
-            input=[text]
-        )
+        response = await client.embeddings.create(model=self.model, input=[text])
         return response.data[0].embedding
 
     async def embed_batch(self, texts: list[str]) -> list[list[float]]:
         """Generate embeddings for multiple texts using NVIDIA NIM."""
         client = self._get_client()
-        response = await client.embeddings.create(
-            model=self.model,
-            input=texts
-        )
+        response = await client.embeddings.create(model=self.model, input=texts)
         # Sort by index to ensure consistent ordering
         embeddings = sorted(response.data, key=lambda x: x.index)
         return [embedding.embedding for embedding in embeddings]

@@ -1,7 +1,8 @@
 """Sample data loading utilities."""
+
 import json
 from pathlib import Path
-from typing import Dict, Any, List
+from typing import Any, Dict, List
 
 
 def load_job_description() -> Dict[str, Any]:
@@ -34,9 +35,9 @@ if __name__ == "__main__":
     # Test loading
     job = load_job_description()
     print(f"Job: {job.get('title')}")
-    
+
     resumes = load_all_resumes()
     print(f"Loaded {len(resumes)} resumes")
-    
+
     transcript = load_interview_transcript()
     print(f"Interview exchanges: {len(transcript.get('exchanges', []))}")

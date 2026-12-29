@@ -89,6 +89,7 @@ together with --max-calls to run one deliberately small slice of the golden
 set at a time. The existing positional `agents` argument already serves as
 the agent-level filter.
 """
+
 import argparse
 import asyncio
 import json
@@ -240,7 +241,9 @@ def load_cases(
     return cases
 
 
-async def run_case(case: EvaluationCase, provider: Optional[LLMProvider] = None) -> EvaluationResult:
+async def run_case(
+    case: EvaluationCase, provider: Optional[LLMProvider] = None
+) -> EvaluationResult:
     """`provider=None` (the default) preserves the exact pre-P8B.1 behavior:
     every adapter builds its own ScriptedLLMProvider. Passing a real
     provider injects it into the SAME adapter call - see
@@ -253,7 +256,9 @@ async def run_case(case: EvaluationCase, provider: Optional[LLMProvider] = None)
     skip_reason = mock_only_skip_reason(case) if provider is not None else None
     if skip_reason == "MOCK_ONLY_PROVIDER_FAILURE_CONTRACT":
         return EvaluationResult(
-            case_id=case.case_id, agent=case.agent, verdict=Verdict.SKIPPED,
+            case_id=case.case_id,
+            agent=case.agent,
+            verdict=Verdict.SKIPPED,
             skip_reason=skip_reason,
             explanation=(
                 "This case simulates a scripted provider failure "
@@ -263,7 +268,9 @@ async def run_case(case: EvaluationCase, provider: Optional[LLMProvider] = None)
         )
     if skip_reason == "MOCK_ONLY_BUSINESS_LOGIC_CONTRACT":
         return EvaluationResult(
-            case_id=case.case_id, agent=case.agent, verdict=Verdict.SKIPPED,
+            case_id=case.case_id,
+            agent=case.agent,
+            verdict=Verdict.SKIPPED,
             skip_reason=skip_reason,
             explanation=(
                 "This case triggers a deterministic AGENT/business-logic code path "
@@ -275,7 +282,9 @@ async def run_case(case: EvaluationCase, provider: Optional[LLMProvider] = None)
     adapter = ADAPTERS.get(case.agent)
     if adapter is None:
         return EvaluationResult(
-            case_id=case.case_id, agent=case.agent, verdict=Verdict.ERROR,
+            case_id=case.case_id,
+            agent=case.agent,
+            verdict=Verdict.ERROR,
             explanation=f"No adapter registered for agent {case.agent!r}",
         )
 
@@ -283,12 +292,17 @@ async def run_case(case: EvaluationCase, provider: Optional[LLMProvider] = None)
         ctx = await adapter(case, provider)
     except BudgetExhausted as exc:
         return EvaluationResult(
-            case_id=case.case_id, agent=case.agent, verdict=Verdict.SKIPPED,
-            skip_reason="BUDGET_EXHAUSTED", explanation=str(exc),
+            case_id=case.case_id,
+            agent=case.agent,
+            verdict=Verdict.SKIPPED,
+            skip_reason="BUDGET_EXHAUSTED",
+            explanation=str(exc),
         )
     except Exception as exc:
         return EvaluationResult(
-            case_id=case.case_id, agent=case.agent, verdict=Verdict.ERROR,
+            case_id=case.case_id,
+            agent=case.agent,
+            verdict=Verdict.ERROR,
             explanation=f"{type(exc).__name__}: {exc}",
         )
 
@@ -300,8 +314,11 @@ async def run_case(case: EvaluationCase, provider: Optional[LLMProvider] = None)
     budget_msg = _budget_exhausted_message_in(ctx)
     if budget_msg is not None:
         return EvaluationResult(
-            case_id=case.case_id, agent=case.agent, verdict=Verdict.SKIPPED,
-            skip_reason="BUDGET_EXHAUSTED", explanation=budget_msg,
+            case_id=case.case_id,
+            agent=case.agent,
+            verdict=Verdict.SKIPPED,
+            skip_reason="BUDGET_EXHAUSTED",
+            explanation=budget_msg,
         )
 
     outcomes = []
@@ -309,18 +326,26 @@ async def run_case(case: EvaluationCase, provider: Optional[LLMProvider] = None)
         try:
             outcomes.append(run_metric(case, ctx, check))
         except Exception as exc:
-            outcomes.append(MetricOutcome(
-                metric=check.get("metric", "unknown"), passed=False,
-                detail=f"metric crashed: {type(exc).__name__}: {exc}",
-            ))
+            outcomes.append(
+                MetricOutcome(
+                    metric=check.get("metric", "unknown"),
+                    passed=False,
+                    detail=f"metric crashed: {type(exc).__name__}: {exc}",
+                )
+            )
 
     failures = [o.metric for o in outcomes if not o.passed]
     verdict = Verdict.PASS if not failures else Verdict.FAIL
     return EvaluationResult(
-        case_id=case.case_id, agent=case.agent, verdict=verdict,
-        metrics=outcomes, failures=failures,
-        explanation="" if verdict == Verdict.PASS else "; ".join(
-            f"{o.metric}: {o.detail}" for o in outcomes if not o.passed
+        case_id=case.case_id,
+        agent=case.agent,
+        verdict=verdict,
+        metrics=outcomes,
+        failures=failures,
+        explanation=(
+            ""
+            if verdict == Verdict.PASS
+            else "; ".join(f"{o.metric}: {o.detail}" for o in outcomes if not o.passed)
         ),
     )
 
@@ -348,14 +373,18 @@ async def run_all(
     results: List[EvaluationResult] = []
     for case in cases:
         if budget is not None and budget.exhausted:
-            results.append(EvaluationResult(
-                case_id=case.case_id, agent=case.agent, verdict=Verdict.SKIPPED,
-                skip_reason="BUDGET_EXHAUSTED",
-                explanation=(
-                    f"Call budget of {budget.max_calls} already reached "
-                    f"({budget.calls_made} calls made) - this case was never started."
-                ),
-            ))
+            results.append(
+                EvaluationResult(
+                    case_id=case.case_id,
+                    agent=case.agent,
+                    verdict=Verdict.SKIPPED,
+                    skip_reason="BUDGET_EXHAUSTED",
+                    explanation=(
+                        f"Call budget of {budget.max_calls} already reached "
+                        f"({budget.calls_made} calls made) - this case was never started."
+                    ),
+                )
+            )
             continue
         results.append(await run_case(case, run_provider))
     return results
@@ -374,14 +403,18 @@ def summarize(results: List[EvaluationResult]) -> str:
     # pass/fail/error but never folded into the pass rate - see
     # Verdict.SKIPPED's docstring. "behavioral" here means "bucket A, plus
     # anything actually attempted" - i.e. everything except bucket B/C.
-    behavioral = [r for r in results if r.skip_reason not in _MOCK_ONLY_SKIP_REASON_VALUES]
+    behavioral = [
+        r for r in results if r.skip_reason not in _MOCK_ONLY_SKIP_REASON_VALUES
+    ]
 
     by_agent: Dict[str, Counter] = defaultdict(Counter)
     for r in behavioral:
         by_agent[r.agent][r.verdict.value] += 1
 
     lines = []
-    header = f"{'Agent':<24}{'Cases':>7}{'Pass':>7}{'Fail':>7}{'Error':>7}{'Skipped':>9}"
+    header = (
+        f"{'Agent':<24}{'Cases':>7}{'Pass':>7}{'Fail':>7}{'Error':>7}{'Skipped':>9}"
+    )
     lines.append(header)
     lines.append("-" * len(header))
 
@@ -389,16 +422,25 @@ def summarize(results: List[EvaluationResult]) -> str:
     for agent in sorted(by_agent):
         counts = by_agent[agent]
         cases = sum(counts.values())
-        passed, failed, errored, skipped = counts["pass"], counts["fail"], counts["error"], counts["skipped"]
+        passed, failed, errored, skipped = (
+            counts["pass"],
+            counts["fail"],
+            counts["error"],
+            counts["skipped"],
+        )
         total_cases += cases
         total_pass += passed
         total_fail += failed
         total_error += errored
         total_skipped += skipped
-        lines.append(f"{agent:<24}{cases:>7}{passed:>7}{failed:>7}{errored:>7}{skipped:>9}")
+        lines.append(
+            f"{agent:<24}{cases:>7}{passed:>7}{failed:>7}{errored:>7}{skipped:>9}"
+        )
 
     lines.append("-" * len(header))
-    lines.append(f"{'TOTAL':<24}{total_cases:>7}{total_pass:>7}{total_fail:>7}{total_error:>7}{total_skipped:>9}")
+    lines.append(
+        f"{'TOTAL':<24}{total_cases:>7}{total_pass:>7}{total_fail:>7}{total_error:>7}{total_skipped:>9}"
+    )
 
     # Pass rate is computed over ATTEMPTED cases only (excludes every
     # SKIPPED case, budget-exhausted or mock-only) - a SKIPPED case was
@@ -406,12 +448,18 @@ def summarize(results: List[EvaluationResult]) -> str:
     attempted = total_pass + total_fail + total_error
     pass_rate = (total_pass / attempted * 100) if attempted else 0.0
     lines.append("")
-    lines.append(f"Overall pass rate: {pass_rate:.1f}% ({total_pass}/{attempted} attempted)")
+    lines.append(
+        f"Overall pass rate: {pass_rate:.1f}% ({total_pass}/{attempted} attempted)"
+    )
     if total_skipped:
         lines.append(f"Skipped (not counted toward pass rate): {total_skipped}")
 
-    business_logic_only = [r for r in results if r.skip_reason == "MOCK_ONLY_BUSINESS_LOGIC_CONTRACT"]
-    provider_failure_only = [r for r in results if r.skip_reason == "MOCK_ONLY_PROVIDER_FAILURE_CONTRACT"]
+    business_logic_only = [
+        r for r in results if r.skip_reason == "MOCK_ONLY_BUSINESS_LOGIC_CONTRACT"
+    ]
+    provider_failure_only = [
+        r for r in results if r.skip_reason == "MOCK_ONLY_PROVIDER_FAILURE_CONTRACT"
+    ]
     if business_logic_only or provider_failure_only:
         lines.append("")
         lines.append(
@@ -534,15 +582,22 @@ def _parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         description="Run the golden evaluation dataset against a mock/scripted or real LLM provider.",
     )
     parser.add_argument(
-        "agents", nargs="*", default=None,
+        "agents",
+        nargs="*",
+        default=None,
         help="Optional agent name filter(s), e.g. jd_analyzer technical_evaluator",
     )
     parser.add_argument(
-        "--provider", choices=["mock", "groq", "gemini"], default="mock",
+        "--provider",
+        choices=["mock", "groq", "gemini"],
+        default="mock",
         help="Which LLM provider to run agent-calling cases against (default: mock, no network calls)",
     )
     parser.add_argument(
-        "--max-calls", type=int, default=None, metavar="N",
+        "--max-calls",
+        type=int,
+        default=None,
+        metavar="N",
         help=(
             "Bound how many real provider calls this run may make (P8B.4). Counts every "
             "actual generate/generate_structured call, including retries - not case count. "
@@ -551,9 +606,11 @@ def _parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         ),
     )
     parser.add_argument(
-        "--case-filter", default=None, metavar="SUBSTRING",
+        "--case-filter",
+        default=None,
+        metavar="SUBSTRING",
         help="Only run cases whose case_id contains SUBSTRING (P8B.4) - combine with --max-calls "
-             "for incremental real-provider execution across quota windows.",
+        "for incremental real-provider execution across quota windows.",
     )
     return parser.parse_args(argv)
 
@@ -566,7 +623,14 @@ def main() -> int:
     if args.max_calls is not None:
         print(f"Call budget: {args.max_calls}")
     start = time.monotonic()
-    results = asyncio.run(run_all(agent_filter, provider, case_filter=args.case_filter, max_calls=args.max_calls))
+    results = asyncio.run(
+        run_all(
+            agent_filter,
+            provider,
+            case_filter=args.case_filter,
+            max_calls=args.max_calls,
+        )
+    )
     elapsed = time.monotonic() - start
 
     print()

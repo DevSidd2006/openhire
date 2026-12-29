@@ -12,8 +12,7 @@ api/routes/interview.py: `CreateSessionRequest.application_id` is optional
 and additive, and the pre-existing `/sessions` contract must be completely
 unaffected when it is omitted.
 """
-from repositories.memory import InMemoryRubricRepository
-from tests.rubric_fixtures import approved_rubric
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -21,26 +20,27 @@ from api.app import create_app
 from core.dependencies import get_job_service
 from core.errors import ConflictError, DependencyError, NotFoundError
 from repositories.interfaces import (
-    RubricRepository,
     ApplicationRepository,
     CandidateRecord,
     CandidateRepository,
     JobRecord,
     JobRepository,
+    RubricRepository,
 )
 from repositories.memory import (
     InMemoryApplicationRepository,
     InMemoryCandidateRepository,
     InMemoryJobRepository,
+    InMemoryRubricRepository,
 )
 from schemas.application import ApplicationStatus
 from schemas.evaluation import MatchingScore
 from schemas.job import JobDescription
-from services.application_service import ApplicationService
-from services.application_service import evaluate_shortlist_status
+from services.application_service import ApplicationService, evaluate_shortlist_status
 from services.candidate_service import CandidateService
 from services.job_service import JobService
 from services.matching_service import MatchingService
+from tests.rubric_fixtures import approved_rubric
 
 # ---------------------------------------------------------------------------
 # Fixtures / sample data
@@ -108,22 +108,28 @@ class _StubSemanticScreening:
 
 
 def _application_service(
-    *, job_repository: JobRepository = None, candidate_repository: CandidateRepository = None,
+    *,
+    job_repository: JobRepository = None,
+    candidate_repository: CandidateRepository = None,
     application_repository: ApplicationRepository = None,
     rubric_repository: RubricRepository = None,
     semantic_screening_service=None,
 ) -> ApplicationService:
     return ApplicationService(
-        application_repository=application_repository or InMemoryApplicationRepository(),
+        application_repository=application_repository
+        or InMemoryApplicationRepository(),
         job_repository=job_repository or InMemoryJobRepository(),
         candidate_repository=candidate_repository or InMemoryCandidateRepository(),
         matching_service=MatchingService(),
         rubric_repository=rubric_repository,
-        semantic_screening_service=semantic_screening_service or _StubSemanticScreening(),
+        semantic_screening_service=semantic_screening_service
+        or _StubSemanticScreening(),
     )
 
 
-def _matching_score(*, match_score: float | None, needs_human_review: bool) -> MatchingScore:
+def _matching_score(
+    *, match_score: float | None, needs_human_review: bool
+) -> MatchingScore:
     return MatchingScore(
         match_id="match_test",
         candidate_id="candidate_test",
@@ -133,7 +139,6 @@ def _matching_score(*, match_score: float | None, needs_human_review: bool) -> M
         explanation="test score",
         confidence=0.9,
     )
-
 
 
 async def _seeded_rubric_repo(job_id: str) -> InMemoryRubricRepository:
@@ -149,23 +154,35 @@ async def _seeded_rubric_repo(job_id: str) -> InMemoryRubricRepository:
     return repo
 
 
-async def _seed_job(job_repo: JobRepository, job_service: JobService = None) -> JobRecord:
+async def _seed_job(
+    job_repo: JobRepository, job_service: JobService = None
+) -> JobRecord:
     service = job_service or JobService(job_repository=job_repo)
     return await service.create_job(description=_JD_TEXT)
 
 
 async def _seed_candidate(
-    candidate_repo: CandidateRepository, resume_text=_RESUME_TEXT_STRONG, name="Jane Doe",
-    candidate_service: CandidateService = None, user_id: str | None = None,
+    candidate_repo: CandidateRepository,
+    resume_text=_RESUME_TEXT_STRONG,
+    name="Jane Doe",
+    candidate_service: CandidateService = None,
+    user_id: str | None = None,
 ) -> CandidateRecord:
     service = candidate_service or CandidateService(candidate_repository=candidate_repo)
     user_id = user_id or "user_test"
-    return await service.register_candidate(resume_text=resume_text, candidate_name=name, user_id=user_id)
+    return await service.register_candidate(
+        resume_text=resume_text, candidate_name=name, user_id=user_id
+    )
 
 
 async def _seed_candidate_record(
-    candidate_repo: CandidateRepository, *, candidate_id: str, name: str,
-    skills: list, total_experience_years: float, user_id: str | None = None,
+    candidate_repo: CandidateRepository,
+    *,
+    candidate_id: str,
+    name: str,
+    skills: list,
+    total_experience_years: float,
+    user_id: str | None = None,
 ) -> CandidateRecord:
     """Seed a CandidateRecord with CONTROLLED skills/experience, bypassing
     ResumeParserAgent entirely.
@@ -182,17 +199,20 @@ async def _seed_candidate_record(
 
     user_id = user_id or f"user_{candidate_id[-8:]}"
     resume = ParsedResume(
-        candidate_id=candidate_id, candidate_name=name, skills=skills,
+        candidate_id=candidate_id,
+        candidate_name=name,
+        skills=skills,
         total_experience_years=total_experience_years,
     )
-    return await candidate_repo.save(CandidateRecord(
-        candidate_id=candidate_id, user_id=user_id, resume=resume
-    ))
+    return await candidate_repo.save(
+        CandidateRecord(candidate_id=candidate_id, user_id=user_id, resume=resume)
+    )
 
 
 # ---------------------------------------------------------------------------
 # JobService
 # ---------------------------------------------------------------------------
+
 
 class TestJobService:
     @pytest.mark.asyncio
@@ -218,13 +238,17 @@ class TestJobService:
         repo = InMemoryJobRepository()
         service = JobService(job_repository=repo)
         original = await service.create_job(
-            description=_JD_TEXT, job_id="job_duplicate", title="Original title",
+            description=_JD_TEXT,
+            job_id="job_duplicate",
+            title="Original title",
             created_by_user_id="user_original",
         )
 
         with pytest.raises(ConflictError):
             await service.create_job(
-                description=_JD_TEXT, job_id="job_duplicate", title="Replacement title",
+                description=_JD_TEXT,
+                job_id="job_duplicate",
+                title="Replacement title",
                 created_by_user_id="user_attacker",
             )
 
@@ -282,7 +306,12 @@ class TestJobService:
         with pytest.raises(ValueError, match="sum to 1.0"):
             await service.update_job(
                 record.job_id,
-                {"competencies": [{"name": "Python", "weight": 0.9}, {"name": "SQL", "weight": 0.9}]},
+                {
+                    "competencies": [
+                        {"name": "Python", "weight": 0.9},
+                        {"name": "SQL", "weight": 0.9},
+                    ]
+                },
             )
 
     @pytest.mark.asyncio
@@ -312,7 +341,9 @@ class TestJobService:
             await _job_service().archive_job("never-existed")
 
     @pytest.mark.asyncio
-    async def test_job_analysis_failure_is_a_dependency_error_not_a_fabricated_job(self):
+    async def test_job_analysis_failure_is_a_dependency_error_not_a_fabricated_job(
+        self,
+    ):
         """JDAnalyzerAgent never fabricates a JobDescription on failure - a
         None result must surface as an explicit, typed failure."""
 
@@ -321,7 +352,8 @@ class TestJobService:
                 return {"result": {"job_description": None, "error": "LLM exploded"}}
 
         service = JobService(
-            job_repository=InMemoryJobRepository(), jd_analyzer_factory=lambda: _BrokenAnalyzer()
+            job_repository=InMemoryJobRepository(),
+            jd_analyzer_factory=lambda: _BrokenAnalyzer(),
         )
         with pytest.raises(DependencyError):
             await service.create_job(description=_JD_TEXT)
@@ -385,9 +417,11 @@ class TestJobService:
 
         class _StubGenerator:
             async def execute(self, job_description, **kwargs):
-                return {"rubric": approved_rubric(version=1).model_copy(
-                    update={"job_id": None, "status": "draft"}
-                )}
+                return {
+                    "rubric": approved_rubric(version=1).model_copy(
+                        update={"job_id": None, "status": "draft"}
+                    )
+                }
 
         rubric_repo = InMemoryRubricRepository()
         service = JobService(
@@ -427,8 +461,12 @@ class TestJobService:
             await service.create_job(description=_JD_TEXT, job_id="job_broken_rubric")
 
         archived = await job_repo.get("job_broken_rubric")
-        assert archived is not None, "the JobRecord must still exist (it was saved before the FK-dependent rubric step)"
-        assert archived.is_active is False, "a job whose rubric failed must be archived, not left live"
+        assert (
+            archived is not None
+        ), "the JobRecord must still exist (it was saved before the FK-dependent rubric step)"
+        assert (
+            archived.is_active is False
+        ), "a job whose rubric failed must be archived, not left live"
         assert archived.rubric_generation_failed is True
 
     @pytest.mark.asyncio
@@ -436,6 +474,7 @@ class TestJobService:
         """A retry with the caller's original id must be possible after the
         compensating archive, but only for the same creator and only for a
         job that failed during rubric generation."""
+
         class _SometimesBrokenGenerator:
             def __init__(self):
                 self.calls = 0
@@ -444,9 +483,11 @@ class TestJobService:
                 self.calls += 1
                 if self.calls == 1:
                     raise RuntimeError("rubric LLM exploded once")
-                return {"rubric": approved_rubric(version=1).model_copy(
-                    update={"job_id": None, "status": "draft"}
-                )}
+                return {
+                    "rubric": approved_rubric(version=1).model_copy(
+                        update={"job_id": None, "status": "draft"}
+                    )
+                }
 
         generator = _SometimesBrokenGenerator()
         job_repo = InMemoryJobRepository()
@@ -459,16 +500,22 @@ class TestJobService:
 
         with pytest.raises(DependencyError):
             await service.create_job(
-                description=_JD_TEXT, job_id="job_retry", created_by_user_id="user_owner",
+                description=_JD_TEXT,
+                job_id="job_retry",
+                created_by_user_id="user_owner",
             )
 
         with pytest.raises(ConflictError):
             await service.create_job(
-                description=_JD_TEXT, job_id="job_retry", created_by_user_id="user_other",
+                description=_JD_TEXT,
+                job_id="job_retry",
+                created_by_user_id="user_other",
             )
 
         retried = await service.create_job(
-            description=_JD_TEXT, job_id="job_retry", created_by_user_id="user_owner",
+            description=_JD_TEXT,
+            job_id="job_retry",
+            created_by_user_id="user_owner",
         )
 
         assert retried.is_active is True
@@ -480,14 +527,18 @@ class TestJobService:
         repo = InMemoryJobRepository()
         service = JobService(job_repository=repo)
         original = await service.create_job(
-            description=_JD_TEXT, job_id="job_archived", title="Original",
+            description=_JD_TEXT,
+            job_id="job_archived",
+            title="Original",
             created_by_user_id="user_owner",
         )
         await service.archive_job(original.job_id)
 
         with pytest.raises(ConflictError):
             await service.create_job(
-                description=_JD_TEXT, job_id="job_archived", title="Replacement",
+                description=_JD_TEXT,
+                job_id="job_archived",
+                title="Replacement",
                 created_by_user_id="user_owner",
             )
 
@@ -509,7 +560,9 @@ class TestJobService:
     async def test_create_practice_job_stamps_is_practice_and_creator(self):
         service = JobService(job_repository=InMemoryJobRepository())
         job = await service.create_job(
-            description=_JD_TEXT, is_practice=True, created_by_user_id="user_candidate1",
+            description=_JD_TEXT,
+            is_practice=True,
+            created_by_user_id="user_candidate1",
         )
         assert job.is_practice is True
         assert job.created_by_user_id == "user_candidate1"
@@ -527,7 +580,9 @@ class TestJobService:
         service = JobService(job_repository=repo)
         real = await service.create_job(description=_JD_TEXT)
         practice = await service.create_job(
-            description=_JD_TEXT, is_practice=True, created_by_user_id="user_candidate1",
+            description=_JD_TEXT,
+            is_practice=True,
+            created_by_user_id="user_candidate1",
         )
 
         listed = await service.list_jobs()
@@ -540,10 +595,14 @@ class TestJobService:
         repo = InMemoryJobRepository()
         service = JobService(job_repository=repo)
         mine = await service.create_job(
-            description=_JD_TEXT, is_practice=True, created_by_user_id="user_a",
+            description=_JD_TEXT,
+            is_practice=True,
+            created_by_user_id="user_a",
         )
         await service.create_job(
-            description=_JD_TEXT, is_practice=True, created_by_user_id="user_b",
+            description=_JD_TEXT,
+            is_practice=True,
+            created_by_user_id="user_b",
         )
         await service.create_job(description=_JD_TEXT)  # a real job
 
@@ -555,12 +614,15 @@ class TestJobService:
 # CandidateService
 # ---------------------------------------------------------------------------
 
+
 class TestCandidateService:
     @pytest.mark.asyncio
     async def test_register_candidate_parses_raw_resume_text(self):
         service = _candidate_service()
         record = await service.register_candidate(
-            resume_text=_RESUME_TEXT_STRONG, candidate_name="Jane Doe", user_id="user_test"
+            resume_text=_RESUME_TEXT_STRONG,
+            candidate_name="Jane Doe",
+            user_id="user_test",
         )
         assert record.candidate_id.startswith("cand_")
         assert record.resume.candidate_name == "Jane Doe"
@@ -570,8 +632,10 @@ class TestCandidateService:
     async def test_register_candidate_accepts_a_caller_supplied_candidate_id(self):
         service = _candidate_service()
         record = await service.register_candidate(
-            resume_text=_RESUME_TEXT_STRONG, candidate_name="Jane Doe",
-            user_id="user_owner", candidate_id="cand_custom_1",
+            resume_text=_RESUME_TEXT_STRONG,
+            candidate_name="Jane Doe",
+            user_id="user_owner",
+            candidate_id="cand_custom_1",
         )
         assert record.candidate_id == "cand_custom_1"
         assert record.resume.candidate_id == "cand_custom_1"
@@ -582,14 +646,18 @@ class TestCandidateService:
         repo = InMemoryCandidateRepository()
         service = CandidateService(candidate_repository=repo)
         original = await service.register_candidate(
-            resume_text=_RESUME_TEXT_STRONG, candidate_name="Jane Doe",
-            user_id="user_owner", candidate_id="cand_duplicate",
+            resume_text=_RESUME_TEXT_STRONG,
+            candidate_name="Jane Doe",
+            user_id="user_owner",
+            candidate_id="cand_duplicate",
         )
 
         with pytest.raises(ConflictError):
             await service.register_candidate(
-                resume_text=_RESUME_TEXT_WEAK, candidate_name="John Smith",
-                user_id="user_attacker", candidate_id="cand_duplicate",
+                resume_text=_RESUME_TEXT_WEAK,
+                candidate_name="John Smith",
+                user_id="user_attacker",
+                candidate_id="cand_duplicate",
             )
 
         stored = await repo.get("cand_duplicate")
@@ -620,15 +688,21 @@ class TestCandidateService:
     async def test_list_candidates(self):
         repo = InMemoryCandidateRepository()
         service = CandidateService(candidate_repository=repo)
-        await service.register_candidate(resume_text=_RESUME_TEXT_STRONG, candidate_name="Jane", user_id="user_test")
-        await service.register_candidate(resume_text=_RESUME_TEXT_WEAK, candidate_name="John", user_id="user_test")
+        await service.register_candidate(
+            resume_text=_RESUME_TEXT_STRONG, candidate_name="Jane", user_id="user_test"
+        )
+        await service.register_candidate(
+            resume_text=_RESUME_TEXT_WEAK, candidate_name="John", user_id="user_test"
+        )
         assert len(await service.list_candidates()) == 2
 
     @pytest.mark.asyncio
     async def test_update_candidate_direct_field_patch(self):
         repo = InMemoryCandidateRepository()
         service = CandidateService(candidate_repository=repo)
-        record = await service.register_candidate(resume_text=_RESUME_TEXT_STRONG, candidate_name="Jane", user_id="user_test")
+        record = await service.register_candidate(
+            resume_text=_RESUME_TEXT_STRONG, candidate_name="Jane", user_id="user_test"
+        )
 
         updated = await service.update_candidate(
             record.candidate_id, patch={"skills": ["Python", "Go"]}
@@ -641,7 +715,9 @@ class TestCandidateService:
     async def test_update_candidate_reparse_replaces_the_resume(self):
         repo = InMemoryCandidateRepository()
         service = CandidateService(candidate_repository=repo)
-        record = await service.register_candidate(resume_text=_RESUME_TEXT_STRONG, candidate_name="Jane", user_id="user_test")
+        record = await service.register_candidate(
+            resume_text=_RESUME_TEXT_STRONG, candidate_name="Jane", user_id="user_test"
+        )
         original_skills = record.resume.skills
 
         updated = await service.update_candidate(
@@ -660,29 +736,46 @@ class TestCandidateService:
     async def test_candidate_parse_failure_is_a_dependency_error(self):
         class _BrokenParser:
             async def run(self, **kwargs):
-                return {"result": {"parsed_resume": None, "error": "even the fallback failed"}}
+                return {
+                    "result": {
+                        "parsed_resume": None,
+                        "error": "even the fallback failed",
+                    }
+                }
 
         service = CandidateService(
             candidate_repository=InMemoryCandidateRepository(),
             resume_parser_factory=lambda: _BrokenParser(),
         )
         with pytest.raises(DependencyError):
-            await service.register_candidate(resume_text=_RESUME_TEXT_STRONG, candidate_name="Jane", user_id="user_test")
+            await service.register_candidate(
+                resume_text=_RESUME_TEXT_STRONG,
+                candidate_name="Jane",
+                user_id="user_test",
+            )
 
 
 # ---------------------------------------------------------------------------
 # ApplicationService: apply / duplicate / matching / shortlisting
 # ---------------------------------------------------------------------------
 
+
 class TestApplicationServiceApply:
     @pytest.mark.asyncio
     async def test_apply_creates_a_submitted_application(self):
-        job_repo, candidate_repo = InMemoryJobRepository(), InMemoryCandidateRepository()
+        job_repo, candidate_repo = (
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+        )
         job = await _seed_job(job_repo)
         candidate = await _seed_candidate(candidate_repo)
-        service = _application_service(job_repository=job_repo, candidate_repository=candidate_repo)
+        service = _application_service(
+            job_repository=job_repo, candidate_repository=candidate_repo
+        )
 
-        application = await service.apply(job_id=job.job_id, candidate_id=candidate.candidate_id)
+        application = await service.apply(
+            job_id=job.job_id, candidate_id=candidate.candidate_id
+        )
         assert application.status == ApplicationStatus.SUBMITTED
         assert application.application_id.startswith("app_")
         assert application.matching_score is None
@@ -697,7 +790,10 @@ class TestApplicationServiceApply:
 
     def test_missing_rubric_score_uses_semantic_score(self):
         score = _matching_score(match_score=None, needs_human_review=True)
-        assert evaluate_shortlist_status(score, semantic_score=0.80) == ApplicationStatus.SHORTLISTED
+        assert (
+            evaluate_shortlist_status(score, semantic_score=0.80)
+            == ApplicationStatus.SHORTLISTED
+        )
 
     def test_missing_scores_remain_scoring_pending(self):
         score = _matching_score(match_score=None, needs_human_review=True)
@@ -709,7 +805,9 @@ class TestApplicationServiceApply:
         candidate = await _seed_candidate(candidate_repo)
         service = _application_service(candidate_repository=candidate_repo)
         with pytest.raises(NotFoundError):
-            await service.apply(job_id="never-existed", candidate_id=candidate.candidate_id)
+            await service.apply(
+                job_id="never-existed", candidate_id=candidate.candidate_id
+            )
 
     @pytest.mark.asyncio
     async def test_apply_with_unknown_candidate_is_not_found(self):
@@ -721,12 +819,17 @@ class TestApplicationServiceApply:
 
     @pytest.mark.asyncio
     async def test_apply_to_an_archived_job_is_a_conflict(self):
-        job_repo, candidate_repo = InMemoryJobRepository(), InMemoryCandidateRepository()
+        job_repo, candidate_repo = (
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+        )
         job_service = JobService(job_repository=job_repo)
         job = await _seed_job(job_repo, job_service)
         await job_service.archive_job(job.job_id)
         candidate = await _seed_candidate(candidate_repo)
-        service = _application_service(job_repository=job_repo, candidate_repository=candidate_repo)
+        service = _application_service(
+            job_repository=job_repo, candidate_repository=candidate_repo
+        )
 
         with pytest.raises(ConflictError):
             await service.apply(job_id=job.job_id, candidate_id=candidate.candidate_id)
@@ -735,17 +838,23 @@ class TestApplicationServiceApply:
     async def test_duplicate_application_is_a_conflict_not_a_second_row(self):
         """Chunk 2 Step 9's explicit case: at most one application per
         (job, candidate) pair."""
-        job_repo, candidate_repo = InMemoryJobRepository(), InMemoryCandidateRepository()
+        job_repo, candidate_repo = (
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+        )
         application_repo = InMemoryApplicationRepository()
         job = await _seed_job(job_repo)
         candidate = await _seed_candidate(candidate_repo)
         service = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
             application_repository=application_repo,
             rubric_repository=await _seeded_rubric_repo(job.job_id),
         )
 
-        first = await service.apply(job_id=job.job_id, candidate_id=candidate.candidate_id)
+        first = await service.apply(
+            job_id=job.job_id, candidate_id=candidate.candidate_id
+        )
         with pytest.raises(ConflictError):
             await service.apply(job_id=job.job_id, candidate_id=candidate.candidate_id)
 
@@ -766,20 +875,28 @@ class TestApplicationServiceMatching:
         candidates, immediately on apply() when a rubric already exists -
         never waiting for a recruiter to separately trigger matching."""
         job_repo, candidate_repo, application_repo = (
-            InMemoryJobRepository(), InMemoryCandidateRepository(), InMemoryApplicationRepository()
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+            InMemoryApplicationRepository(),
         )
         job = await _seed_job(job_repo)
-        candidate = await _seed_candidate(candidate_repo, _RESUME_TEXT_STRONG, "Jane Doe")
+        candidate = await _seed_candidate(
+            candidate_repo, _RESUME_TEXT_STRONG, "Jane Doe"
+        )
         service = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
             application_repository=application_repo,
             rubric_repository=await _seeded_rubric_repo(job.job_id),
         )
-        application = await service.apply(job_id=job.job_id, candidate_id=candidate.candidate_id)
+        application = await service.apply(
+            job_id=job.job_id, candidate_id=candidate.candidate_id
+        )
 
         assert application.matching_score is not None
         assert application.status in (
-            ApplicationStatus.SHORTLISTED, ApplicationStatus.NEEDS_HUMAN_REVIEW,
+            ApplicationStatus.SHORTLISTED,
+            ApplicationStatus.NEEDS_HUMAN_REVIEW,
         )
 
         # A recruiter's subsequent bulk /match call finds nothing left to do.
@@ -790,19 +907,28 @@ class TestApplicationServiceMatching:
     @pytest.mark.asyncio
     async def test_matching_run_ranks_applications_by_match_score(self):
         job_repo, candidate_repo, application_repo = (
-            InMemoryJobRepository(), InMemoryCandidateRepository(), InMemoryApplicationRepository()
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+            InMemoryApplicationRepository(),
         )
         job = await _seed_job(job_repo)
         strong = await _seed_candidate_record(
-            candidate_repo, candidate_id="cand_strong", name="Jane Doe",
-            skills=["Python", "REST APIs", "SQL", "Kubernetes"], total_experience_years=6,
+            candidate_repo,
+            candidate_id="cand_strong",
+            name="Jane Doe",
+            skills=["Python", "REST APIs", "SQL", "Kubernetes"],
+            total_experience_years=6,
         )
         weak = await _seed_candidate_record(
-            candidate_repo, candidate_id="cand_weak", name="John Smith",
-            skills=["HTML", "CSS"], total_experience_years=1,
+            candidate_repo,
+            candidate_id="cand_weak",
+            name="John Smith",
+            skills=["HTML", "CSS"],
+            total_experience_years=1,
         )
         service = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
             application_repository=application_repo,
             rubric_repository=await _seeded_rubric_repo(job.job_id),
         )
@@ -825,12 +951,17 @@ class TestApplicationServiceMatching:
         """A scored application now stays SUBMITTED, so idempotency is keyed
         on the rubric version rather than on the status having moved on."""
         job_repo, candidate_repo, application_repo = (
-            InMemoryJobRepository(), InMemoryCandidateRepository(), InMemoryApplicationRepository()
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+            InMemoryApplicationRepository(),
         )
         job = await _seed_job(job_repo)
-        candidate = await _seed_candidate(candidate_repo, _RESUME_TEXT_STRONG, "Jane Doe")
+        candidate = await _seed_candidate(
+            candidate_repo, _RESUME_TEXT_STRONG, "Jane Doe"
+        )
         service = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
             application_repository=application_repo,
             rubric_repository=await _seeded_rubric_repo(job.job_id),
         )
@@ -847,7 +978,9 @@ class TestApplicationServiceMatching:
         """Mirrors orchestration/graph.py:node_match_resumes's own
         resilience contract."""
         job_repo, candidate_repo, application_repo = (
-            InMemoryJobRepository(), InMemoryCandidateRepository(), InMemoryApplicationRepository()
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+            InMemoryApplicationRepository(),
         )
         job = await _seed_job(job_repo)
         good = await _seed_candidate(candidate_repo, _RESUME_TEXT_STRONG, "Jane Doe")
@@ -862,25 +995,38 @@ class TestApplicationServiceMatching:
                 return {
                     "result": {
                         "matching_score": MatchingScore(
-                            match_id="m1", candidate_id=parsed_resume.candidate_id,
-                            job_id=job_rubric.job_id, rubric_version=job_rubric.version,
-                            match_score=0.9, coverage=1.0, band="strong",
-                            explanation="ok", confidence=0.9,
+                            match_id="m1",
+                            candidate_id=parsed_resume.candidate_id,
+                            job_id=job_rubric.job_id,
+                            rubric_version=job_rubric.version,
+                            match_score=0.9,
+                            coverage=1.0,
+                            band="strong",
+                            explanation="ok",
+                            confidence=0.9,
                         )
                     }
                 }
 
-        matching_service = MatchingService(resume_matcher_factory=lambda: _FlakyMatcherAgent())
+        matching_service = MatchingService(
+            resume_matcher_factory=lambda: _FlakyMatcherAgent()
+        )
         application_service = ApplicationService(
-            application_repository=application_repo, job_repository=job_repo,
-            candidate_repository=candidate_repo, matching_service=matching_service,
+            application_repository=application_repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
+            matching_service=matching_service,
             rubric_repository=await _seeded_rubric_repo(job.job_id),
             semantic_screening_service=_StubSemanticScreening(),
         )
         # Scoring now happens immediately inside apply() (a rubric already
         # exists), not deferred to a separate recruiter-triggered /match call.
-        good_application = await application_service.apply(job_id=job.job_id, candidate_id=good.candidate_id)
-        bad_application = await application_service.apply(job_id=job.job_id, candidate_id=bad.candidate_id)
+        good_application = await application_service.apply(
+            job_id=job.job_id, candidate_id=good.candidate_id
+        )
+        bad_application = await application_service.apply(
+            job_id=job.job_id, candidate_id=bad.candidate_id
+        )
 
         # Scoring succeeded, so qualifying candidate is auto-shortlisted.
         assert good_application.status == ApplicationStatus.SHORTLISTED
@@ -903,19 +1049,28 @@ class TestApplicationServiceMatching:
     @pytest.mark.asyncio
     async def test_get_shortlist_returns_only_shortlisted_ranked_by_score(self):
         job_repo, candidate_repo, application_repo = (
-            InMemoryJobRepository(), InMemoryCandidateRepository(), InMemoryApplicationRepository()
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+            InMemoryApplicationRepository(),
         )
         job = await _seed_job(job_repo)
         strong = await _seed_candidate_record(
-            candidate_repo, candidate_id="cand_strong2", name="Jane Doe",
-            skills=["Python", "REST APIs", "SQL", "Kubernetes"], total_experience_years=6,
+            candidate_repo,
+            candidate_id="cand_strong2",
+            name="Jane Doe",
+            skills=["Python", "REST APIs", "SQL", "Kubernetes"],
+            total_experience_years=6,
         )
         weak = await _seed_candidate_record(
-            candidate_repo, candidate_id="cand_weak2", name="John Smith",
-            skills=["HTML", "CSS"], total_experience_years=1,
+            candidate_repo,
+            candidate_id="cand_weak2",
+            name="John Smith",
+            skills=["HTML", "CSS"],
+            total_experience_years=1,
         )
         service = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
             application_repository=application_repo,
             rubric_repository=await _seeded_rubric_repo(job.job_id),
         )
@@ -939,19 +1094,25 @@ class TestApplicationServiceMatching:
         with a `matching_score`, since evaluation later strictly requires
         one and never fabricates it."""
         job_repo, candidate_repo, application_repo = (
-            InMemoryJobRepository(), InMemoryCandidateRepository(), InMemoryApplicationRepository()
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+            InMemoryApplicationRepository(),
         )
         job = await _seed_job(job_repo)
         candidate = await _seed_candidate(candidate_repo)
         service_without_rubric = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
             application_repository=application_repo,
         )
-        application = await service_without_rubric.apply(job_id=job.job_id, candidate_id=candidate.candidate_id)
+        application = await service_without_rubric.apply(
+            job_id=job.job_id, candidate_id=candidate.candidate_id
+        )
         assert application.matching_score is None
 
         service = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
             application_repository=application_repo,
             rubric_repository=await _seeded_rubric_repo(job.job_id),
         )
@@ -965,15 +1126,20 @@ class TestApplicationServiceMatching:
         override must still succeed (never blocked by a missing score), just
         without a matching_score."""
         job_repo, candidate_repo, application_repo = (
-            InMemoryJobRepository(), InMemoryCandidateRepository(), InMemoryApplicationRepository()
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+            InMemoryApplicationRepository(),
         )
         job = await _seed_job(job_repo)
         candidate = await _seed_candidate(candidate_repo)
         service = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
             application_repository=application_repo,
         )
-        application = await service.apply(job_id=job.job_id, candidate_id=candidate.candidate_id)
+        application = await service.apply(
+            job_id=job.job_id, candidate_id=candidate.candidate_id
+        )
 
         shortlisted = await service.shortlist(application.application_id)
         assert shortlisted.status == ApplicationStatus.SHORTLISTED
@@ -984,18 +1150,23 @@ class TestApplicationServiceMatching:
         """An application already matched (e.g. rubric run already scored
         it) must not be re-scored by the manual override."""
         job_repo, candidate_repo, application_repo = (
-            InMemoryJobRepository(), InMemoryCandidateRepository(), InMemoryApplicationRepository()
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+            InMemoryApplicationRepository(),
         )
         job = await _seed_job(job_repo)
         candidate = await _seed_candidate(candidate_repo)
         service = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
             application_repository=application_repo,
             rubric_repository=await _seeded_rubric_repo(job.job_id),
         )
         await service.apply(job_id=job.job_id, candidate_id=candidate.candidate_id)
         await service.run_matching_for_job(job.job_id)
-        application = await application_repo.get_for_job_and_candidate(job.job_id, candidate.candidate_id)
+        application = await application_repo.get_for_job_and_candidate(
+            job.job_id, candidate.candidate_id
+        )
         original_score = application.matching_score
         assert original_score is not None
 
@@ -1007,7 +1178,9 @@ class TestApplicationServiceInterviewLink:
     @pytest.mark.asyncio
     async def test_link_interview_session_requires_shortlisted_status(self):
         job_repo, candidate_repo, application_repo = (
-            InMemoryJobRepository(), InMemoryCandidateRepository(), InMemoryApplicationRepository()
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+            InMemoryApplicationRepository(),
         )
         job = await _seed_job(job_repo)
         candidate = await _seed_candidate(candidate_repo)
@@ -1015,33 +1188,49 @@ class TestApplicationServiceInterviewLink:
         # the application stays SUBMITTED - exactly the pre-shortlist state
         # this test needs to exercise the gate.
         service = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
             application_repository=application_repo,
         )
-        application = await service.apply(job_id=job.job_id, candidate_id=candidate.candidate_id)
+        application = await service.apply(
+            job_id=job.job_id, candidate_id=candidate.candidate_id
+        )
 
         with pytest.raises(ConflictError):
-            await service.link_interview_session(application.application_id, "session_xyz")
+            await service.link_interview_session(
+                application.application_id, "session_xyz"
+            )
 
     @pytest.mark.asyncio
     async def test_link_interview_session_succeeds_once_shortlisted(self):
         job_repo, candidate_repo, application_repo = (
-            InMemoryJobRepository(), InMemoryCandidateRepository(), InMemoryApplicationRepository()
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+            InMemoryApplicationRepository(),
         )
         job = await _seed_job(job_repo)
-        candidate = await _seed_candidate(candidate_repo, _RESUME_TEXT_STRONG, "Jane Doe")
+        candidate = await _seed_candidate(
+            candidate_repo, _RESUME_TEXT_STRONG, "Jane Doe"
+        )
         service = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
             application_repository=application_repo,
             rubric_repository=await _seeded_rubric_repo(job.job_id),
         )
-        application = await service.apply(job_id=job.job_id, candidate_id=candidate.candidate_id)
+        application = await service.apply(
+            job_id=job.job_id, candidate_id=candidate.candidate_id
+        )
         # Force-shortlist directly (avoids depending on the mock matcher's
         # exact recommendation for this fixture).
-        shortlisted = application.model_copy(update={"status": ApplicationStatus.SHORTLISTED})
+        shortlisted = application.model_copy(
+            update={"status": ApplicationStatus.SHORTLISTED}
+        )
         await application_repo.save(shortlisted)
 
-        linked = await service.link_interview_session(application.application_id, "session_abc")
+        linked = await service.link_interview_session(
+            application.application_id, "session_abc"
+        )
         assert linked.status == ApplicationStatus.INTERVIEW_LINKED
         assert linked.session_id == "session_abc"
 
@@ -1049,6 +1238,7 @@ class TestApplicationServiceInterviewLink:
 # ---------------------------------------------------------------------------
 # In-memory repository contracts
 # ---------------------------------------------------------------------------
+
 
 class TestInMemoryRepositories:
     @pytest.mark.asyncio
@@ -1066,12 +1256,17 @@ class TestInMemoryRepositories:
     @pytest.mark.asyncio
     async def test_application_repository_scoped_listings(self):
         repo = InMemoryApplicationRepository()
-        job_repo, candidate_repo = InMemoryJobRepository(), InMemoryCandidateRepository()
+        job_repo, candidate_repo = (
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+        )
         job1 = await _seed_job(job_repo)
         c1 = await _seed_candidate(candidate_repo, _RESUME_TEXT_STRONG, "Jane")
         c2 = await _seed_candidate(candidate_repo, _RESUME_TEXT_WEAK, "John")
         service = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo, application_repository=repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
+            application_repository=repo,
         )
         await service.apply(job_id=job1.job_id, candidate_id=c1.candidate_id)
         await service.apply(job_id=job1.job_id, candidate_id=c2.candidate_id)
@@ -1084,6 +1279,7 @@ class TestInMemoryRepositories:
 # ---------------------------------------------------------------------------
 # HTTP layer
 # ---------------------------------------------------------------------------
+
 
 class TestJobsApi:
     def test_create_get_list_update_archive_job(self, client):
@@ -1125,10 +1321,12 @@ class TestJobsApi:
         [
             ({"openings": None}, "body.openings"),
             (
-                {"competencies": [
-                    {"name": "private-test-text", "weight": 0.9},
-                    {"name": "SQL", "weight": 0.9},
-                ]},
+                {
+                    "competencies": [
+                        {"name": "private-test-text", "weight": 0.9},
+                        {"name": "SQL", "weight": 0.9},
+                    ]
+                },
                 "body.competencies",
             ),
         ],
@@ -1156,13 +1354,17 @@ class TestJobsApi:
             job_repository=_CorruptJobRepository()
         )
         with TestClient(app, raise_server_exceptions=False) as client:
-            response = client.patch("/jobs/job_corrupt", json={"department": "Platform"})
+            response = client.patch(
+                "/jobs/job_corrupt", json={"department": "Platform"}
+            )
 
         assert response.status_code == 500
         assert response.json()["error"] == "internal_error"
 
     def test_practice_job_is_excluded_from_the_default_listing(self, client):
-        practice = client.post("/jobs", json={"description": _JD_TEXT, "is_practice": True})
+        practice = client.post(
+            "/jobs", json={"description": _JD_TEXT, "is_practice": True}
+        )
         assert practice.status_code == 201
         assert practice.json()["is_practice"] is True
 
@@ -1170,23 +1372,37 @@ class TestJobsApi:
         assert not any(j["job_id"] == practice.json()["job_id"] for j in listed["jobs"])
 
     def test_practice_mine_lists_only_the_callers_own_practice_jobs(self, client):
-        practice = client.post("/jobs", json={"description": _JD_TEXT, "is_practice": True})
+        practice = client.post(
+            "/jobs", json={"description": _JD_TEXT, "is_practice": True}
+        )
         assert practice.status_code == 201
 
         mine = client.get("/jobs/practice/mine")
         assert mine.status_code == 200
-        assert any(j["job_id"] == practice.json()["job_id"] for j in mine.json()["jobs"])
+        assert any(
+            j["job_id"] == practice.json()["job_id"] for j in mine.json()["jobs"]
+        )
 
-    def test_create_job_with_an_existing_id_is_409_and_does_not_replace_it(self, client):
+    def test_create_job_with_an_existing_id_is_409_and_does_not_replace_it(
+        self, client
+    ):
         first = client.post(
             "/jobs",
-            json={"description": _JD_TEXT, "job_id": "job_http_duplicate", "title": "Original"},
+            json={
+                "description": _JD_TEXT,
+                "job_id": "job_http_duplicate",
+                "title": "Original",
+            },
         )
         assert first.status_code == 201
 
         second = client.post(
             "/jobs",
-            json={"description": _JD_TEXT, "job_id": "job_http_duplicate", "title": "Replacement"},
+            json={
+                "description": _JD_TEXT,
+                "job_id": "job_http_duplicate",
+                "title": "Replacement",
+            },
         )
         assert second.status_code == 409
         assert second.json()["error"] == "conflict"
@@ -1216,30 +1432,39 @@ class TestJobsApi:
         assert response.json()["job"]["title"] == "Backend Engineer"
 
     def test_patch_job_rejects_whitespace_only_title(self, client):
-        created = client.post("/jobs", json={"description": _JD_TEXT, "title": "Backend Engineer"})
+        created = client.post(
+            "/jobs", json={"description": _JD_TEXT, "title": "Backend Engineer"}
+        )
         assert created.status_code == 201
         job_id = created.json()["job_id"]
 
         patched = client.patch(f"/jobs/{job_id}", json={"title": "   "})
 
         assert patched.status_code == 422
-        assert client.get(f"/jobs/{job_id}").json()["job"]["title"] == "Backend Engineer"
+        assert (
+            client.get(f"/jobs/{job_id}").json()["job"]["title"] == "Backend Engineer"
+        )
 
     def test_patch_job_rejects_an_oversized_title(self, client):
-        created = client.post("/jobs", json={"description": _JD_TEXT, "title": "Backend Engineer"})
+        created = client.post(
+            "/jobs", json={"description": _JD_TEXT, "title": "Backend Engineer"}
+        )
         assert created.status_code == 201
         job_id = created.json()["job_id"]
 
         patched = client.patch(f"/jobs/{job_id}", json={"title": "x" * 301})
 
         assert patched.status_code == 422
-        assert client.get(f"/jobs/{job_id}").json()["job"]["title"] == "Backend Engineer"
+        assert (
+            client.get(f"/jobs/{job_id}").json()["job"]["title"] == "Backend Engineer"
+        )
 
 
 class TestCandidatesApi:
     def test_create_get_list_update_candidate(self, client):
         created = client.post(
-            "/candidates", json={"resume_text": _RESUME_TEXT_STRONG, "candidate_name": "Jane Doe"}
+            "/candidates",
+            json={"resume_text": _RESUME_TEXT_STRONG, "candidate_name": "Jane Doe"},
         )
         assert created.status_code == 201
         body = created.json()
@@ -1256,7 +1481,9 @@ class TestCandidatesApi:
         assert patched.status_code == 200
         assert patched.json()["resume"]["skills"] == ["Rust"]
 
-    def test_create_candidate_with_an_existing_id_is_409_and_does_not_replace_it(self, client):
+    def test_create_candidate_with_an_existing_id_is_409_and_does_not_replace_it(
+        self, client
+    ):
         first = client.post(
             "/candidates",
             json={
@@ -1290,7 +1517,9 @@ class TestApplicationsApi:
     def _create_job(self, client):
         return client.post("/jobs", json={"description": _JD_TEXT}).json()["job_id"]
 
-    def _create_candidate(self, client, resume_text=_RESUME_TEXT_STRONG, name="Jane Doe"):
+    def _create_candidate(
+        self, client, resume_text=_RESUME_TEXT_STRONG, name="Jane Doe"
+    ):
         return client.post(
             "/candidates", json={"resume_text": resume_text, "candidate_name": name}
         ).json()["candidate_id"]
@@ -1299,7 +1528,9 @@ class TestApplicationsApi:
         job_id = self._create_job(client)
         candidate_id = self._create_candidate(client)
 
-        created = client.post("/applications", json={"job_id": job_id, "candidate_id": candidate_id})
+        created = client.post(
+            "/applications", json={"job_id": job_id, "candidate_id": candidate_id}
+        )
         assert created.status_code == 201
         application_id = created.json()["application"]["application_id"]
         # Job creation already auto-drafts and approves a rubric
@@ -1319,21 +1550,31 @@ class TestApplicationsApi:
         assert client.get("/applications").status_code == 400
         job_id = self._create_job(client)
         candidate_id = self._create_candidate(client)
-        assert client.get(
-            f"/applications?job_id={job_id}&candidate_id={candidate_id}"
-        ).status_code == 400
+        assert (
+            client.get(
+                f"/applications?job_id={job_id}&candidate_id={candidate_id}"
+            ).status_code
+            == 400
+        )
 
     def test_duplicate_application_is_409(self, client):
         job_id = self._create_job(client)
         candidate_id = self._create_candidate(client)
-        client.post("/applications", json={"job_id": job_id, "candidate_id": candidate_id})
-        second = client.post("/applications", json={"job_id": job_id, "candidate_id": candidate_id})
+        client.post(
+            "/applications", json={"job_id": job_id, "candidate_id": candidate_id}
+        )
+        second = client.post(
+            "/applications", json={"job_id": job_id, "candidate_id": candidate_id}
+        )
         assert second.status_code == 409
         assert second.json()["error"] == "conflict"
 
     def test_apply_to_unknown_job_is_404(self, client):
         candidate_id = self._create_candidate(client)
-        response = client.post("/applications", json={"job_id": "never-existed", "candidate_id": candidate_id})
+        response = client.post(
+            "/applications",
+            json={"job_id": "never-existed", "candidate_id": candidate_id},
+        )
         assert response.status_code == 404
 
     def test_match_and_shortlist_endpoints(self, client):
@@ -1363,21 +1604,31 @@ class TestApplicationsApi:
 # Application -> Interview bridge (additive to /sessions)
 # ---------------------------------------------------------------------------
 
+
 class TestApplicationInterviewBridge:
     def _job_description_payload(self, job_id="job_bridge"):
         return {
-            "job_id": job_id, "title": "Backend Engineer", "description": "Test role",
+            "job_id": job_id,
+            "title": "Backend Engineer",
+            "description": "Test role",
             "competencies": [{"name": "Python", "weight": 1.0}],
         }
 
     def _resume_payload(self, candidate_id="cand_bridge"):
-        return {"candidate_id": candidate_id, "candidate_name": "Test Candidate", "skills": ["Python"]}
+        return {
+            "candidate_id": candidate_id,
+            "candidate_name": "Test Candidate",
+            "skills": ["Python"],
+        }
 
-    def test_sessions_endpoint_is_unchanged_when_application_id_is_omitted(self, client):
+    def test_sessions_endpoint_is_unchanged_when_application_id_is_omitted(
+        self, client
+    ):
         """The whole point of the additive design: not supplying
         application_id must behave EXACTLY as the pre-Chunk-2 endpoint."""
         payload = {
-            "candidate_id": "cand_bridge_1", "job_id": "job_bridge_1",
+            "candidate_id": "cand_bridge_1",
+            "job_id": "job_bridge_1",
             "job_description": self._job_description_payload("job_bridge_1"),
             "parsed_resume": self._resume_payload("cand_bridge_1"),
         }
@@ -1397,15 +1648,18 @@ class TestApplicationInterviewBridge:
         async def _seed():
             return await application_repo.save(
                 Application(
-                    application_id="app_bridge_1", job_id="job_bridge_other",
-                    candidate_id="cand_bridge_other", status=Status.SHORTLISTED,
+                    application_id="app_bridge_1",
+                    job_id="job_bridge_other",
+                    candidate_id="cand_bridge_other",
+                    status=Status.SHORTLISTED,
                 )
             )
 
         asyncio.run(_seed())
 
         payload = {
-            "candidate_id": "cand_bridge_2", "job_id": "job_bridge_2",
+            "candidate_id": "cand_bridge_2",
+            "job_id": "job_bridge_2",
             "job_description": self._job_description_payload("job_bridge_2"),
             "parsed_resume": self._resume_payload("cand_bridge_2"),
             "application_id": "app_bridge_1",
@@ -1415,10 +1669,11 @@ class TestApplicationInterviewBridge:
         assert response.json()["error"] == "invalid_request"
 
     def test_application_must_be_shortlisted_before_linking(self, client, app):
+        import asyncio
+
         from repositories.interfaces import Application, CandidateRecord
         from schemas.application import ApplicationStatus as Status
         from schemas.resume import ParsedResume
-        import asyncio
 
         application_repo = app.state.container.application_repository
         candidate_repo = app.state.container.candidate_repository
@@ -1428,21 +1683,31 @@ class TestApplicationInterviewBridge:
             # exist (AUTH_ENABLED=false always resolves the request
             # principal to "user_anonymous") - without one it 404s before
             # ever reaching the shortlist-status check this test targets.
-            await candidate_repo.save(CandidateRecord(
-                candidate_id="cand_bridge_3", user_id="user_anonymous",
-                resume=ParsedResume(candidate_id="cand_bridge_3", candidate_name="Test Candidate", skills=["Python"]),
-            ))
+            await candidate_repo.save(
+                CandidateRecord(
+                    candidate_id="cand_bridge_3",
+                    user_id="user_anonymous",
+                    resume=ParsedResume(
+                        candidate_id="cand_bridge_3",
+                        candidate_name="Test Candidate",
+                        skills=["Python"],
+                    ),
+                )
+            )
             return await application_repo.save(
                 Application(
-                    application_id="app_bridge_3", job_id="job_bridge_3",
-                    candidate_id="cand_bridge_3", status=Status.SUBMITTED,
+                    application_id="app_bridge_3",
+                    job_id="job_bridge_3",
+                    candidate_id="cand_bridge_3",
+                    status=Status.SUBMITTED,
                 )
             )
 
         asyncio.run(_seed())
 
         payload = {
-            "candidate_id": "cand_bridge_3", "job_id": "job_bridge_3",
+            "candidate_id": "cand_bridge_3",
+            "job_id": "job_bridge_3",
             "job_description": self._job_description_payload("job_bridge_3"),
             "parsed_resume": self._resume_payload("cand_bridge_3"),
             "application_id": "app_bridge_3",
@@ -1452,30 +1717,41 @@ class TestApplicationInterviewBridge:
         assert response.json()["error"] == "conflict"
 
     def test_shortlisted_application_is_linked_on_session_creation(self, client, app):
+        import asyncio
+
         from repositories.interfaces import Application, CandidateRecord
         from schemas.application import ApplicationStatus as Status
         from schemas.resume import ParsedResume
-        import asyncio
 
         application_repo = app.state.container.application_repository
         candidate_repo = app.state.container.candidate_repository
 
         async def _seed():
-            await candidate_repo.save(CandidateRecord(
-                candidate_id="cand_bridge_4", user_id="user_anonymous",
-                resume=ParsedResume(candidate_id="cand_bridge_4", candidate_name="Test Candidate", skills=["Python"]),
-            ))
+            await candidate_repo.save(
+                CandidateRecord(
+                    candidate_id="cand_bridge_4",
+                    user_id="user_anonymous",
+                    resume=ParsedResume(
+                        candidate_id="cand_bridge_4",
+                        candidate_name="Test Candidate",
+                        skills=["Python"],
+                    ),
+                )
+            )
             return await application_repo.save(
                 Application(
-                    application_id="app_bridge_4", job_id="job_bridge_4",
-                    candidate_id="cand_bridge_4", status=Status.SHORTLISTED,
+                    application_id="app_bridge_4",
+                    job_id="job_bridge_4",
+                    candidate_id="cand_bridge_4",
+                    status=Status.SHORTLISTED,
                 )
             )
 
         asyncio.run(_seed())
 
         payload = {
-            "candidate_id": "cand_bridge_4", "job_id": "job_bridge_4",
+            "candidate_id": "cand_bridge_4",
+            "job_id": "job_bridge_4",
             "job_description": self._job_description_payload("job_bridge_4"),
             "parsed_resume": self._resume_payload("cand_bridge_4"),
             "application_id": "app_bridge_4",
@@ -1489,37 +1765,50 @@ class TestApplicationInterviewBridge:
         assert application.status == Status.INTERVIEW_LINKED
         assert application.session_id == body["session_id"]
 
-    def test_retried_session_creation_does_not_orphan_the_linked_session(self, client, app):
+    def test_retried_session_creation_does_not_orphan_the_linked_session(
+        self, client, app
+    ):
         """A client retry of POST /sessions (e.g. after its own timeout
         while the first, still-in-flight call was slow) must not spin up a
         second session and silently re-point application.session_id at it -
         repositories/interfaces.py:SessionRecord documents session_id as set
         once and never changing. The retry should be treated as asking for
         the same session back, unchanged."""
+        import asyncio
+
         from repositories.interfaces import Application, CandidateRecord
         from schemas.application import ApplicationStatus as Status
         from schemas.resume import ParsedResume
-        import asyncio
 
         application_repo = app.state.container.application_repository
         candidate_repo = app.state.container.candidate_repository
 
         async def _seed():
-            await candidate_repo.save(CandidateRecord(
-                candidate_id="cand_bridge_5", user_id="user_anonymous",
-                resume=ParsedResume(candidate_id="cand_bridge_5", candidate_name="Test Candidate", skills=["Python"]),
-            ))
+            await candidate_repo.save(
+                CandidateRecord(
+                    candidate_id="cand_bridge_5",
+                    user_id="user_anonymous",
+                    resume=ParsedResume(
+                        candidate_id="cand_bridge_5",
+                        candidate_name="Test Candidate",
+                        skills=["Python"],
+                    ),
+                )
+            )
             return await application_repo.save(
                 Application(
-                    application_id="app_bridge_5", job_id="job_bridge_5",
-                    candidate_id="cand_bridge_5", status=Status.SHORTLISTED,
+                    application_id="app_bridge_5",
+                    job_id="job_bridge_5",
+                    candidate_id="cand_bridge_5",
+                    status=Status.SHORTLISTED,
                 )
             )
 
         asyncio.run(_seed())
 
         payload = {
-            "candidate_id": "cand_bridge_5", "job_id": "job_bridge_5",
+            "candidate_id": "cand_bridge_5",
+            "job_id": "job_bridge_5",
             "job_description": self._job_description_payload("job_bridge_5"),
             "parsed_resume": self._resume_payload("cand_bridge_5"),
             "application_id": "app_bridge_5",
@@ -1549,13 +1838,17 @@ class TestSemanticScoreWithoutRubric:
 
     @pytest.mark.asyncio
     async def test_no_rubric_still_stores_a_semantic_score(self):
-        job_repo, candidate_repo = InMemoryJobRepository(), InMemoryCandidateRepository()
+        job_repo, candidate_repo = (
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+        )
         application_repo = InMemoryApplicationRepository()
         job = await _seed_job(job_repo)
         candidate = await _seed_candidate(candidate_repo)
 
         service = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
             application_repository=application_repo,
             rubric_repository=None,  # no approved rubric for this job
             semantic_screening_service=_StubSemanticScreening(0.71),
@@ -1574,21 +1867,28 @@ class TestSemanticScoreWithoutRubric:
         assert stored.matching_score is None
 
     @pytest.mark.asyncio
-    async def test_scoring_pending_applications_are_scored_once_a_rubric_is_approved(self):
+    async def test_scoring_pending_applications_are_scored_once_a_rubric_is_approved(
+        self,
+    ):
         """The no-rubric branch promises these get picked up later.
 
         `pending` used to filter on SUBMITTED alone, so an application parked
         as SCORING_PENDING was stranded there permanently and approving a
         rubric never rescued it.
         """
-        job_repo, candidate_repo = InMemoryJobRepository(), InMemoryCandidateRepository()
+        job_repo, candidate_repo = (
+            InMemoryJobRepository(),
+            InMemoryCandidateRepository(),
+        )
         application_repo = InMemoryApplicationRepository()
         job = await _seed_job(job_repo)
         candidate = await _seed_candidate(candidate_repo)
 
         without_rubric = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo,
-            application_repository=application_repo, rubric_repository=None,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
+            application_repository=application_repo,
+            rubric_repository=None,
         )
         application = await without_rubric.apply(
             job_id=job.job_id, candidate_id=candidate.candidate_id
@@ -1600,7 +1900,8 @@ class TestSemanticScoreWithoutRubric:
 
         # A recruiter now approves a rubric; the parked application is picked up.
         with_rubric = _application_service(
-            job_repository=job_repo, candidate_repository=candidate_repo,
+            job_repository=job_repo,
+            candidate_repository=candidate_repo,
             application_repository=application_repo,
             rubric_repository=await _seeded_rubric_repo(job.job_id),
         )

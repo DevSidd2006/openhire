@@ -27,6 +27,7 @@ path; see tests/test_interview_session.py for a sealed transcript produced
 here flowing into the real, unmodified evaluation/scoring/report/leaderboard
 pipeline.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -77,6 +78,7 @@ class SessionStatus(str, Enum):
     `is_completed`/`termination_reason` (P3), which is a narrower concept
     (interview logic done) than session lifecycle (has start() even been
     called yet? did evaluation fail outright?)."""
+
     CREATED = "created"
     ACTIVE = "active"
     FINISHING = "finishing"
@@ -98,6 +100,7 @@ class AnswerSubmissionResult(BaseModel):
     (P4 Phase 5), not the whole transcript. `question`/`answer` are the
     exact pair just processed (never re-derived or paraphrased);
     `next_question` is None exactly when the session has finished."""
+
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
     question: InterviewQuestion
@@ -137,6 +140,7 @@ class InterviewSessionRunner:
         self.parsed_resume = parsed_resume
         if interviewer is None:
             from agents.interviewer.agent import InterviewerAgent
+
             interviewer = InterviewerAgent()
         self.interviewer = interviewer
         self._candidate_id = candidate_id or parsed_resume.candidate_id
@@ -211,7 +215,9 @@ class InterviewSessionRunner:
         defensive copy on top of the existing model, not a new sealing
         mechanism."""
         if self._transcript is None:
-            raise InterviewSessionError("Transcript is only available after the session is sealed")
+            raise InterviewSessionError(
+                "Transcript is only available after the session is sealed"
+            )
         return self._transcript.model_copy(deep=True)
 
     # ---------------------------------------------------------------
@@ -222,7 +228,9 @@ class InterviewSessionRunner:
         """CREATED -> ACTIVE, initialize InterviewState, and determine the
         first question via the P3 decision engine (P4 Phase 4)."""
         if self.status != SessionStatus.CREATED:
-            raise InterviewSessionError(f"Cannot start a session in status {self.status.value}")
+            raise InterviewSessionError(
+                f"Cannot start a session in status {self.status.value}"
+            )
 
         now = datetime.now(timezone.utc).isoformat()
         state = InterviewState(
@@ -247,7 +255,8 @@ class InterviewSessionRunner:
         # budget (MAX_QUESTIONS_PER_INTERVIEW) is unaffected by it.
         try:
             intro_question = await self.interviewer.generate_introduction(
-                self.job_description, self.parsed_resume,
+                self.job_description,
+                self.parsed_resume,
             )
         except Exception as exc:
             # Same failure-safety contract as _generate_question_with_retry:
@@ -255,7 +264,9 @@ class InterviewSessionRunner:
             # it ACTIVE with no question generated and no reported error.
             self.status = SessionStatus.FAILED
             raise InterviewSessionError(f"Question generation failed: {exc}") from exc
-        self._state = self._state.model_copy(update={"current_question": intro_question})
+        self._state = self._state.model_copy(
+            update={"current_question": intro_question}
+        )
         return intro_question
 
     async def submit_answer(self, answer_text: str) -> AnswerSubmissionResult:
@@ -264,7 +275,9 @@ class InterviewSessionRunner:
         (failure safety), Phase 11 (idempotency) and Phase 12 (concurrency)
         are all enforced here."""
         if self.status != SessionStatus.ACTIVE:
-            raise InterviewSessionError(f"Cannot submit an answer while session is {self.status.value}")
+            raise InterviewSessionError(
+                f"Cannot submit an answer while session is {self.status.value}"
+            )
 
         pending = self.get_state().current_question
         if pending is None:
@@ -280,7 +293,9 @@ class InterviewSessionRunner:
             if cached is not None:
                 return cached
             if self.status != SessionStatus.ACTIVE:
-                raise InterviewSessionError(f"Cannot submit an answer while session is {self.status.value}")
+                raise InterviewSessionError(
+                    f"Cannot submit an answer while session is {self.status.value}"
+                )
             current = self.get_state().current_question
             if current is None or current.question_id != pending_id:
                 raise InterviewSessionError(
@@ -295,7 +310,9 @@ class InterviewSessionRunner:
             # captured verbatim into InterviewAnswer.answer_text and never
             # rewritten afterward; if any normalization is ever needed for
             # analysis it must be stored separately, never in this field.
-            answer = InterviewAnswer(question_id=question.question_id, answer_text=answer_text)
+            answer = InterviewAnswer(
+                question_id=question.question_id, answer_text=answer_text
+            )
             self.last_failed_answer = None
 
             if question.question_type == "introduction":
@@ -308,11 +325,13 @@ class InterviewSessionRunner:
                 # (start() already excluded it from questions_asked), so it
                 # never counts against MAX_QUESTIONS_PER_INTERVIEW or any
                 # progress readout that reads those counters.
-                state = self.get_state().model_copy(update={
-                    "current_question": None,
-                    "exchanges": self.get_state().exchanges + [(question, answer)],
-                    "last_activity_time": datetime.now(timezone.utc).isoformat(),
-                })
+                state = self.get_state().model_copy(
+                    update={
+                        "current_question": None,
+                        "exchanges": self.get_state().exchanges + [(question, answer)],
+                        "last_activity_time": datetime.now(timezone.utc).isoformat(),
+                    }
+                )
                 self._state = state
                 self._previous_answer = answer
 
@@ -334,7 +353,9 @@ class InterviewSessionRunner:
                     evidence=evidence,
                     next_question=next_question,
                     session_status=self.status,
-                    termination_reason=self._state.termination_reason if self._state else None,
+                    termination_reason=(
+                        self._state.termination_reason if self._state else None
+                    ),
                 )
                 self._last_submission_by_question[pending_id] = result
                 return result
@@ -359,9 +380,13 @@ class InterviewSessionRunner:
                 raise InterviewSessionError(f"Answer evaluation failed: {exc}") from exc
 
             competency = question.competency or "general"
-            evidence = build_answer_evidence(self.get_state(), question, answer, evaluation, competency)
+            evidence = build_answer_evidence(
+                self.get_state(), question, answer, evaluation, competency
+            )
             state = record_answer(self.get_state(), answer, evaluation, competency)
-            state = state.model_copy(update={"last_activity_time": datetime.now(timezone.utc).isoformat()})
+            state = state.model_copy(
+                update={"last_activity_time": datetime.now(timezone.utc).isoformat()}
+            )
             self._state = state
             self._previous_answer = answer
 
@@ -373,7 +398,9 @@ class InterviewSessionRunner:
                 evidence=evidence,
                 next_question=next_question,
                 session_status=self.status,
-                termination_reason=self._state.termination_reason if self._state else None,
+                termination_reason=(
+                    self._state.termination_reason if self._state else None
+                ),
             )
             self._last_submission_by_question[pending_id] = result
             return result
@@ -393,14 +420,20 @@ class InterviewSessionRunner:
         that happens to land on a question the candidate had not answered.
         """
         if self.status != SessionStatus.ACTIVE:
-            raise InterviewSessionError(f"Cannot finish a session in status {self.status.value}")
+            raise InterviewSessionError(
+                f"Cannot finish a session in status {self.status.value}"
+            )
         async with self._lock:
             if self.status != SessionStatus.ACTIVE:
-                raise InterviewSessionError(f"Cannot finish a session in status {self.status.value}")
+                raise InterviewSessionError(
+                    f"Cannot finish a session in status {self.status.value}"
+                )
             await self._advance(force_reason="explicit_termination")
             return self.get_state()
 
-    async def _advance(self, *, force_reason: Optional[str] = None) -> Optional[InterviewQuestion]:
+    async def _advance(
+        self, *, force_reason: Optional[str] = None
+    ) -> Optional[InterviewQuestion]:
         """The single place decide_next_action() is invoked - called once
         from start(), once after every recorded answer, and once from
         request_finish() (P5), so P3's decide -> generate/finish loop has
@@ -413,11 +446,15 @@ class InterviewSessionRunner:
         carve-out), not a second termination mechanism."""
         state = self.get_state()
         try:
-            decision = decide_next_action(state, self.job_description, force_reason=force_reason)
+            decision = decide_next_action(
+                state, self.job_description, force_reason=force_reason
+            )
             validate_decision(decision, state, self.job_description)
         except AdaptiveInterviewError as exc:
             self.status = SessionStatus.FAILED
-            raise InterviewSessionError(f"Invalid interview state transition: {exc}") from exc
+            raise InterviewSessionError(
+                f"Invalid interview state transition: {exc}"
+            ) from exc
 
         if decision.action == "finish":
             self._state = apply_finish(state, decision)
@@ -429,7 +466,9 @@ class InterviewSessionRunner:
         self._state = start_question(state, question, decision)
         return question
 
-    async def _generate_question_with_retry(self, decision: NextQuestionDecision) -> InterviewQuestion:
+    async def _generate_question_with_retry(
+        self, decision: NextQuestionDecision
+    ) -> InterviewQuestion:
         """P4 Phase 19: P3's generate_next_question raises
         DuplicateQuestionError instead of silently substituting a repeated
         question. A bounded number of fresh LLM calls (same decision
@@ -441,7 +480,10 @@ class InterviewSessionRunner:
         for _attempt in range(1, MAX_QUESTION_REGENERATION_ATTEMPTS + 1):
             try:
                 return await self.interviewer.generate_next_question(
-                    self.job_description, self.parsed_resume, self.get_state(), decision,
+                    self.job_description,
+                    self.parsed_resume,
+                    self.get_state(),
+                    decision,
                     previous_answer=self._previous_answer,
                 )
             except DuplicateQuestionError as exc:
@@ -449,7 +491,9 @@ class InterviewSessionRunner:
                 continue
             except Exception as exc:
                 self.status = SessionStatus.FAILED
-                raise InterviewSessionError(f"Question generation failed: {exc}") from exc
+                raise InterviewSessionError(
+                    f"Question generation failed: {exc}"
+                ) from exc
 
         self.status = SessionStatus.FAILED
         raise InterviewSessionError(
@@ -510,7 +554,11 @@ class InterviewSessionRunner:
         be found in), or if `state` does not belong to the given
         `candidate_id`/`interview_id`.
         """
-        if status not in (SessionStatus.ACTIVE, SessionStatus.SEALED, SessionStatus.FAILED):
+        if status not in (
+            SessionStatus.ACTIVE,
+            SessionStatus.SEALED,
+            SessionStatus.FAILED,
+        ):
             raise InterviewSessionError(
                 f"Cannot rehydrate a session in status {status.value!r} - only "
                 f"active, sealed or failed sessions have a persisted state worth restoring"
@@ -545,19 +593,27 @@ class InterviewSessionRunner:
         state = self.get_state()
         if state.termination_reason is None:
             self.status = SessionStatus.FAILED
-            raise InterviewSessionError("Cannot seal a transcript with no termination_reason")
+            raise InterviewSessionError(
+                "Cannot seal a transcript with no termination_reason"
+            )
 
         question_ids = [q.question_id for q, _ in state.exchanges]
         answer_ids = [a.question_id for _, a in state.exchanges]
         if len(question_ids) != len(set(question_ids)):
             self.status = SessionStatus.FAILED
-            raise InterviewSessionError("Cannot seal: duplicate question IDs in transcript")
+            raise InterviewSessionError(
+                "Cannot seal: duplicate question IDs in transcript"
+            )
         if len(answer_ids) != len(set(answer_ids)):
             self.status = SessionStatus.FAILED
-            raise InterviewSessionError("Cannot seal: duplicate answer IDs in transcript")
+            raise InterviewSessionError(
+                "Cannot seal: duplicate answer IDs in transcript"
+            )
         if any(q.question_id != a.question_id for q, a in state.exchanges):
             self.status = SessionStatus.FAILED
-            raise InterviewSessionError("Cannot seal: an exchange's answer does not reference its own question")
+            raise InterviewSessionError(
+                "Cannot seal: an exchange's answer does not reference its own question"
+            )
 
         now = datetime.now(timezone.utc).isoformat()
         transcript = InterviewTranscript(

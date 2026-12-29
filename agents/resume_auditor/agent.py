@@ -2,11 +2,12 @@
 Resume Auditor Agent.
 Verifies resume claims against interview responses.
 """
-from typing import Any, Dict, List
+
 import uuid
+from typing import Any, Dict, List
 
 from agents.base import BaseAgent
-from schemas.evaluation import ClaimVerification, ResumeClaim
+from schemas.evaluation import ClaimVerification, EvidenceType, ResumeClaim
 from schemas.interview import InterviewTranscript
 from schemas.llm_outputs import ClaimVerificationResult
 from schemas.resume import ParsedResume
@@ -23,19 +24,21 @@ class ResumeAuditorAgent(BaseAgent):
         self,
         parsed_resume: ParsedResume,
         interview_transcript: InterviewTranscript,
-        **kwargs
+        **kwargs,
     ) -> Dict[str, Any]:
         """
         Verify resume claims against interview.
-        
+
         Args:
             parsed_resume: Candidate resume
             interview_transcript: Sealed interview transcript
-            
+
         Returns:
             List of ClaimVerification objects
         """
-        self.logger.info(f"Auditing resume claims for candidate {parsed_resume.candidate_id}")
+        self.logger.info(
+            f"Auditing resume claims for candidate {parsed_resume.candidate_id}"
+        )
 
         try:
             # Extract major claims from resume
@@ -45,13 +48,17 @@ class ResumeAuditorAgent(BaseAgent):
             # Verify each claim
             verifications = []
             for claim in claims:
-                verification = await self._verify_claim(claim, interview_transcript, parsed_resume)
+                verification = await self._verify_claim(
+                    claim, interview_transcript, parsed_resume
+                )
                 verifications.append(verification)
 
             return {
                 "claim_verifications": verifications,
                 "verification_count": len(verifications),
-                "supported_count": len([v for v in verifications if v.verification_status == "supported"]),
+                "supported_count": len(
+                    [v for v in verifications if v.verification_status == "supported"]
+                ),
             }
 
         except Exception as e:
@@ -62,7 +69,7 @@ class ResumeAuditorAgent(BaseAgent):
         self,
         claim: ResumeClaim,
         interview_transcript: InterviewTranscript,
-        parsed_resume: ParsedResume
+        parsed_resume: ParsedResume,
     ) -> ClaimVerification:
         """Verify a single resume claim."""
 
@@ -83,7 +90,9 @@ class ResumeAuditorAgent(BaseAgent):
         status = result.verification_status
         # "inconsistent" means the transcript CONTRADICTS the resume claim;
         # "supported"/"partially_supported" mean it backs the claim up.
-        evidence_type = "contradicting" if status == "inconsistent" else "supporting"
+        evidence_type: EvidenceType = (
+            "contradicting" if status == "inconsistent" else "supporting"
+        )
         evidence_item = resolve_transcript_evidence(
             transcript=interview_transcript,
             question_number=result.evidence_question_number,
@@ -98,7 +107,10 @@ class ResumeAuditorAgent(BaseAgent):
         # review rather than asserting a status we can't back up. Only
         # "insufficient_evidence" is a legitimate verdict without evidence,
         # since it means the interview never addressed the claim at all.
-        if status in ("supported", "partially_supported", "inconsistent") and not evidence_item:
+        if (
+            status in ("supported", "partially_supported", "inconsistent")
+            and not evidence_item
+        ):
             status = "requires_human_review"
 
         verification = ClaimVerification(
@@ -111,7 +123,8 @@ class ResumeAuditorAgent(BaseAgent):
             confidence=result.confidence,
             evidence=[evidence_item] if evidence_item else [],
             explanation=result.explanation,
-            requires_human_review=status in [
+            requires_human_review=status
+            in [
                 "inconsistent",
                 "requires_human_review",
             ],
@@ -121,7 +134,7 @@ class ResumeAuditorAgent(BaseAgent):
 
     def _extract_resume_claims(self, resume: ParsedResume) -> List[ResumeClaim]:
         """Extract major claims from resume."""
-        claims = []
+        claims: List[ResumeClaim] = []
 
         # Extract from achievements
         for exp in resume.work_experience:

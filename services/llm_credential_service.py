@@ -7,13 +7,14 @@ and a local variable during provider construction
 (`resolve_provider_for_user`, below). It is never assigned to a field on a
 long-lived object, never included in a response model, and never logged.
 """
+
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import time
+from datetime import datetime, timezone
 from typing import Optional
 
-from cryptography.fernet import Fernet, InvalidToken
+from cryptography.fernet import Fernet
 
 from core.errors import BadRequestError
 from core.logging import get_logger
@@ -21,7 +22,11 @@ from providers import get_llm_provider
 from providers.base import LLMPermanentError, LLMProvider, LLMTransientError
 from providers.llm import build_provider
 from providers.llm.fallback import FallbackLLMProvider
-from repositories.interfaces import CredentialStatus, LLMCredentialRecord, LLMCredentialRepository
+from repositories.interfaces import (
+    CredentialStatus,
+    LLMCredentialRecord,
+    LLMCredentialRepository,
+)
 
 logger = get_logger("services.llm_credential")
 
@@ -44,7 +49,9 @@ class LLMCredentialService:
     holds only a repository reference and the process-wide encryption
     key), matching every other *Service in this backend."""
 
-    def __init__(self, *, credential_repository: LLMCredentialRepository, encryption_key: str) -> None:
+    def __init__(
+        self, *, credential_repository: LLMCredentialRepository, encryption_key: str
+    ) -> None:
         self._credentials = credential_repository
         self._fernet = Fernet(encryption_key.encode("utf-8"))
 
@@ -57,7 +64,9 @@ class LLMCredentialService:
         candidate mid-interview."""
         test_provider = build_provider(provider, api_key=api_key, model=model)
         try:
-            await test_provider.generate("Reply with the single word: ok", max_tokens=20)
+            await test_provider.generate(
+                "Reply with the single word: ok", max_tokens=20
+            )
         except (LLMPermanentError, LLMTransientError) as e:
             raise BadRequestError(
                 f"Could not validate this {provider} API key: {e}",
@@ -78,7 +87,11 @@ class LLMCredentialService:
         saved = await self._credentials.save(record)
         logger.info(
             "BYOK credential saved",
-            extra={"event": "byok_credential_saved", "user_id": user_id, "provider": provider},
+            extra={
+                "event": "byok_credential_saved",
+                "user_id": user_id,
+                "provider": provider,
+            },
         )
         return saved
 
@@ -99,7 +112,9 @@ class LLMCredentialService:
         test_provider = build_provider(provider, api_key=api_key, model=model)
         start_time = time.monotonic()
         try:
-            await test_provider.generate("Reply with the single word: ok", max_tokens=20)
+            await test_provider.generate(
+                "Reply with the single word: ok", max_tokens=20
+            )
             elapsed_ms = max(1, int((time.monotonic() - start_time) * 1000))
             resolved_model = model or getattr(test_provider, "model", None)
             return {
@@ -114,7 +129,11 @@ class LLMCredentialService:
             resolved_model = model or getattr(test_provider, "model", None)
             logger.warning(
                 "BYOK test key failed",
-                extra={"event": "byok_test_failed", "provider": provider, "error": str(e)},
+                extra={
+                    "event": "byok_test_failed",
+                    "provider": provider,
+                    "error": str(e),
+                },
             )
             return {
                 "success": False,
@@ -176,7 +195,9 @@ class LLMCredentialService:
             return None
 
         plaintext_key = self._fernet.decrypt(record.encrypted_key).decode("utf-8")
-        primary = build_provider(record.provider, api_key=plaintext_key, model=record.model)
+        primary = build_provider(
+            record.provider, api_key=plaintext_key, model=record.model
+        )
 
         async def _on_primary_failure(exc: Exception) -> None:
             current = await self._credentials.get(user_id)
@@ -195,12 +216,18 @@ class LLMCredentialService:
             await self._credentials.save(failed)
             logger.warning(
                 "BYOK credential failed, falling back to system key",
-                extra={"event": "byok_credential_failed", "user_id": user_id, "error": str(exc)},
+                extra={
+                    "event": "byok_credential_failed",
+                    "user_id": user_id,
+                    "error": str(exc),
+                },
             )
 
         return FallbackLLMProvider(primary, _LazySystemProvider(), _on_primary_failure)
 
-    async def resolve_api_key_for_provider(self, user_id: str, provider: str) -> str | None:
+    async def resolve_api_key_for_provider(
+        self, user_id: str, provider: str
+    ) -> str | None:
         """Return an active saved key only when it belongs to ``provider``.
 
         This narrow internal method supports APIs, such as Gemini Live token

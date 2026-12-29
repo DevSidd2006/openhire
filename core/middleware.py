@@ -30,6 +30,7 @@ end up outermost - it must be able to log and stamp a request id on
 responses produced by everything inside it, including CORS preflights and
 body-size rejections.
 """
+
 from __future__ import annotations
 
 import time
@@ -160,7 +161,9 @@ class BodySizeLimitMiddleware(BaseHTTPMiddleware):
                 )
                 return JSONResponse(
                     status_code=error.status_code,
-                    content=error.to_body(request_id=getattr(request.state, "request_id", None)),
+                    content=error.to_body(
+                        request_id=getattr(request.state, "request_id", None)
+                    ),
                 )
         return await call_next(request)
 
@@ -196,7 +199,9 @@ def install_middleware(app: FastAPI, settings: AppSettings) -> None:
             "same-origin requests are unaffected."
         )
 
-    app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes)
+    app.add_middleware(
+        BodySizeLimitMiddleware, max_bytes=settings.max_request_body_bytes
+    )
     app.add_middleware(RequestContextMiddleware, settings=settings)
 
 

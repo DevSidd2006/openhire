@@ -59,7 +59,6 @@ from core.dependencies import get_container
 from core.lifespan import build_lifespan
 from core.middleware import install_middleware
 
-
 # P9: The voice client is served from the API's own origin.
 #
 # ``pages/voice-interview.html`` builds its WebSocket URL from
@@ -212,9 +211,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
             "service": "openhire-live-interview-api",
             **container.settings.public_summary(),
             "persistence": (
-                "ephemeral"
-                if container.persistence_is_ephemeral
-                else "durable"
+                "ephemeral" if container.persistence_is_ephemeral else "durable"
             ),
         }
 

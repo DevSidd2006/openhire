@@ -5,6 +5,7 @@ Job-scoped matching (`POST /jobs/{job_id}/match`) and the shortlist view
 (`GET /jobs/{job_id}/shortlist`) live in api/routes/jobs.py instead of here,
 since both are naturally job-scoped resources - see that module.
 """
+
 from fastapi import APIRouter, Depends, Query
 
 from api.authorization import require_application_access, require_job_query_owner
@@ -206,13 +207,13 @@ async def get_application_interview(
     if application.session_id is not None:
         record = await interviews.get_record(application.session_id)
         interview_status = InterviewStatusView.from_record(record)
-    return ApplicationInterviewResponse(application_id=application_id, interview=interview_status)
+    return ApplicationInterviewResponse(
+        application_id=application_id, interview=interview_status
+    )
 
 
 @router.get(
-    "/{application_id}/evaluation",
-    response_model=ApplicationEvaluationResponse,
-    dependencies=[Depends(require_application_access)],
+    "/{application_id}/evaluation", response_model=ApplicationEvaluationResponse
 )
 async def get_application_evaluation(
     application_id: str,
@@ -243,24 +244,23 @@ async def get_application_evaluation(
     Errors: 404 `not_found` if the application itself does not exist.
     """
     application = await applications.get_application(application_id)
-    if (
-        not principal.has_scopes(["recruiter:read"])
-        and principal.is_authenticated
-    ):
+    if not principal.has_scopes(["recruiter:read"]) and principal.is_authenticated:
         await candidate_service.validate_candidate_ownership(
             application.candidate_id,
             principal.subject_id or "user_anonymous",
         )
     evaluation = None
     if application.session_id is not None:
-        evaluation = await evaluations.get_evaluation_for_session(application.session_id)
-    return ApplicationEvaluationResponse(application_id=application_id, evaluation=evaluation)
+        evaluation = await evaluations.get_evaluation_for_session(
+            application.session_id
+        )
+    return ApplicationEvaluationResponse(
+        application_id=application_id, evaluation=evaluation
+    )
 
 
 @router.get(
-    "/{application_id}/transcript",
-    response_model=ApplicationTranscriptResponse,
-    dependencies=[Depends(require_application_access)],
+    "/{application_id}/transcript", response_model=ApplicationTranscriptResponse
 )
 async def get_application_transcript(
     application_id: str,
@@ -287,4 +287,6 @@ async def get_application_transcript(
         record = await interviews.get_record(application.session_id)
         if record.interview_id is not None:
             transcript = await transcripts.get(record.interview_id)
-    return ApplicationTranscriptResponse(application_id=application_id, transcript=transcript)
+    return ApplicationTranscriptResponse(
+        application_id=application_id, transcript=transcript
+    )

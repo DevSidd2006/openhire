@@ -5,6 +5,7 @@ The project rule is explicit: never log PII. These tests pin that rule at
 the two places where the auth path could silently regress: the structured
 auth logs and the LinkedIn upstream-response logs.
 """
+
 import logging
 
 import pytest
@@ -32,7 +33,9 @@ def _logged_text(caplog) -> str:
 def auth_service():
     return AuthService(
         user_repository=InMemoryUserRepository(),
-        settings=AppSettings(jwt_secret_key="test-secret-for-logging-at-least-32-bytes"),
+        settings=AppSettings(
+            jwt_secret_key="test-secret-for-logging-at-least-32-bytes"
+        ),
     )
 
 
@@ -105,7 +108,9 @@ class _FakeAsyncClient:
 
 
 @pytest.mark.asyncio
-async def test_linkedin_userinfo_error_does_not_log_the_response_body(monkeypatch, caplog):
+async def test_linkedin_userinfo_error_does_not_log_the_response_body(
+    monkeypatch, caplog
+):
     monkeypatch.setattr(linkedin_module.httpx, "AsyncClient", _FakeAsyncClient)
     service = LinkedInAuthService(
         AppSettings(

@@ -13,6 +13,7 @@ Every admin action here is only reachable once a caller has already passed
 calling; that authorization decision is the route layer's job, exactly like
 every other service in this codebase.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -21,13 +22,13 @@ import uuid
 from typing import TYPE_CHECKING, Optional
 
 from core.config import AppSettings
-from core.errors import BadRequestError, ConflictError, NotFoundError, UnauthorizedError
+from core.errors import BadRequestError, NotFoundError
 from core.logging import get_logger, log_context
 from repositories.interfaces import (
-    AuditLogRecord,
-    AuditLogRepository,
     Application,
     ApplicationRepository,
+    AuditLogRecord,
+    AuditLogRepository,
     CandidateRecord,
     CandidateRepository,
     JobRecord,
@@ -93,7 +94,9 @@ class AdminService:
         user_type: Optional[str] = None,
         is_active: Optional[bool] = None,
     ) -> list[UserRecord]:
-        return await self._users.list_users(query=query, user_type=user_type, is_active=is_active)
+        return await self._users.list_users(
+            query=query, user_type=user_type, is_active=is_active
+        )
 
     async def update_user(self, user_id: str, updates: dict) -> UserRecord:
         """Apply a partial update to `is_active`/`user_type`.
@@ -110,9 +113,14 @@ class AdminService:
                 internal_detail=f"user_id={user_id!r} not found",
             )
 
-        safe_updates = {k: v for k, v in updates.items() if k in _ADMIN_UPDATABLE_USER_FIELDS}
+        safe_updates = {
+            k: v for k, v in updates.items() if k in _ADMIN_UPDATABLE_USER_FIELDS
+        }
 
-        if "user_type" in safe_updates and safe_updates["user_type"] not in _VALID_USER_TYPES:
+        if (
+            "user_type" in safe_updates
+            and safe_updates["user_type"] not in _VALID_USER_TYPES
+        ):
             raise BadRequestError(
                 f"user_type must be one of {sorted(_VALID_USER_TYPES)}.",
                 internal_detail=(
@@ -126,7 +134,9 @@ class AdminService:
 
         logger.info(
             "admin updated a user account",
-            extra=log_context(event="admin_user_updated", user_id=user_id, fields=sorted(safe_updates)),
+            extra=log_context(
+                event="admin_user_updated", user_id=user_id, fields=sorted(safe_updates)
+            ),
         )
         return stored
 
@@ -144,7 +154,11 @@ class AdminService:
         Raises:
             NotFoundError: If no such job exists.
         """
-        updated = await self._jobs.archive(job_id) if not is_active else await self._jobs.restore(job_id)
+        updated = (
+            await self._jobs.archive(job_id)
+            if not is_active
+            else await self._jobs.restore(job_id)
+        )
         if updated is None:
             raise NotFoundError(
                 "No job found.",
@@ -152,18 +166,24 @@ class AdminService:
             )
         logger.info(
             "admin set job active state",
-            extra=log_context(event="admin_job_active_set", job_id=job_id, is_active=is_active),
+            extra=log_context(
+                event="admin_job_active_set", job_id=job_id, is_active=is_active
+            ),
         )
         return updated
 
     # -- Moderation: candidates --------------------------------------------
 
-    async def list_candidates(self, *, include_hidden: bool = False) -> list[CandidateRecord]:
+    async def list_candidates(
+        self, *, include_hidden: bool = False
+    ) -> list[CandidateRecord]:
         return await self._candidates.list_candidates(include_hidden=include_hidden)
 
-    async def set_candidate_hidden(self, candidate_id: str, is_hidden: bool) -> CandidateRecord:
+    async def set_candidate_hidden(
+        self, candidate_id: str, is_hidden: bool
+    ) -> CandidateRecord:
         """Raises:
-            NotFoundError: If no such candidate exists.
+        NotFoundError: If no such candidate exists.
         """
         updated = await self._candidates.set_hidden(candidate_id, is_hidden)
         if updated is None:
@@ -174,19 +194,25 @@ class AdminService:
         logger.info(
             "admin set candidate hidden state",
             extra=log_context(
-                event="admin_candidate_hidden_set", candidate_id=candidate_id, is_hidden=is_hidden
+                event="admin_candidate_hidden_set",
+                candidate_id=candidate_id,
+                is_hidden=is_hidden,
             ),
         )
         return updated
 
     # -- Moderation: applications -------------------------------------------
 
-    async def list_applications(self, *, include_hidden: bool = False) -> list[Application]:
+    async def list_applications(
+        self, *, include_hidden: bool = False
+    ) -> list[Application]:
         return await self._applications.list_all(include_hidden=include_hidden)
 
-    async def set_application_hidden(self, application_id: str, is_hidden: bool) -> Application:
+    async def set_application_hidden(
+        self, application_id: str, is_hidden: bool
+    ) -> Application:
         """Raises:
-            NotFoundError: If no such application exists.
+        NotFoundError: If no such application exists.
         """
         updated = await self._applications.set_hidden(application_id, is_hidden)
         if updated is None:
@@ -198,7 +224,8 @@ class AdminService:
             "admin set application hidden state",
             extra=log_context(
                 event="admin_application_hidden_set",
-                application_id=application_id, is_hidden=is_hidden,
+                application_id=application_id,
+                is_hidden=is_hidden,
             ),
         )
         return updated
@@ -225,19 +252,23 @@ class AdminService:
                 internal_detail=f"user_id={target_user_id!r} is inactive",
             )
 
-        await self._audit_logs.save(AuditLogRecord(
-            log_id=f"log_{uuid.uuid4().hex[:12]}",
-            admin_id=admin_id,
-            action="impersonate",
-            target_user_id=target_user_id,
-        ))
+        await self._audit_logs.save(
+            AuditLogRecord(
+                log_id=f"log_{uuid.uuid4().hex[:12]}",
+                admin_id=admin_id,
+                action="impersonate",
+                target_user_id=target_user_id,
+            )
+        )
 
         access_token, refresh_token = self._auth.issue_tokens_for_user(target)
 
         logger.info(
             "admin impersonated a user",
             extra=log_context(
-                event="admin_impersonate", admin_id=admin_id, target_user_id=target_user_id
+                event="admin_impersonate",
+                admin_id=admin_id,
+                target_user_id=target_user_id,
             ),
         )
         return access_token, refresh_token
@@ -295,7 +326,9 @@ class AdminService:
 
         database = {"connected": False, "latency_ms": None, "error": None}
         if self._database_pool is None:
-            database["error"] = "no DATABASE_URL configured - using in-memory persistence"
+            database["error"] = (
+                "no DATABASE_URL configured - using in-memory persistence"
+            )
         else:
             start = time.perf_counter()
             try:
@@ -307,7 +340,9 @@ class AdminService:
                 )
                 database["connected"] = True
                 database["latency_ms"] = round((time.perf_counter() - start) * 1000, 1)
-            except Exception as exc:  # live health probe - never let this 500 the dashboard
+            except (
+                Exception
+            ) as exc:  # live health probe - never let this 500 the dashboard
                 database["error"] = str(exc)
 
         return {

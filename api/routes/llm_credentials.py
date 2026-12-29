@@ -10,6 +10,7 @@ get_llm_credential_service's defensive ValueError - the profile page never
 calls these endpoints while BYOK is off (Task 14), and an operator probing
 the API sees the same "not found" a disabled feature should show.
 """
+
 from typing import Optional
 
 from fastapi import APIRouter, Body, Depends, Response
@@ -34,7 +35,11 @@ def _require_byok_enabled(settings: AppSettings = Depends(get_settings)) -> None
         raise NotFoundError("BYOK is not enabled on this deployment.")
 
 
-@router.get("/llm-credential", response_model=None, dependencies=[Depends(_require_byok_enabled)])
+@router.get(
+    "/llm-credential",
+    response_model=None,
+    dependencies=[Depends(_require_byok_enabled)],
+)
 async def get_llm_credential(
     service: LLMCredentialService = Depends(get_llm_credential_service),
     principal: Principal = Depends(require_authenticated),
@@ -48,7 +53,11 @@ async def get_llm_credential(
     return LLMCredentialResponse.from_domain(record)
 
 
-@router.put("/llm-credential", response_model=LLMCredentialResponse, dependencies=[Depends(_require_byok_enabled)])
+@router.put(
+    "/llm-credential",
+    response_model=LLMCredentialResponse,
+    dependencies=[Depends(_require_byok_enabled)],
+)
 async def save_llm_credential(
     payload: SaveLLMCredentialRequest,
     service: LLMCredentialService = Depends(get_llm_credential_service),
@@ -67,7 +76,9 @@ async def save_llm_credential(
     return LLMCredentialResponse.from_domain(record)
 
 
-@router.delete("/llm-credential", status_code=204, dependencies=[Depends(_require_byok_enabled)])
+@router.delete(
+    "/llm-credential", status_code=204, dependencies=[Depends(_require_byok_enabled)]
+)
 async def delete_llm_credential(
     service: LLMCredentialService = Depends(get_llm_credential_service),
     principal: Principal = Depends(require_authenticated),
@@ -77,7 +88,11 @@ async def delete_llm_credential(
     await service.delete(principal.subject_id)
 
 
-@router.post("/llm-credential/test", response_model=TestLLMCredentialResponse, dependencies=[Depends(_require_byok_enabled)])
+@router.post(
+    "/llm-credential/test",
+    response_model=TestLLMCredentialResponse,
+    dependencies=[Depends(_require_byok_enabled)],
+)
 async def test_llm_credential(
     payload: Optional[TestLLMCredentialRequest] = Body(None),
     service: LLMCredentialService = Depends(get_llm_credential_service),

@@ -18,6 +18,7 @@ exactly one connection pool regardless of how many repository objects exist
 - mirroring `evaluation_dispatcher`'s "constructed once, not per-request"
 requirement in that same file.
 """
+
 from __future__ import annotations
 
 import asyncio

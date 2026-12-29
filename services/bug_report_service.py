@@ -8,6 +8,7 @@ Only status transitions are gated (to recruiters, at the route layer via
 `require_scopes("recruiter:write")` - see api/routes/bugs.py), matching the
 shortlist/reject pattern `ApplicationService` already established.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -54,7 +55,11 @@ class BugReportService:
         saved = await self._reports.save(record)
         logger.info(
             "bug report filed",
-            extra={"event": "bug_report_filed", "bug_id": saved.bug_id, "severity": severity.value},
+            extra={
+                "event": "bug_report_filed",
+                "bug_id": saved.bug_id,
+                "severity": severity.value,
+            },
         )
         return saved
 
@@ -79,6 +84,10 @@ class BugReportService:
         saved = await self._reports.save(updated)
         logger.info(
             "bug report status changed",
-            extra={"event": "bug_report_status_changed", "bug_id": bug_id, "status": status.value},
+            extra={
+                "event": "bug_report_status_changed",
+                "bug_id": bug_id,
+                "status": status.value,
+            },
         )
         return saved

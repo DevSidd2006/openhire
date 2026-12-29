@@ -9,6 +9,7 @@ only ever read, never written, through this module's endpoints. See
 
 BYOK key storage is out of scope for this module - see the `byok` branch.
 """
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -48,7 +49,9 @@ class TestUserRecordProfileFields:
         assert record.full_name is None
         assert record.company_name is None
 
-        updated = record.model_copy(update={"full_name": "Jane Doe", "phone": "555-0100"})
+        updated = record.model_copy(
+            update={"full_name": "Jane Doe", "phone": "555-0100"}
+        )
         assert updated.full_name == "Jane Doe"
         assert updated.phone == "555-0100"
         # Untouched fields still round-trip.
@@ -60,7 +63,6 @@ class TestUserRecordProfileFields:
 # ---------------------------------------------------------------------------
 
 from core.errors import BadRequestError, NotFoundError, UnauthorizedError
-from core.config import AppSettings
 
 
 @pytest.fixture
@@ -76,7 +78,9 @@ def auth_service(user_repo):
 class TestAuthServiceProfile:
     async def _signed_up_user(self, service, user_type="candidate"):
         user, _access, _refresh = await service.signup(
-            email=f"{user_type}@example.com", password="password123", user_type=user_type
+            email=f"{user_type}@example.com",
+            password="password123",
+            user_type=user_type,
         )
         return user
 
@@ -102,7 +106,9 @@ class TestAuthServiceProfile:
         assert updated.location == "Remote"
         assert updated.headline is None  # untouched, not cleared
 
-        updated_again = await auth_service.update_profile(user.user_id, {"headline": "Engineer"})
+        updated_again = await auth_service.update_profile(
+            user.user_id, {"headline": "Engineer"}
+        )
         assert updated_again.full_name == "Jane Doe"  # still there
         assert updated_again.headline == "Engineer"
 
@@ -127,15 +133,21 @@ class TestAuthServiceProfile:
         assert updated.full_name == "Jane"
 
     @pytest.mark.asyncio
-    async def test_update_profile_rejects_recruiter_fields_from_a_candidate(self, auth_service):
+    async def test_update_profile_rejects_recruiter_fields_from_a_candidate(
+        self, auth_service
+    ):
         user = await self._signed_up_user(auth_service, user_type="candidate")
         with pytest.raises(BadRequestError):
             await auth_service.update_profile(user.user_id, {"company_name": "Acme"})
 
     @pytest.mark.asyncio
-    async def test_update_profile_allows_recruiter_fields_for_a_recruiter(self, auth_service):
+    async def test_update_profile_allows_recruiter_fields_for_a_recruiter(
+        self, auth_service
+    ):
         user = await self._signed_up_user(auth_service, user_type="recruiter")
-        updated = await auth_service.update_profile(user.user_id, {"company_name": "Acme"})
+        updated = await auth_service.update_profile(
+            user.user_id, {"company_name": "Acme"}
+        )
         assert updated.company_name == "Acme"
 
     @pytest.mark.asyncio
@@ -144,9 +156,13 @@ class TestAuthServiceProfile:
             await auth_service.update_profile("user_does_not_exist", {"full_name": "X"})
 
     @pytest.mark.asyncio
-    async def test_change_password_succeeds_with_correct_current_password(self, auth_service):
+    async def test_change_password_succeeds_with_correct_current_password(
+        self, auth_service
+    ):
         user = await self._signed_up_user(auth_service)
-        await auth_service.change_password(user.user_id, "password123", "newpassword456")
+        await auth_service.change_password(
+            user.user_id, "password123", "newpassword456"
+        )
         # Login with the new password now works; the old one doesn't.
         logged_in, _, _ = await auth_service.login(user.email, "newpassword456")
         assert logged_in.user_id == user.user_id
@@ -157,19 +173,27 @@ class TestAuthServiceProfile:
     async def test_change_password_rejects_wrong_current_password(self, auth_service):
         user = await self._signed_up_user(auth_service)
         with pytest.raises(UnauthorizedError):
-            await auth_service.change_password(user.user_id, "wrongpassword", "newpassword456")
+            await auth_service.change_password(
+                user.user_id, "wrongpassword", "newpassword456"
+            )
 
     @pytest.mark.asyncio
     async def test_change_password_unknown_user_is_not_found(self, auth_service):
         with pytest.raises(NotFoundError):
-            await auth_service.change_password("user_does_not_exist", "a", "newpassword456")
+            await auth_service.change_password(
+                "user_does_not_exist", "a", "newpassword456"
+            )
 
 
 # ---------------------------------------------------------------------------
 # schemas/auth.py: UserProfileResponse / UpdateProfileRequest / ChangePasswordRequest
 # ---------------------------------------------------------------------------
 
-from schemas.auth import ChangePasswordRequest, UpdateProfileRequest, UserProfileResponse
+from schemas.auth import (
+    ChangePasswordRequest,
+    UpdateProfileRequest,
+    UserProfileResponse,
+)
 
 
 class TestProfileSchemas:
@@ -189,7 +213,9 @@ class TestProfileSchemas:
 
     def test_update_profile_request_has_no_protected_fields(self):
         field_names = set(UpdateProfileRequest.model_fields.keys())
-        assert field_names.isdisjoint({"email", "user_type", "is_active", "password_hash", "user_id"})
+        assert field_names.isdisjoint(
+            {"email", "user_type", "is_active", "password_hash", "user_id"}
+        )
 
     def test_update_profile_request_exclude_unset_only_carries_supplied_fields(self):
         request = UpdateProfileRequest(full_name="Jane")
@@ -210,6 +236,7 @@ class TestProfileSchemas:
 # backend as long as a real AuthProvider is installed - see
 # core/lifespan.py's validate_startup_configuration.
 # ---------------------------------------------------------------------------
+
 
 def _authenticated_app():
     settings = AppSettings(auth_enabled=True)
@@ -294,11 +321,15 @@ class TestPatchMe:
         _user_id, token = _signup_and_get_token(client)
         headers = {"Authorization": f"Bearer {token}"}
 
-        response = client.patch("/auth/me", json={"full_name": "Jane Doe"}, headers=headers)
+        response = client.patch(
+            "/auth/me", json={"full_name": "Jane Doe"}, headers=headers
+        )
         assert response.status_code == 200
         assert response.json()["full_name"] == "Jane Doe"
 
-        response = client.patch("/auth/me", json={"location": "Remote"}, headers=headers)
+        response = client.patch(
+            "/auth/me", json={"location": "Remote"}, headers=headers
+        )
         assert response.status_code == 200
         body = response.json()
         assert body["full_name"] == "Jane Doe"  # still set
@@ -325,7 +356,9 @@ class TestPatchMe:
         client, _ = authenticated_client
         _user_id, token = _signup_and_get_token(client, user_type="candidate")
         headers = {"Authorization": f"Bearer {token}"}
-        response = client.patch("/auth/me", json={"company_name": "Acme"}, headers=headers)
+        response = client.patch(
+            "/auth/me", json={"company_name": "Acme"}, headers=headers
+        )
         assert response.status_code == 400
 
     def test_allows_recruiter_fields_for_a_recruiter(self, authenticated_client):
@@ -334,7 +367,9 @@ class TestPatchMe:
             client, email="recruiter@example.com", user_type="recruiter"
         )
         headers = {"Authorization": f"Bearer {token}"}
-        response = client.patch("/auth/me", json={"company_name": "Acme"}, headers=headers)
+        response = client.patch(
+            "/auth/me", json={"company_name": "Acme"}, headers=headers
+        )
         assert response.status_code == 200
         assert response.json()["company_name"] == "Acme"
 
@@ -358,11 +393,13 @@ class TestChangePassword:
 
         # Old password no longer works; new one does.
         login_old = client.post(
-            "/auth/login", json={"email": "candidate@example.com", "password": "password123"}
+            "/auth/login",
+            json={"email": "candidate@example.com", "password": "password123"},
         )
         assert login_old.status_code == 401
         login_new = client.post(
-            "/auth/login", json={"email": "candidate@example.com", "password": "newpassword456"}
+            "/auth/login",
+            json={"email": "candidate@example.com", "password": "newpassword456"},
         )
         assert login_new.status_code == 200
 
@@ -372,7 +409,10 @@ class TestChangePassword:
         headers = {"Authorization": f"Bearer {token}"}
         response = client.post(
             "/auth/me/password",
-            json={"current_password": "wrongpassword", "new_password": "newpassword456"},
+            json={
+                "current_password": "wrongpassword",
+                "new_password": "newpassword456",
+            },
             headers=headers,
         )
         assert response.status_code == 401

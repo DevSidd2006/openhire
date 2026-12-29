@@ -26,6 +26,7 @@ Both narrowings are Step 13's data-exposure discipline applied deliberately,
 not a removal of anything the candidate-facing or restoration paths depend
 on - those paths are untouched and keep reading the full records directly.
 """
+
 from datetime import datetime
 from typing import List, Optional
 
@@ -114,7 +115,9 @@ class ApplicationOverviewListResponse(BaseModel):
     total: int
 
     @classmethod
-    def from_domain(cls, job_id: str, overviews: List[ApplicationOverview]) -> "ApplicationOverviewListResponse":
+    def from_domain(
+        cls, job_id: str, overviews: List[ApplicationOverview]
+    ) -> "ApplicationOverviewListResponse":
         return cls(job_id=job_id, applications=overviews, total=len(overviews))
 
 

@@ -6,6 +6,7 @@ on every read. The in-process stubs must behave the same way, otherwise a
 caller can mutate stored state without a save, without an updated_at bump
 and without any of the validation that the service layer performs.
 """
+
 import pytest
 
 from repositories.interfaces import CandidateRecord, JobRecord

@@ -1,0 +1,11 @@
+[flake8]
+max-line-length = 88
+# Black owns wrapping (including long strings) and slice/continuation layout.
+extend-ignore = E203,E501,W503
+extend-exclude = .venv,.worktrees,graphify-out,outputs
+# These test modules deliberately initialize the environment before app imports.
+per-file-ignores =
+    tests/conftest.py:E402
+    tests/test_backend_admin.py:E402
+    tests/test_backend_profile.py:E402
+    tests/test_llm_provider_factory.py:E402

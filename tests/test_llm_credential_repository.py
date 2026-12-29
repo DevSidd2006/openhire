@@ -1,5 +1,6 @@
 """Tests for LLMCredentialRecord/LLMCredentialRepository (repositories/interfaces.py)
 and both concrete implementations (repositories/memory.py, repositories/postgres/)."""
+
 import os
 from datetime import datetime, timezone
 
@@ -16,7 +17,9 @@ TEST_DATABASE_URL = os.getenv("TEST_DATABASE_URL", "")
 _asyncpg = pytest.importorskip("asyncpg")
 
 if TEST_DATABASE_URL:
-    from repositories.postgres.llm_credential_repository import PostgresLLMCredentialRepository
+    from repositories.postgres.llm_credential_repository import (
+        PostgresLLMCredentialRepository,
+    )
     from repositories.postgres.pool import PostgresConnectionPool
 
 
@@ -53,7 +56,7 @@ class TestInMemoryLLMCredentialRepository:
     async def test_save_again_replaces_and_preserves_created_at(self):
         repo = InMemoryLLMCredentialRepository()
         first = await repo.save(_record(provider="openai"))
-        second = await repo.save(_record(provider="groq", created_at=datetime.now(timezone.utc)))
+        await repo.save(_record(provider="groq", created_at=datetime.now(timezone.utc)))
         fetched = await repo.get("user_1")
         assert fetched.provider == "groq"
         assert fetched.created_at == first.created_at

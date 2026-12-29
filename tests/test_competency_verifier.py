@@ -4,6 +4,7 @@ This is the load-bearing rule of the matcher: a score whose citations do not
 correspond to retrieved evidence is excluded rather than counted, which is
 what makes hallucinated evidence and keyword stuffing unable to win.
 """
+
 from services.competency_verifier import (
     CompetencyVerdict,
     EvidenceSufficiency,
@@ -46,7 +47,9 @@ def test_partially_hallucinated_citation_keeps_only_real_spans():
 
 def test_coercion_records_the_reason_in_the_rationale():
     result = validate_citations(_verdict(["sp_999"]), {"sp_1"})
-    assert "uncited" in result.rationale.lower() or "citation" in result.rationale.lower()
+    assert (
+        "uncited" in result.rationale.lower() or "citation" in result.rationale.lower()
+    )
 
 
 def test_a_high_score_cannot_survive_without_evidence():

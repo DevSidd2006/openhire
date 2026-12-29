@@ -13,22 +13,27 @@ Endpoints:
   - PATCH /auth/me: Update the authenticated caller's own profile
   - POST /auth/me/password: Change the authenticated caller's own password
 """
+
 from __future__ import annotations
 
-import secrets
-import uuid
 import base64
 import hashlib
 import json
+import secrets
+import uuid
 from typing import Optional
 
+from cryptography.fernet import Fernet, InvalidToken
 from fastapi import APIRouter, Depends, Query, Request, Response, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
-from cryptography.fernet import Fernet, InvalidToken
 
 from core.config import AppSettings, get_settings
-from core.dependencies import get_oauth_ticket_store, get_user_repository
+from core.dependencies import (
+    get_app_settings,
+    get_oauth_ticket_store,
+    get_user_repository,
+)
 from core.errors import UnauthorizedError
 from core.logging import get_logger
 from core.security import Principal, require_authenticated
@@ -263,7 +268,9 @@ _OAUTH_TICKET_TTL_SECONDS = 60
 
 def _oauth_ticket_cipher(settings: AppSettings) -> Fernet:
     """Derive a stable Fernet key from the application JWT secret."""
-    key = base64.urlsafe_b64encode(hashlib.sha256(settings.jwt_secret_key.encode()).digest())
+    key = base64.urlsafe_b64encode(
+        hashlib.sha256(settings.jwt_secret_key.encode()).digest()
+    )
     return Fernet(key)
 
 
@@ -282,12 +289,16 @@ def _store_oauth_ticket(
             "user_type": user.user_type,
         },
     }
-    encrypted = _oauth_ticket_cipher(settings).encrypt(json.dumps(payload).encode()).decode()
+    encrypted = (
+        _oauth_ticket_cipher(settings).encrypt(json.dumps(payload).encode()).decode()
+    )
     return ticket, encrypted
 
 
 class ExchangeOAuthTicketRequest(BaseModel):
-    ticket: str = Field(..., min_length=16, description="One-time OAuth exchange ticket")
+    ticket: str = Field(
+        ..., min_length=16, description="One-time OAuth exchange ticket"
+    )
 
 
 @router.post("/linkedin/exchange", response_model=AuthResponse)
@@ -295,7 +306,7 @@ async def exchange_oauth_ticket(
     request: ExchangeOAuthTicketRequest,
     http_request: Request,
     response: Response,
-    settings: AppSettings = Depends(get_settings),
+    settings: AppSettings = Depends(get_app_settings),
     ticket_store: OAuthTicketStore = Depends(get_oauth_ticket_store),
 ) -> AuthResponse:
     """Exchange a short-lived one-time ticket for access and refresh tokens.
@@ -369,7 +380,9 @@ async def linkedin_authorize(
     state = f"{state_nonce}:{role}"
     auth_url = linkedin_service.get_authorization_url(state=state)
 
-    redirect_response = RedirectResponse(url=auth_url, status_code=status.HTTP_302_FOUND)
+    redirect_response = RedirectResponse(
+        url=auth_url, status_code=status.HTTP_302_FOUND
+    )
     # Store state nonce in short-lived SameSite cookie to prevent login CSRF
     redirect_response.set_cookie(
         key="oauth_state",
@@ -392,7 +405,7 @@ async def linkedin_callback(
     linkedin_service: LinkedInAuthService = Depends(get_linkedin_service),
     user_repository: UserRepository = Depends(get_user_repository),
     auth_service: AuthService = Depends(get_auth_service),
-    settings: AppSettings = Depends(get_settings),
+    settings: AppSettings = Depends(get_app_settings),
 ) -> RedirectResponse:
     """Handles LinkedIn OAuth callback:
     - Verifies CSRF state cookie against returned state.
@@ -403,11 +416,10 @@ async def linkedin_callback(
     """
     if error or not code:
         err_res = RedirectResponse(
-            url="/app/login.html?error=linkedin_cancelled", status_code=status.HTTP_302_FOUND
+            url="/app/login.html?error=linkedin_cancelled",
+            status_code=status.HTTP_302_FOUND,
         )
-        err_res.delete_cookie(
-            "oauth_state", secure=settings.is_production
-        )
+        err_res.delete_cookie("oauth_state", secure=settings.is_production)
         return err_res
 
     # 1. Verify CSRF state against initiating browser session
@@ -420,9 +432,7 @@ async def linkedin_callback(
             url="/app/login.html?error=csrf_validation_failed",
             status_code=status.HTTP_302_FOUND,
         )
-        err_res.delete_cookie(
-            "oauth_state", secure=settings.is_production
-        )
+        err_res.delete_cookie("oauth_state", secure=settings.is_production)
         return err_res
 
     # LinkedIn authentication is intentionally candidate-only. Recruiters use
@@ -436,9 +446,7 @@ async def linkedin_callback(
         err_res = RedirectResponse(
             url="/app/login.html?error=missing_email", status_code=status.HTTP_302_FOUND
         )
-        err_res.delete_cookie(
-            "oauth_state", secure=settings.is_production
-        )
+        err_res.delete_cookie("oauth_state", secure=settings.is_production)
         return err_res
 
     full_name = userinfo.get("name")
@@ -499,7 +507,9 @@ async def linkedin_callback(
     # 7. Redirect target with one-time ticket (safe against browser history and log leaks)
     redirect_target = f"/app/candidate.html?ticket={ticket}"
 
-    redirect_response = RedirectResponse(url=redirect_target, status_code=status.HTTP_302_FOUND)
+    redirect_response = RedirectResponse(
+        url=redirect_target, status_code=status.HTTP_302_FOUND
+    )
 
     # 8. Set Dual-Auth cookie (openhire_access_token)
     redirect_response.set_cookie(
@@ -518,9 +528,7 @@ async def linkedin_callback(
         max_age=_OAUTH_TICKET_TTL_SECONDS,
         secure=settings.is_production,
     )
-    redirect_response.delete_cookie(
-        "oauth_state", secure=settings.is_production
-    )
+    redirect_response.delete_cookie("oauth_state", secure=settings.is_production)
     return redirect_response
 
 

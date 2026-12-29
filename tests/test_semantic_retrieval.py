@@ -4,6 +4,7 @@ The outage tests are the point: returning 0.0 on a provider failure makes an
 infrastructure outage indistinguishable from a terrible candidate, which
 turns an outage into a wave of rejections.
 """
+
 import pytest
 
 from schemas.rubric import AnchoredCompetency
@@ -34,8 +35,12 @@ def _competency():
 
 def _spans():
     return [
-        ResumeSpan(span_id="sp_1", span_type="achievement", text="Ran Kubernetes in production"),
-        ResumeSpan(span_id="sp_2", span_type="achievement", text="Wrote marketing copy"),
+        ResumeSpan(
+            span_id="sp_1", span_type="achievement", text="Ran Kubernetes in production"
+        ),
+        ResumeSpan(
+            span_id="sp_2", span_type="achievement", text="Wrote marketing copy"
+        ),
     ]
 
 

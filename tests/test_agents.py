@@ -1,6 +1,6 @@
 """Tests for agent functionality."""
+
 import pytest
-import asyncio
 
 from agents.base import BaseAgent
 
@@ -41,7 +41,7 @@ class TestBaseAgent:
 
         # This will test error handling for non-existent prompt
         try:
-            prompt = agent.load_prompt("nonexistent.md")
+            agent.load_prompt("nonexistent.md")
             # If it returns None or empty, that's ok for testing
         except FileNotFoundError:
             # Expected for non-existent file
@@ -56,27 +56,27 @@ class TestAgentInheritance:
         """Test that all agents have execute method."""
         from agents import (
             JDAnalyzerAgent,
-            ResumeParserAgent,
             ResumeMatcherAgent,
+            ResumeParserAgent,
         )
-        
+
         agents = [
             JDAnalyzerAgent(),
             ResumeParserAgent(),
             ResumeMatcherAgent(),
         ]
-        
+
         for agent in agents:
-            assert hasattr(agent, 'execute')
+            assert hasattr(agent, "execute")
             assert callable(agent.execute)
 
     @pytest.mark.asyncio
     async def test_agent_has_run_method(self):
         """Test that all agents have run method."""
         from agents import JDAnalyzerAgent
-        
+
         agent = JDAnalyzerAgent()
-        assert hasattr(agent, 'run')
+        assert hasattr(agent, "run")
         assert callable(agent.run)
 
 
