@@ -171,7 +171,10 @@
     );
 
     if (!filteredEntries.length && !filteredIncomplete.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="card-sub">No evaluated candidates yet for this job. Shortlisted candidates can take their interview at any time.</td></tr>';
+      const emptyState = q && (rawEntries.length || rawIncomplete.length)
+        ? 'No candidates match your search.'
+        : 'No evaluated candidates yet for this job. Shortlisted candidates can take their interview at any time.';
+      tbody.innerHTML = `<tr><td colspan="7" class="card-sub">${emptyState}</td></tr>`;
       return;
     }
 
