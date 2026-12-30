@@ -224,6 +224,22 @@
             font-size: 0.68rem;
             color: var(--ink-4);
         }
+        .mockup-live-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            color: var(--ink-4);
+            font-family: var(--font-mono);
+            font-size: 0.6rem;
+            white-space: nowrap;
+        }
+        .mockup-live-dot {
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 15%, transparent);
+        }
         .mockup-body {
             padding: 1.75rem;
             display: grid;
@@ -239,11 +255,21 @@
             display: flex;
             align-items: center;
             gap: 0.55rem;
+            cursor: pointer;
+            transition: color 0.15s, background 0.15s, transform 0.15s;
         }
+        .mockup-sidebar-item:hover,
+        .mockup-sidebar-item:focus-visible { color: var(--ink); background: var(--canvas-deep); outline: none; }
+        .mockup-sidebar-item:active { transform: translateX(2px); }
         .mockup-sidebar-item .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ink-4); }
         .mockup-sidebar-item.active { background: var(--canvas-deep); color: var(--ink); font-weight: 500; }
         .mockup-sidebar-item.active .dot { background: var(--ink); }
         .mockup-main { display: flex; flex-direction: column; gap: 0.65rem; }
+        .mockup-main.is-switching { animation: mockup-switch 0.28s ease both; }
+        @keyframes mockup-switch {
+            from { opacity: 0.25; transform: translateY(5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
         .mockup-card {
             background: var(--canvas);
             border: 1px solid var(--surface-border);
@@ -292,6 +318,31 @@
             color: var(--ink-3);
             min-width: 30px;
             text-align: right;
+        }
+        .mockup-activity {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+            padding: 0.7rem 1rem;
+            border-top: 1px solid var(--surface-border);
+            color: var(--ink-3);
+            font-size: 0.7rem;
+        }
+        .mockup-activity-dot {
+            width: 6px;
+            height: 6px;
+            flex: 0 0 auto;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 0 3px color-mix(in srgb, var(--success) 14%, transparent);
+        }
+        .mockup-activity strong { color: var(--ink); font-weight: 500; }
+        .mockup-activity time {
+            margin-left: auto;
+            color: var(--ink-4);
+            font-family: var(--font-mono);
+            font-size: 0.6rem;
+            white-space: nowrap;
         }
 
         /* ─── PIPELINE DEMO ─── */
@@ -746,6 +797,7 @@
             .flow-step:not(:last-child) .flow-step-btn::after { display: none; }
         }
         @media (max-width: 560px) {
+            .mockup-live-label { display: none; }
             .flow-step-btn { grid-template-columns: 32px 1fr auto; gap: 0.75rem; padding: 1rem; }
             .flow-icon { width: 32px; height: 32px; border-radius: var(--radius-sm); font-size: 0.9rem; }
             .flow-step-title { font-size: 0.92rem; }
@@ -916,8 +968,6 @@
         </div>
     </nav>
 
-    <marquee style="margin-top: 60px; color: red; font-weight: bold; background: #000; padding: 7px 0;">USE IN CHROME BROWSER ONLY !!</marquee>
-
     <!-- HERO -->
     <section class="hero">
         <div class="hero-content reveal">
@@ -952,13 +1002,14 @@
                     <div class="mockup-dot"></div>
                     <div class="mockup-dot"></div>
                     <div class="mockup-url">app.openhire.io/jobs/senior-engineer/candidates</div>
+                    <span class="mockup-live-label"><span class="mockup-live-dot"></span>Interactive preview</span>
                 </div>
                 <div class="mockup-body">
                     <div class="mockup-sidebar">
-                        <div class="mockup-sidebar-item active"><span class="dot"></span>Candidates</div>
-                        <div class="mockup-sidebar-item"><span class="dot"></span>Job Config</div>
-                        <div class="mockup-sidebar-item"><span class="dot"></span>Reports</div>
-                        <div class="mockup-sidebar-item"><span class="dot"></span>Settings</div>
+                        <div class="mockup-sidebar-item active" role="button" tabindex="0" data-mockup-view="candidates" aria-pressed="true"><span class="dot"></span>Candidates</div>
+                        <div class="mockup-sidebar-item" role="button" tabindex="0" data-mockup-view="config" aria-pressed="false"><span class="dot"></span>Job Config</div>
+                        <div class="mockup-sidebar-item" role="button" tabindex="0" data-mockup-view="reports" aria-pressed="false"><span class="dot"></span>Reports</div>
+                        <div class="mockup-sidebar-item" role="button" tabindex="0" data-mockup-view="settings" aria-pressed="false"><span class="dot"></span>Settings</div>
                     </div>
                     <div class="mockup-main" id="mockupCandidates">
                         <div class="mockup-card">
@@ -1014,6 +1065,11 @@
                             </div>
                         </div>
                     </div>
+                </div>
+                <div class="mockup-activity" id="mockupActivity" aria-live="polite">
+                    <span class="mockup-activity-dot" aria-hidden="true"></span>
+                    <span><strong>Live signal:</strong> Samarth’s interview transcript is ready to review</span>
+                    <time>just now</time>
                 </div>
             </div>
         </div>
@@ -1453,20 +1509,121 @@
         })();
 
         // ─── Mockup score animation ───
+        const animateMockupScores = () => {
+            document.querySelectorAll('#mockupCandidates .score-fill').forEach((fill, i) => {
+                fill.style.width = '0%';
+                setTimeout(() => {
+                    fill.style.width = fill.dataset.width + '%';
+                }, 80 + i * 120);
+            });
+        };
+
         const mockupObserver = new IntersectionObserver((entries) => {
             entries.forEach(entry => {
                 if (entry.isIntersecting) {
-                    document.querySelectorAll('.score-fill').forEach((fill, i) => {
-                        setTimeout(() => {
-                            fill.style.width = fill.dataset.width + '%';
-                        }, 200 + i * 150);
-                    });
+                    animateMockupScores();
                     mockupObserver.disconnect();
                 }
             });
         }, { threshold: 0.3 });
 
         mockupObserver.observe(document.getElementById('mockupCandidates'));
+
+        // ─── Interactive product preview ───
+        (() => {
+            const main = document.getElementById('mockupCandidates');
+            const url = document.querySelector('.mockup-url');
+            const activity = document.getElementById('mockupActivity');
+            const tabs = [...document.querySelectorAll('[data-mockup-view]')];
+            if (!main || !url || !tabs.length) return;
+
+            const activityMessages = [
+                'Samarth’s interview transcript is ready to review',
+                'Ananya moved into the shortlist after rubric matching',
+                'A system-design competency received fresh evidence',
+                'Three interview reports are ready for your review'
+            ];
+            let activityIndex = 0;
+
+            const setActivity = (message) => {
+                if (!activity) return;
+                activity.querySelector('span:nth-child(2)').innerHTML = `<strong>Live signal:</strong> ${message}`;
+                activity.querySelector('time').textContent = 'just now';
+            };
+
+            const views = {
+                candidates: {
+                    path: 'jobs/senior-engineer/candidates',
+                    content: `
+                        <div class="mockup-card"><div class="mockup-candidate"><div class="mockup-avatar">SK</div><div><div class="mockup-name">Samarth Kulkarni</div><div class="mockup-role">Backend · 3 YOE · VIT Pune</div></div></div><div class="mockup-score"><div class="score-bar"><div class="score-fill" data-width="92" style="background:var(--success)"></div></div><span class="score-val" style="color:var(--success)">92</span></div></div>
+                        <div class="mockup-card"><div class="mockup-candidate"><div class="mockup-avatar">RM</div><div><div class="mockup-name">Rahul Mehta</div><div class="mockup-role">Full Stack · 5 YOE · NIT Trichy</div></div></div><div class="mockup-score"><div class="score-bar"><div class="score-fill" data-width="87"></div></div><span class="score-val">87</span></div></div>
+                        <div class="mockup-card"><div class="mockup-candidate"><div class="mockup-avatar">SP</div><div><div class="mockup-name">Sneha Patel</div><div class="mockup-role">Backend · 2 YOE · VIT</div></div></div><div class="mockup-score"><div class="score-bar"><div class="score-fill" data-width="81" style="background:var(--warning)"></div></div><span class="score-val" style="color:var(--warning)">81</span></div></div>
+                        <div class="mockup-card"><div class="mockup-candidate"><div class="mockup-avatar">DJ</div><div><div class="mockup-name">Dev Joshi</div><div class="mockup-role">Backend · 4 YOE · BITS Pilani</div></div></div><div class="mockup-score"><div class="score-bar"><div class="score-fill" data-width="74" style="background:var(--ink-3)"></div></div><span class="score-val">74</span></div></div>`
+                },
+                config: {
+                    path: 'jobs/senior-engineer/config',
+                    content: `
+                        <div class="mockup-card"><div><div class="mockup-name">Senior Backend Engineer</div><div class="mockup-role">3–6 years · Engineering</div></div><span class="score-val">DRAFT</span></div>
+                        <div class="mockup-card"><div><div class="mockup-name">System design</div><div class="mockup-role">Architecture, trade-offs, scale</div></div><span class="score-val">30%</span></div>
+                        <div class="mockup-card"><div><div class="mockup-name">Coding depth</div><div class="mockup-role">Correctness and maintainability</div></div><span class="score-val">25%</span></div>
+                        <div class="mockup-card"><div><div class="mockup-name">Communication</div><div class="mockup-role">Clarity and ownership</div></div><span class="score-val">20%</span></div>`
+                },
+                reports: {
+                    path: 'jobs/senior-engineer/reports',
+                    content: `
+                        <div class="mockup-card"><div><div class="mockup-name">Hiring signal</div><div class="mockup-role">Based on 42 completed interviews</div></div><span class="score-val" style="color:var(--success)">+18%</span></div>
+                        <div class="mockup-card"><div><div class="mockup-name">Average time to shortlist</div><div class="mockup-role">Compared with manual screening</div></div><span class="score-val">4m 12s</span></div>
+                        <div class="mockup-card"><div><div class="mockup-name">Top competency</div><div class="mockup-role">System design</div></div><span class="score-val">91</span></div>
+                        <div class="mockup-card"><div><div class="mockup-name">Evidence coverage</div><div class="mockup-role">Transcript-backed score explanations</div></div><span class="score-val" style="color:var(--success)">100%</span></div>`
+                },
+                settings: {
+                    path: 'workspace/settings',
+                    content: `
+                        <div class="mockup-card"><div><div class="mockup-name">Interview mode</div><div class="mockup-role">Adaptive voice interview</div></div><span class="score-val" style="color:var(--success)">ON</span></div>
+                        <div class="mockup-card"><div><div class="mockup-name">Transcript capture</div><div class="mockup-role">Verbatim, speaker-labelled</div></div><span class="score-val" style="color:var(--success)">ON</span></div>
+                        <div class="mockup-card"><div><div class="mockup-name">Evaluation policy</div><div class="mockup-role">Evidence-backed scoring</div></div><span class="score-val">STRICT</span></div>
+                        <div class="mockup-card"><div><div class="mockup-name">Workspace access</div><div class="mockup-role">Recruiter team</div></div><span class="score-val">12 users</span></div>`
+                }
+            };
+
+            const selectView = (name) => {
+                const view = views[name];
+                if (!view) return;
+                tabs.forEach(tab => {
+                    const active = tab.dataset.mockupView === name;
+                    tab.classList.toggle('active', active);
+                    tab.setAttribute('aria-pressed', String(active));
+                });
+                url.textContent = `app.openhire.io/${view.path}`;
+                setActivity(
+                    name === 'candidates' ? 'Samarth’s interview transcript is ready to review' :
+                    name === 'config' ? 'Rubric weights are synced across every candidate' :
+                    name === 'reports' ? 'Three interview reports are ready for your review' :
+                    'Transcript capture and evidence scoring are active'
+                );
+                main.classList.remove('is-switching');
+                void main.offsetWidth;
+                main.innerHTML = view.content;
+                main.classList.add('is-switching');
+                animateMockupScores();
+            };
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => selectView(tab.dataset.mockupView));
+                tab.addEventListener('keydown', event => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault();
+                    selectView(tab.dataset.mockupView);
+                });
+            });
+
+            if (!reduceMotion && activity) {
+                window.setInterval(() => {
+                    activityIndex = (activityIndex + 1) % activityMessages.length;
+                    setActivity(activityMessages[activityIndex]);
+                }, 4200);
+            }
+        })();
 
         // ─── Pipeline animation ───
         const pSteps = document.querySelectorAll('.p-step');

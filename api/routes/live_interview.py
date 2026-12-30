@@ -439,13 +439,19 @@ async def finish_live_session(
             status=record.live_state.status,
             transcript_persisted=True,
         )
-    evaluation = await evaluations.trigger_evaluation(session_id)
+    # The interview is already sealed at this point. A concurrent or
+    # eventually-consistent evaluation trigger must not make the control
+    # socket report that finishing the interview failed.
+    try:
+        evaluation = await evaluations.trigger_evaluation(session_id)
+    except ConflictError:
+        evaluation = await evaluations.get_evaluation_for_session(session_id)
     return LiveFinishResponse(
         session_id=session_id,
         status=record.live_state.status,
         transcript_persisted=True,
-        evaluation_id=evaluation.evaluation_id,
-        evaluation_status=evaluation.status,
+        evaluation_id=evaluation.evaluation_id if evaluation else None,
+        evaluation_status=evaluation.status if evaluation else None,
     )
 
 
@@ -486,12 +492,18 @@ async def _complete_from_control(
             "evaluation_id": None,
             "evaluation_status": None,
         }
-    evaluation = await evaluations.trigger_evaluation(session_id)
+    # The interview is already sealed at this point. A concurrent or
+    # eventually-consistent evaluation trigger must not make the control
+    # socket report that finishing the interview failed.
+    try:
+        evaluation = await evaluations.trigger_evaluation(session_id)
+    except ConflictError:
+        evaluation = await evaluations.get_evaluation_for_session(session_id)
     return {
         "type": "completed",
         "status": record.live_state.status.value,
-        "evaluation_id": evaluation.evaluation_id,
-        "evaluation_status": evaluation.status.value,
+        "evaluation_id": evaluation.evaluation_id if evaluation else None,
+        "evaluation_status": evaluation.status.value if evaluation else None,
     }
 
 
