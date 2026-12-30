@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 from http.cookies import SimpleCookie
 from unittest.mock import patch
 
+import pytest
 from fastapi.testclient import TestClient
 
 from api.routes.auth import _oauth_ticket_cipher
@@ -146,3 +147,10 @@ def test_exchange_rejects_replay_during_fernet_final_valid_second():
         )
     assert replay.status_code == 401
     assert replay.json()["error"] == "unauthorized"
+
+
+def test_store_rejects_non_finite_or_negative_ttl():
+    store = OAuthTicketStore()
+    for bad_ttl in (float("nan"), float("inf"), float("-inf"), -1.0):
+        with pytest.raises(ValueError, match="finite non-negative"):
+            store.consume("ticket-value", ttl_seconds=bad_ttl)

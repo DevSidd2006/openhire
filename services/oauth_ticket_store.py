@@ -13,6 +13,7 @@ without changing the route.
 from __future__ import annotations
 
 import hashlib
+import math
 import threading
 import time
 
@@ -31,6 +32,8 @@ class OAuthTicketStore:
         Expired entries are pruned on each call; traffic keeps the map
         bounded by the ticket TTL rather than process lifetime.
         """
+        if not math.isfinite(ttl_seconds) or ttl_seconds < 0:
+            raise ValueError("ttl_seconds must be a finite non-negative number")
         key = hashlib.sha256(ticket.encode("utf-8")).hexdigest()
         now = time.monotonic()
         with self._lock:
@@ -41,5 +44,5 @@ class OAuthTicketStore:
             }
             if key in self._consumed:
                 return False
-            self._consumed[key] = now + max(0.0, ttl_seconds)
+            self._consumed[key] = now + ttl_seconds
             return True
