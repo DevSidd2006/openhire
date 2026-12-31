@@ -152,3 +152,13 @@ async def test_similarity_above_one_is_clamped():
     service = SemanticScreeningService(semantic_matcher=_StubMatcher(similarity=1.4))
 
     assert await service.score(_job(), _resume()) == 1.0
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("bad_similarity", [float("nan"), float("inf"), float("-inf")])
+async def test_non_finite_similarity_returns_none(bad_similarity):
+    service = SemanticScreeningService(
+        semantic_matcher=_StubMatcher(similarity=bad_similarity)
+    )
+
+    assert await service.score(_job(), _resume()) is None
