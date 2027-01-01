@@ -83,3 +83,47 @@ async def test_jd_similarity_outage_raises_rather_than_returning_zero():
     matcher = SemanticMatcher(embedding_provider=_StubEmbeddings(fail=True))
     with pytest.raises(EmbeddingUnavailableError):
         await matcher.calculate_job_description_similarity("resume text", "job text")
+
+
+class _NonFiniteEmbeddings:
+    """Returns a non-finite vector to simulate corrupted provider output."""
+
+    def __init__(self, value: float):
+        self.value = value
+
+    async def embed_batch(self, texts):
+        return [[self.value, 1.0] for _ in texts]
+
+
+@pytest.mark.parametrize("bad_value", [float("nan"), float("inf"), float("-inf")])
+def test_cosine_similarity_rejects_non_finite_vectors(bad_value):
+    with pytest.raises(EmbeddingUnavailableError):
+        SemanticMatcher._cosine_similarity([bad_value, 1.0], [1.0, 1.0])
+    with pytest.raises(EmbeddingUnavailableError):
+        SemanticMatcher._cosine_similarity([1.0, 1.0], [bad_value, 1.0])
+
+
+def test_cosine_similarity_handles_large_finite_vectors_without_overflow():
+    similarity = SemanticMatcher._cosine_similarity([1e200, 1e200], [1e200, 1e200])
+    assert similarity == pytest.approx(1.0)
+
+
+@pytest.mark.asyncio
+async def test_retrieval_rejects_non_finite_embeddings():
+    matcher = SemanticMatcher(embedding_provider=_NonFiniteEmbeddings(float("nan")))
+    with pytest.raises(EmbeddingUnavailableError):
+        await matcher.retrieve_spans_for_competency(_competency(), _spans())
+
+
+@pytest.mark.asyncio
+async def test_skill_similarity_rejects_non_finite_embeddings():
+    matcher = SemanticMatcher(embedding_provider=_NonFiniteEmbeddings(float("inf")))
+    with pytest.raises(EmbeddingUnavailableError):
+        await matcher.calculate_skill_semantic_similarity(["Python"], ["Python"], [])
+
+
+@pytest.mark.asyncio
+async def test_jd_similarity_rejects_non_finite_embeddings():
+    matcher = SemanticMatcher(embedding_provider=_NonFiniteEmbeddings(float("nan")))
+    with pytest.raises(EmbeddingUnavailableError):
+        await matcher.calculate_job_description_similarity("resume text", "job text")

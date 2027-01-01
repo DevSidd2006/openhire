@@ -144,15 +144,35 @@ class SemanticMatcher:
 
     @staticmethod
     def _cosine_similarity(vec_a: List[float], vec_b: List[float]) -> float:
-        """Calculate cosine similarity between two vectors."""
+        """Calculate cosine similarity between two vectors.
+
+        Non-finite inputs or results raise EmbeddingUnavailableError so
+        corrupted embeddings cannot silently affect span retrieval or scores.
+        Using math.hypot and normalized components avoids intermediate overflow
+        for large finite vectors.
+        """
         if not vec_a or not vec_b or len(vec_a) != len(vec_b):
             return 0.0
 
-        dot_product = sum(a * b for a, b in zip(vec_a, vec_b))
-        norm_a = math.sqrt(sum(a * a for a in vec_a))
-        norm_b = math.sqrt(sum(b * b for b in vec_b))
+        if not all(math.isfinite(x) for x in vec_a) or not all(
+            math.isfinite(x) for x in vec_b
+        ):
+            raise EmbeddingUnavailableError(
+                "Embedding vector contains non-finite values"
+            )
+
+        norm_a = math.hypot(*vec_a)
+        norm_b = math.hypot(*vec_b)
 
         if norm_a == 0 or norm_b == 0:
             return 0.0
+        if not math.isfinite(norm_a) or not math.isfinite(norm_b):
+            raise EmbeddingUnavailableError("Embedding vector norm is non-finite")
 
-        return dot_product / (norm_a * norm_b)
+        similarity = sum((a / norm_a) * (b / norm_b) for a, b in zip(vec_a, vec_b))
+        if not math.isfinite(similarity):
+            raise EmbeddingUnavailableError(
+                "Cosine similarity produced a non-finite value"
+            )
+
+        return similarity
