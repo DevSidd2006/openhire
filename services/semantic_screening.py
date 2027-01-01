@@ -22,6 +22,7 @@ into a wave of bad ranks.
 
 from __future__ import annotations
 
+import math
 from typing import Optional
 
 from core.logging import get_logger, log_context
@@ -104,7 +105,10 @@ class SemanticScreeningService:
             # a zero both mean "no detectable similarity", which is a real
             # (bad) score and stays distinct from None, which means the score
             # could not be computed at all.
-            return max(0.0, min(1.0, float(similarity)))
+            score = float(similarity)
+            if not math.isfinite(score):
+                return None
+            return max(0.0, min(1.0, score))
         except Exception as exc:  # noqa: BLE001 - see below; this must never propagate
             # Deliberately swallowed to None: this score is supplementary, so
             # an outage here must degrade the leaderboard's extra column, not
