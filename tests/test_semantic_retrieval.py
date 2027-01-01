@@ -108,6 +108,21 @@ def test_cosine_similarity_handles_large_finite_vectors_without_overflow():
     assert similarity == pytest.approx(1.0)
 
 
+def test_cosine_similarity_rejects_non_finite_even_when_lengths_mismatch():
+    with pytest.raises(EmbeddingUnavailableError):
+        SemanticMatcher._cosine_similarity([float("nan")], [1.0, 2.0])
+    with pytest.raises(EmbeddingUnavailableError):
+        SemanticMatcher._cosine_similarity([1.0, 2.0], [float("inf")])
+
+
+def test_cosine_similarity_handles_subnormal_vectors_within_range():
+    similarity = SemanticMatcher._cosine_similarity(
+        [5e-324, 5e-324], [5e-324, 5e-324]
+    )
+    assert similarity == pytest.approx(1.0)
+    assert -1.0 <= similarity <= 1.0
+
+
 @pytest.mark.asyncio
 async def test_retrieval_rejects_non_finite_embeddings():
     matcher = SemanticMatcher(embedding_provider=_NonFiniteEmbeddings(float("nan")))
