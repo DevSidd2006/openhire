@@ -23,6 +23,43 @@ function linkedinAuthorizeUrl(role = 'candidate') {
   return `${API_BASE}/auth/linkedin/authorize?role=${encodeURIComponent(role)}`;
 }
 
+/**
+ * Strict RFC 3986 percent-encoding for IDs placed in URLs inside inline
+ * HTML handlers. encodeURIComponent leaves ' ( ) ! * unencoded, so a crafted
+ * job_id (caller-supplied on POST /jobs) could otherwise break out of a
+ * single-quoted JS string inside an onclick attribute.
+ */
+function encodeId(value) {
+  return encodeURIComponent(value == null ? '' : String(value)).replace(
+    /[!'()*]/g,
+    (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase()
+  );
+}
+
+/**
+ * Escape a value for a single-quoted JavaScript string literal inside an
+ * inline HTML handler, e.g. onclick="fn('${jsStr(id)}')". The handler's
+ * fn() still receives the original value, but quotes, backslashes and HTML
+ * metacharacters can no longer break out of the JS string or the attribute.
+ */
+function jsStr(value) {
+  return String(value == null ? '' : value).replace(/[\\'"<>&\r\n\u2028\u2029]/g, (c) => {
+    switch (c) {
+      case '\\': return '\\\\';
+      case "'": return '\\x27';
+      case '"': return '\\x22';
+      case '<': return '\\x3c';
+      case '>': return '\\x3e';
+      case '&': return '\\x26';
+      case '\r': return '\\r';
+      case '\n': return '\\n';
+      case '\u2028': return '\\u2028';
+      case '\u2029': return '\\u2029';
+      default: return c;
+    }
+  });
+}
+
 /** Helper to construct WebSocket URL for the session, resolving against API_BASE or location.host */
 function getWebSocketUrl(path) {
   if (API_BASE && API_BASE.startsWith('http')) {

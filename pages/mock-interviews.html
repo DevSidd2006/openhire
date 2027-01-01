@@ -37,13 +37,13 @@
       status.textContent = 'Analyzing job description…'; status.className = 'form-status';
       try {
         const job = await apiRequest('/jobs', { method: 'POST', body: { description, is_practice: true } });
-        window.location.href = `apply.html?job_id=${encodeURIComponent(job.job_id)}`;
+        window.location.href = `apply.html?job_id=${encodeId(job.job_id)}`;
       } catch (err) { status.textContent = err.message || 'Could not create the mock interview.'; status.className = 'form-status error'; }
     });
     try {
       const raw = await apiRequest('/jobs/practice/mine');
       const jobs = (raw.jobs || []).map(normalizeJob);
-      listEl.innerHTML = jobs.length ? jobs.map(job => `<div class="job-card" style="margin-bottom:0.5rem;" onclick="window.location.href='apply.html?job_id=${encodeURIComponent(job.job_id)}'"><h4 style="font-weight:600; font-size:0.95rem; margin-bottom:0.25rem;">${escapeHtml(job.title || 'Mock interview')}</h4><span class="chip chip-info">Practice</span></div>`).join('') : '<p class="card-sub">No mock interviews yet.</p>';
+      listEl.innerHTML = jobs.length ? jobs.map(job => `<div class="job-card" style="margin-bottom:0.5rem;" onclick="window.location.href='apply.html?job_id=${encodeId(job.job_id)}'"><h4 style="font-weight:600; font-size:0.95rem; margin-bottom:0.25rem;">${escapeHtml(job.title || 'Mock interview')}</h4><span class="chip chip-info">Practice</span></div>`).join('') : '<p class="card-sub">No mock interviews yet.</p>';
     } catch (err) { listEl.innerHTML = `<p class="card-sub" style="color:var(--danger-text);">Could not load mock interviews: ${escapeHtml(err.message)}</p>`; }
   })();
 </script>

@@ -189,13 +189,13 @@
             ${scorePill(row.semantic_score, 'Semantic')}
             ${row.band ? `<span class="tag">${escapeHtml(row.band)}</span>` : ''}
             <button class="btn-secondary btn-sm" style="min-height:30px;"
-              onclick="viewResume('${row.candidate_id}')"><i class="ph-bold ph-file-text"></i>View Resume</button>
+              onclick="viewResume('${jsStr(row.candidate_id)}')"><i class="ph-bold ph-file-text"></i>View Resume</button>
             ${row.status !== 'shortlisted' && row.status !== 'interview_linked' ? `
             <button class="btn-sm btn-secondary" title="Manual override - the automated decision above already ran"
-              onclick="decide('${row.application_id}', 'shortlist')">Override: Shortlist</button>` : ''}
+              onclick="decide('${jsStr(row.application_id)}', 'shortlist')">Override: Shortlist</button>` : ''}
             ${row.status !== 'rejected' ? `
             <button class="btn-sm btn-outline" title="Manual override - the automated decision above already ran"
-              onclick="decide('${row.application_id}', 'reject')">Override: Reject</button>` : ''}
+              onclick="decide('${jsStr(row.application_id)}', 'reject')">Override: Reject</button>` : ''}
           </div>
         </div>
         <p class="card-sub" style="margin:0.4rem 0 0;">${escapeHtml(row.explanation)}</p>
