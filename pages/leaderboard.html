@@ -199,7 +199,7 @@
         <td>${selectionBadge}</td>
         <td><span class="tag" style="${(c.has_integrity_issues || c.has_bias_concerns) ? 'color:var(--warning-text); border-color:var(--warning-border);' : 'color:var(--ink-3);'}">${(c.has_integrity_issues || c.has_bias_concerns) ? 'Flagged' : 'Clean'}</span></td>
         <td>
-          <button class="btn-primary btn-sm" onclick="window.location.href='report.html?job_id=${encodeURIComponent(jobId)}&candidate_id=${encodeURIComponent(c.candidate_id)}'">
+          <button class="btn-primary btn-sm" onclick="window.location.href='report.html?job_id=${encodeId(jobId)}&candidate_id=${encodeId(c.candidate_id)}'">
             Report
           </button>
         </td>

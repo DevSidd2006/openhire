@@ -86,7 +86,7 @@
         body: { description: fullDescription, title: title || undefined, openings: openingsVal },
       });
       alert(`Job successfully parsed and published! (${job.job.title} - ${job.job.openings || openingsVal} Openings)`);
-      window.location.href = `job-detail.html?job_id=${encodeURIComponent(job.job_id)}`;
+      window.location.href = `job-detail.html?job_id=${encodeId(job.job_id)}`;
     } catch (err) {
       alert(`Could not publish this job: ${err.message}`);
       btn.disabled = false;

@@ -73,7 +73,7 @@
     const compEl = document.getElementById('jobCompetencies');
     const openingsTag = `<span class="chip chip-success">${openingsCount} ${openingsCount === 1 ? 'Opening' : 'Openings'}</span>`;
     compEl.innerHTML = openingsTag + (job.competencies.length ? job.competencies : ['Technical Assessment', 'Communication']).map(c => `
-      <span class="chip"><i class="ph-bold ph-check" style="margin-right:0.3rem;"></i>${c}</span>
+      <span class="chip"><i class="ph-bold ph-check" style="margin-right:0.3rem;"></i>${esc(c)}</span>
     `).join('');
 
     const actionsEl = document.getElementById('jobActions');
@@ -81,25 +81,25 @@
 
     if (user && user.role === 'recruiter') {
       actionsEl.innerHTML = `
-        <button class="btn-primary" onclick="window.location.href='screening.html?job_id=${encodeURIComponent(job.job_id)}'"><i class="ph-bold ph-file-text"></i>All Resumes & Screening</button>
-        <button class="btn-secondary" onclick="window.location.href='leaderboard.html?job_id=${encodeURIComponent(job.job_id)}'"><i class="ph-bold ph-ranking"></i>Final Leaderboard</button>
+        <button class="btn-primary" onclick="window.location.href='screening.html?job_id=${encodeId(job.job_id)}'"><i class="ph-bold ph-file-text"></i>All Resumes & Screening</button>
+        <button class="btn-secondary" onclick="window.location.href='leaderboard.html?job_id=${encodeId(job.job_id)}'"><i class="ph-bold ph-ranking"></i>Final Leaderboard</button>
       `;
       sidebarEl.innerHTML = `
         <h3 class="card-title" style="font-size:1.05rem; margin-bottom:0.5rem;">Recruiter Panel</h3>
         <p class="card-sub" style="margin-bottom:1rem;">Applicants are automatically screened and shortlisted against this role. Shortlisted candidates can take their voice interview on-demand at any time.</p>
         <div id="rubricPanel" style="margin-bottom:1rem;"></div>
-        <button class="btn-secondary" style="width:100%; margin-bottom:0.5rem;" onclick="window.location.href='screening.html?job_id=${encodeURIComponent(job.job_id)}'"><i class="ph-bold ph-file-text"></i>All Resumes & Screening</button>
-        <button class="btn-outline" style="width:100%; margin-bottom:0.5rem;" onclick="window.location.href='leaderboard.html?job_id=${encodeURIComponent(job.job_id)}'"><i class="ph-bold ph-ranking"></i>Final Leaderboard (post-interview)</button>
+        <button class="btn-secondary" style="width:100%; margin-bottom:0.5rem;" onclick="window.location.href='screening.html?job_id=${encodeId(job.job_id)}'"><i class="ph-bold ph-file-text"></i>All Resumes & Screening</button>
+        <button class="btn-outline" style="width:100%; margin-bottom:0.5rem;" onclick="window.location.href='leaderboard.html?job_id=${encodeId(job.job_id)}'"><i class="ph-bold ph-ranking"></i>Final Leaderboard (post-interview)</button>
       `;
       loadRubricPanel();
     } else {
       actionsEl.innerHTML = `
-        <button class="btn-primary" onclick="window.location.href='apply.html?job_id=${encodeURIComponent(job.job_id)}'"><i class="ph-bold ph-paper-plane-tilt"></i>Apply Now</button>
+        <button class="btn-primary" onclick="window.location.href='apply.html?job_id=${encodeId(job.job_id)}'"><i class="ph-bold ph-paper-plane-tilt"></i>Apply Now</button>
       `;
       sidebarEl.innerHTML = `
         <h3 class="card-title" style="font-size:1.05rem; margin-bottom:0.5rem;">Ready to Apply?</h3>
         <p class="card-sub" style="margin-bottom:1rem;">Submit your CV to match qualifications and generate your adaptive interview invite.</p>
-        <button class="btn-primary" style="width:100%;" onclick="window.location.href='apply.html?job_id=${encodeURIComponent(job.job_id)}'">Submit Resume Application</button>
+        <button class="btn-primary" style="width:100%;" onclick="window.location.href='apply.html?job_id=${encodeId(job.job_id)}'">Submit Resume Application</button>
       `;
     }
   })();
@@ -146,7 +146,7 @@
           ${approved ? `Rubric v${approved.version} remains active until this version is approved.` : 'Nothing can be scored until you approve it.'}
         </p>
         ${competencyTags(latest)}
-        <button class="btn-primary" style="width:100%; margin-top:0.5rem;" onclick="approveRubric('${latest.rubric_id}')">Approve v${latest.version}</button>
+        <button class="btn-primary" style="width:100%; margin-top:0.5rem;" onclick="approveRubric('${jsStr(latest.rubric_id)}')">Approve v${latest.version}</button>
         <button class="btn-outline" style="width:100%; margin-top:0.4rem;" onclick="draftRubric()">Draft another version</button>`;
       return;
     }

@@ -95,21 +95,21 @@
     try {
       const jobs = await fetchJobs();
       listEl.innerHTML = jobs.length ? jobs.map(job => `
-        <div class="job-card reveal" onclick="window.location.href='job-detail.html?job_id=${encodeURIComponent(job.job_id)}'">
-          <h4 style="font-weight:600; font-size:1rem; margin-bottom:0.35rem; letter-spacing:-0.01em;">${job.title || 'Open role'}</h4>
+        <div class="job-card reveal" onclick="window.location.href='job-detail.html?job_id=${encodeId(job.job_id)}'">
+          <h4 style="font-weight:600; font-size:1rem; margin-bottom:0.35rem; letter-spacing:-0.01em;">${escapeHtml(job.title || 'Open role')}</h4>
           <p style="font-size:0.85rem; color:var(--ink-3); margin-bottom:0.85rem; line-height:1.55;">
-            ${(job.description || '').substring(0, 100)}...
+            ${escapeHtml((job.description || '').substring(0, 100))}...
           </p>
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <span class="tag">${job.competencies.length} Skills</span>
-            <button class="btn-sm btn-primary" onclick="event.stopPropagation(); window.location.href='apply.html?job_id=${encodeURIComponent(job.job_id)}'">
+            <button class="btn-sm btn-primary" onclick="event.stopPropagation(); window.location.href='apply.html?job_id=${encodeId(job.job_id)}'">
               Apply<i class="ph-bold ph-arrow-right" style="font-size:0.9em;"></i>
             </button>
           </div>
         </div>
       `).join('') : '<div class="empty-state"><div class="empty-icon"><i class="ph-bold ph-list"></i></div><div class="empty-title">No open positions</div><p>Check back when the next drive opens.</p></div>';
     } catch (err) {
-      listEl.innerHTML = `<p class="card-sub" style="color:var(--danger-text);">Could not load jobs: ${err.message}</p>`;
+      listEl.innerHTML = `<p class="card-sub" style="color:var(--danger-text);">Could not load jobs: ${escapeHtml(err.message)}</p>`;
     }
 
     const user = await resolveCandidateId();
@@ -148,7 +148,7 @@
         } else if (app.status === 'needs_human_review') {
           statusBadge = '<span class="chip chip-warning">Scored with Evidence Caveat</span>';
         } else {
-          statusBadge = `<span class="chip">${app.status.replace(/_/g, ' ')}</span>`;
+          statusBadge = `<span class="chip">${escapeHtml(app.status.replace(/_/g, ' '))}</span>`;
         }
 
         return `
@@ -165,11 +165,11 @@
           </div>
           <div style="display:flex; gap:0.5rem; align-items:center;">
             ${canInterview ? `
-              <button class="btn-primary" style="padding:0.45rem 1rem; font-size:13px;" onclick="launchInterview('${app.application_id}')">
+              <button class="btn-primary" style="padding:0.45rem 1rem; font-size:13px;" onclick="launchInterview('${jsStr(app.application_id)}')">
                 ${app.status === 'interview_linked' ? 'Resume Interview' : 'Launch Interview'}
               </button>
             ` : ''}
-            <button class="btn-outline" style="padding:0.45rem 0.8rem; font-size:12.5px;" onclick="window.location.href='report.html?app_id=${encodeURIComponent(app.application_id)}'">
+            <button class="btn-outline" style="padding:0.45rem 0.8rem; font-size:12.5px;" onclick="window.location.href='report.html?app_id=${encodeId(app.application_id)}'">
               Report
             </button>
           </div>
@@ -177,7 +177,7 @@
       `;
       }).join('');
     } catch (err) {
-      appListEl.innerHTML = `<p class="card-sub" style="color:var(--danger-text);">Could not load applications: ${err.message}</p>`;
+      appListEl.innerHTML = `<p class="card-sub" style="color:var(--danger-text);">Could not load applications: ${escapeHtml(err.message)}</p>`;
     }
   })();
 
@@ -196,7 +196,7 @@
         method: 'POST',
         body: { description, is_practice: true },
       });
-      window.location.href = `apply.html?job_id=${encodeURIComponent(job.job_id)}`;
+      window.location.href = `apply.html?job_id=${encodeId(job.job_id)}`;
     } catch (err) {
       status.textContent = err.message || 'Could not create the practice interview.';
       status.className = 'form-status error';
@@ -210,13 +210,13 @@
       const practice = (practiceRaw.jobs || []).map(normalizeJob);
       if (!practice.length) return;
       listEl.innerHTML = practice.map(job => `
-        <div class="job-card" style="margin-bottom:0.5rem;" onclick="window.location.href='apply.html?job_id=${encodeURIComponent(job.job_id)}'">
-          <h4 style="font-weight:600; font-size:0.95rem; margin-bottom:0.25rem;">${job.title}</h4>
+        <div class="job-card" style="margin-bottom:0.5rem;" onclick="window.location.href='apply.html?job_id=${encodeId(job.job_id)}'">
+          <h4 style="font-weight:600; font-size:0.95rem; margin-bottom:0.25rem;">${escapeHtml(job.title)}</h4>
           <span class="chip chip-info">Practice</span>
         </div>
       `).join('');
     } catch (err) {
-      listEl.innerHTML = `<p class="card-sub" style="color:var(--danger-text);">Could not load practice interviews: ${err.message}</p>`;
+      listEl.innerHTML = `<p class="card-sub" style="color:var(--danger-text);">Could not load practice interviews: ${escapeHtml(err.message)}</p>`;
     }
   })();
 
