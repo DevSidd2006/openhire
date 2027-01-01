@@ -73,7 +73,7 @@
     const compEl = document.getElementById('jobCompetencies');
     const openingsTag = `<span class="chip chip-success">${openingsCount} ${openingsCount === 1 ? 'Opening' : 'Openings'}</span>`;
     compEl.innerHTML = openingsTag + (job.competencies.length ? job.competencies : ['Technical Assessment', 'Communication']).map(c => `
-      <span class="chip"><i class="ph-bold ph-check" style="margin-right:0.3rem;"></i>${c}</span>
+      <span class="chip"><i class="ph-bold ph-check" style="margin-right:0.3rem;"></i>${esc(c)}</span>
     `).join('');
 
     const actionsEl = document.getElementById('jobActions');

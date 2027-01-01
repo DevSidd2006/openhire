@@ -114,12 +114,12 @@
       const previewEl = document.getElementById('resumePreview');
       previewEl.style.display = 'block';
       previewEl.innerHTML = `
-        <div style="font-family:var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:0.05em; color:var(--ink-3); margin-bottom:0.4rem;">Extracted from ${r.source_format ? r.source_format.toUpperCase() : 'document'}${result.used_fallback ? ' (fallback parser)' : ''}</div>
-        <div style="margin-bottom:0.3rem;"><strong>Contact:</strong> ${r.email || '—'} ${r.phone ? '· ' + r.phone : ''}</div>
+        <div style="font-family:var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:0.05em; color:var(--ink-3); margin-bottom:0.4rem;">Extracted from ${escapeHtml(r.source_format ? r.source_format.toUpperCase() : 'document')}${result.used_fallback ? ' (fallback parser)' : ''}</div>
+        <div style="margin-bottom:0.3rem;"><strong>Contact:</strong> ${escapeHtml(r.email || '—')} ${r.phone ? '· ' + escapeHtml(r.phone) : ''}</div>
         <div style="margin-bottom:0.3rem;"><strong>Experience:</strong> ${r.total_experience_years != null ? r.total_experience_years + ' years' : 'not detected'}</div>
-        <div style="margin-bottom:0.3rem;"><strong>Education:</strong> ${r.education.length ? r.education.map(e => `${e.degree} · ${e.institution}`).join('; ') : 'not detected'}</div>
+        <div style="margin-bottom:0.3rem;"><strong>Education:</strong> ${r.education.length ? r.education.map(e => `${escapeHtml(e.degree)} · ${escapeHtml(e.institution)}`).join('; ') : 'not detected'}</div>
         <div style="display:flex; gap:0.3rem; flex-wrap:wrap; margin-top:0.4rem;">
-          ${r.skills.length ? r.skills.map(s => `<span class="tag">${s}</span>`).join('') : '<span class="card-sub">No skills detected.</span>'}
+          ${r.skills.length ? r.skills.map(s => `<span class="tag">${escapeHtml(s)}</span>`).join('') : '<span class="card-sub">No skills detected.</span>'}
         </div>
         <p class="card-sub" style="margin-top:0.5rem;">Review the resume text below - fix anything that extracted incorrectly before submitting.</p>
       `;

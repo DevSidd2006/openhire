@@ -101,6 +101,7 @@
 <script src="js/app.js"></script>
 <script>
 let currentProfile = null;
+function escapeHtml(text) { return String(text == null ? '' : text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
 
 function initials(name, email) {
   const source = (name && name.trim()) || (email || '').split('@')[0] || '?';
@@ -148,15 +149,15 @@ function renderRecruiterCard(profile) {
     <form id="companyForm">
       <div class="form-group">
         <label class="form-label" for="companyName">Company name</label>
-        <input class="form-control" id="companyName" name="company_name" type="text" value="${(profile.company_name || '').replace(/"/g, '&quot;')}">
+        <input class="form-control" id="companyName" name="company_name" type="text" value="${escapeHtml(profile.company_name || '')}">
       </div>
       <div class="form-group">
         <label class="form-label" for="companyWebsite">Company website</label>
-        <input class="form-control" id="companyWebsite" name="company_website" type="text" value="${(profile.company_website || '').replace(/"/g, '&quot;')}">
+        <input class="form-control" id="companyWebsite" name="company_website" type="text" value="${escapeHtml(profile.company_website || '')}">
       </div>
       <div class="form-group">
         <label class="form-label" for="companyRole">Your role at the company</label>
-        <input class="form-control" id="companyRole" name="company_role" type="text" value="${(profile.company_role || '').replace(/"/g, '&quot;')}">
+        <input class="form-control" id="companyRole" name="company_role" type="text" value="${escapeHtml(profile.company_role || '')}">
       </div>
       <button type="submit" class="btn-primary">Save company details</button>
       <div class="form-status" id="companyFormStatus"></div>
@@ -326,7 +327,7 @@ document.getElementById('passwordForm').addEventListener('submit', async (event)
       main.innerHTML = `
         <div class="card">
           <h3 class="card-title" style="font-size:1.05rem;">Could not load your profile</h3>
-          <p class="card-sub">${err.message || 'Something went wrong loading your profile. Please try again later.'}</p>
+          <p class="card-sub">${escapeHtml(err.message || 'Something went wrong loading your profile. Please try again later.')}</p>
         </div>
       `;
     }
@@ -382,11 +383,11 @@ function renderApiKeysEditableForm(container, credential) {
     </p>
     ${credential ? `
       <p class="card-sub" style="display:flex; align-items:center; gap:0.5rem; flex-wrap:wrap;">
-        <span>Current: <strong>${credential.provider}</strong>${credential.model ? ` (${credential.model})` : ''},
-        key <code>${credential.key_hint}</code></span>
+        <span>Current: <strong>${escapeHtml(credential.provider)}</strong>${credential.model ? ` (${escapeHtml(credential.model)})` : ''},
+        key <code>${escapeHtml(credential.key_hint)}</code></span>
         <span style="font-size:11px; padding:2px 8px; border-radius:12px; font-weight:600; text-transform:uppercase; background:${credential.status === 'active' ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)'}; color:${credential.status === 'active' ? 'var(--success, #16a34a)' : 'var(--danger-text, #ef4444)'};">${credential.status}</span>
       </p>
-      ${credential.status === 'failed' ? `<p class="form-status error" style="margin-bottom:0.75rem;">This key stopped working: ${credential.last_error || 'unknown error'}. OpenHire is using its own key until you save a new one.</p>` : ''}
+      ${credential.status === 'failed' ? `<p class="form-status error" style="margin-bottom:0.75rem;">This key stopped working: ${escapeHtml(credential.last_error || 'unknown error')}. OpenHire is using its own key until you save a new one.</p>` : ''}
       <div style="display:flex; gap:0.5rem; align-items:center; flex-wrap:wrap; margin-bottom:1rem;">
         <button class="btn-outline btn-sm" id="testSavedApiKeyBtn" type="button">Test saved key</button>
         <button class="btn-outline btn-sm" id="removeApiKeyBtn" type="button" style="color:var(--danger-text, #ef4444);">Remove key</button>
@@ -566,7 +567,7 @@ async function renderApiKeysCard(profile) {
       container.innerHTML = `<p class="card-sub">API keys are not enabled on this deployment yet.</p>`;
       return;
     }
-    container.innerHTML = `<p class="card-sub">Could not load your API key settings: ${err.message}</p>`;
+    container.innerHTML = `<p class="card-sub">Could not load your API key settings: ${escapeHtml(err.message)}</p>`;
   }
 }
 </script>

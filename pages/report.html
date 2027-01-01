@@ -174,7 +174,7 @@
       (cs.evidence || []).slice(0, 1).forEach(ev => quotes.push(ev.text));
     });
     quotesEl.innerHTML = quotes.length
-      ? quotes.slice(0, 4).map(q => `<div class="quote-box">"${q}"</div>`).join('')
+      ? quotes.slice(0, 4).map(q => `<div class="quote-box">"${escapeHtml(q)}"</div>`).join('')
       : '<p class="card-sub">No transcript evidence recorded.</p>';
   }
 
