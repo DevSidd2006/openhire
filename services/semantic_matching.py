@@ -144,15 +144,46 @@ class SemanticMatcher:
 
     @staticmethod
     def _cosine_similarity(vec_a: List[float], vec_b: List[float]) -> float:
-        """Calculate cosine similarity between two vectors."""
+        """Calculate cosine similarity between two vectors.
+
+        Non-finite inputs or results raise EmbeddingUnavailableError so
+        corrupted embeddings cannot silently affect span retrieval or scores.
+        Rescaling each vector by its maximum magnitude avoids both overflow
+        for huge finite values and rounding distortion for subnormal values.
+        """
+        if not all(math.isfinite(x) for x in vec_a) or not all(
+            math.isfinite(x) for x in vec_b
+        ):
+            raise EmbeddingUnavailableError(
+                "Embedding vector contains non-finite values"
+            )
+
         if not vec_a or not vec_b or len(vec_a) != len(vec_b):
             return 0.0
 
-        dot_product = sum(a * b for a, b in zip(vec_a, vec_b))
-        norm_a = math.sqrt(sum(a * a for a in vec_a))
-        norm_b = math.sqrt(sum(b * b for b in vec_b))
+        scale_a = max(abs(x) for x in vec_a)
+        scale_b = max(abs(x) for x in vec_b)
+
+        if scale_a == 0 or scale_b == 0:
+            return 0.0
+
+        scaled_a = [x / scale_a for x in vec_a]
+        scaled_b = [x / scale_b for x in vec_b]
+
+        norm_a = math.hypot(*scaled_a)
+        norm_b = math.hypot(*scaled_b)
 
         if norm_a == 0 or norm_b == 0:
             return 0.0
+        if not math.isfinite(norm_a) or not math.isfinite(norm_b):
+            raise EmbeddingUnavailableError("Embedding vector norm is non-finite")
 
-        return dot_product / (norm_a * norm_b)
+        similarity = sum(
+            (a / norm_a) * (b / norm_b) for a, b in zip(scaled_a, scaled_b)
+        )
+        if not math.isfinite(similarity):
+            raise EmbeddingUnavailableError(
+                "Cosine similarity produced a non-finite value"
+            )
+
+        return max(-1.0, min(1.0, similarity))
