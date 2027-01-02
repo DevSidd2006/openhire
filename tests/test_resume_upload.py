@@ -178,6 +178,56 @@ class TestExtractResumeText:
         with pytest.raises(ResumeExtractionError, match="No extractable text"):
             extract_resume_text("blank.docx", buf.getvalue())
 
+    def test_password_protected_pdf_reports_password_error_not_corrupted(self):
+        import io
+
+        from pypdf import PdfWriter
+
+        writer = PdfWriter()
+        writer.add_blank_page(width=200, height=200)
+        writer.encrypt("secret-password")
+        buf = io.BytesIO()
+        writer.write(buf)
+
+        with pytest.raises(ResumeExtractionError, match="password-protected"):
+            extract_resume_text("locked.pdf", buf.getvalue())
+
+    def test_short_text_docx_is_preserved_when_ocr_finds_no_images(self):
+        import io
+
+        from docx import Document
+
+        doc = Document()
+        doc.add_paragraph("Jane Doe - Python Developer")
+        buf = io.BytesIO()
+        doc.save(buf)
+
+        text, source_format = extract_resume_text("short.docx", buf.getvalue())
+        assert source_format == "docx"
+        assert "Jane Doe" in text
+
+    def test_ocr_failure_raises_resume_extraction_error_when_no_text_extracted(
+        self, monkeypatch
+    ):
+        import io
+
+        from docx import Document
+
+        import utils.resume_documents as module
+
+        doc = Document()
+        doc.add_paragraph("")
+        buf = io.BytesIO()
+        doc.save(buf)
+
+        def _boom(_content: bytes) -> str:
+            raise RuntimeError("corrupt embedded image")
+
+        monkeypatch.setattr(module, "_ocr_docx_images", _boom)
+
+        with pytest.raises(ResumeExtractionError, match="OCR"):
+            extract_resume_text("broken_image.docx", buf.getvalue())
+
 
 # ---------------------------------------------------------------------------
 # CandidateService.preview_resume - parses via the EXISTING ResumeParserAgent

@@ -187,11 +187,29 @@ def extract_resume_text(filename: str, content: bytes) -> Tuple[str, str]:
     if source_format == "pdf":
         text = _extract_pdf_text(content)
         if not _looks_meaningful(text):
-            text = _ocr_pdf_pages(content).strip()
+            try:
+                ocr_text = _ocr_pdf_pages(content).strip()
+            except Exception as exc:
+                if not text:
+                    raise ResumeExtractionError(
+                        "This PDF could not be read via OCR - it may be corrupted."
+                    ) from exc
+                ocr_text = ""
+            if ocr_text:
+                text = ocr_text
     else:
         text = _extract_docx_text(content)
         if not _looks_meaningful(text):
-            text = _ocr_docx_images(content).strip()
+            try:
+                ocr_text = _ocr_docx_images(content).strip()
+            except Exception as exc:
+                if not text:
+                    raise ResumeExtractionError(
+                        "This DOCX file's embedded images could not be read via OCR."
+                    ) from exc
+                ocr_text = ""
+            if ocr_text:
+                text = ocr_text
 
     text = (text or "").strip()
     if not text:
@@ -212,11 +230,15 @@ def _extract_pdf_text(content: bytes) -> str:
             # fail cleanly rather than prompt for a credential this
             # endpoint has no UI for.
             try:
-                reader.decrypt("")
+                decrypted = reader.decrypt("")
             except Exception as exc:
                 raise ResumeExtractionError(
                     "This PDF is password-protected and cannot be read."
                 ) from exc
+            if not decrypted:
+                raise ResumeExtractionError(
+                    "This PDF is password-protected and cannot be read."
+                )
         return "\n".join(page.extract_text() or "" for page in reader.pages).strip()
     except ResumeExtractionError:
         raise
