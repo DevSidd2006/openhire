@@ -668,6 +668,7 @@ class EvaluationService:
             behavioral_evaluation=behavioral_evaluation,
             matching_score=matching_score,
             candidate_id=candidate_id,
+            interview_transcript=transcript,
         )
         scoring_unwrapped = _unwrap(scoring_result)
         candidate_scores = scoring_unwrapped.get("candidate_scores")
