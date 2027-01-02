@@ -12,6 +12,7 @@ prompt injection.
 """
 
 import json
+import logging
 
 import pytest
 from pydantic import ValidationError
@@ -52,6 +53,34 @@ def _agent(script):
 
 
 class TestNormalAndEdgeCaseParsing:
+    @pytest.mark.asyncio
+    async def test_parser_logs_do_not_include_candidate_pii(self, caplog):
+        candidate_name = "Private Candidate Name"
+        email = "private.candidate@example.com"
+        phone = "+1-415-555-0123"
+        resume_text = (
+            f"{candidate_name}; contact {email}; phone {phone}; "
+            "SECRET RESUME BODY"
+        )
+        agent = _agent([_resume_json(email=email, phone=phone, summary=resume_text)])
+
+        with caplog.at_level(logging.DEBUG):
+            await agent.execute(
+                resume_text=resume_text,
+                candidate_id="private-candidate-id",
+                candidate_name=candidate_name,
+            )
+
+        emitted_logs = "\n".join(record.getMessage() for record in caplog.records)
+        for sensitive_value in (
+            candidate_name,
+            "private-candidate-id",
+            email,
+            phone,
+            "SECRET RESUME BODY",
+        ):
+            assert sensitive_value not in emitted_logs
+
     @pytest.mark.asyncio
     async def test_01_normal_resume(self):
         script = [

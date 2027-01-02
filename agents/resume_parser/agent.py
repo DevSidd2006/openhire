@@ -70,9 +70,7 @@ class ResumeParserAgent(BaseAgent):
             parsed_resume is None only on a genuinely unexpected failure -
             never fabricated (see module docstring policy tier 3).
         """
-        self.logger.info(
-            f"Parsing resume for candidate: {candidate_id} ({candidate_name})"
-        )
+        self.logger.info("Starting resume parsing")
 
         try:
             result, used_fallback, fallback_reason = await self._parse_resume_content(
@@ -82,7 +80,9 @@ class ResumeParserAgent(BaseAgent):
                 result, candidate_id, candidate_name, resume_text
             )
         except Exception as e:
-            self.logger.error(f"Resume parsing failed: {str(e)}")
+            # Exception messages from providers or parsers may include prompt
+            # or resume content, so keep the log record free of their details.
+            self.logger.error("Resume parsing failed")
             return {"parsed_resume": None, "error": str(e)}
 
         response: Dict[str, Any] = {
@@ -120,8 +120,9 @@ class ResumeParserAgent(BaseAgent):
             # deterministic extractor - it can only ever surface facts
             # verifiably present in resume_text, never fabricate, so this
             # is a safe degradation rather than a full failure.
+            # Provider exceptions can contain prompt or resume content.
             self.logger.warning(
-                f"Structured resume parsing failed, using deterministic fallback: {exc}"
+                "Structured resume parsing failed, using deterministic fallback"
             )
             return self._fallback_parse(resume_text), True, str(exc)
 
@@ -292,9 +293,7 @@ class ResumeParserAgent(BaseAgent):
         built = []
         for e in entries:
             if not (e.institution and e.degree and e.field_of_study):
-                self.logger.debug(
-                    f"Dropping education entry missing a required field: {e}"
-                )
+                self.logger.debug("Dropping education entry missing a required field")
                 continue
             built.append(
                 Education(
@@ -338,7 +337,7 @@ class ResumeParserAgent(BaseAgent):
         for w in entries:
             if not (w.company and w.position):
                 self.logger.debug(
-                    f"Dropping work experience entry missing company/position: {w}"
+                    "Dropping work experience entry missing company/position"
                 )
                 continue
             start_year = w.start_year
@@ -346,8 +345,8 @@ class ResumeParserAgent(BaseAgent):
                 start_year = self._recover_year(w.description)
             if start_year is None:
                 self.logger.warning(
-                    f"Dropping work experience entry for {w.company!r}/{w.position!r}: "
-                    f"no start_year and none recoverable from its description"
+                    "Dropping work experience entry: no start_year and none "
+                    "recoverable from its description"
                 )
                 continue
             built.append(
@@ -384,9 +383,7 @@ class ResumeParserAgent(BaseAgent):
         built = []
         for p in entries:
             if not (p.name and p.description):
-                self.logger.debug(
-                    f"Dropping project entry missing a required field: {p}"
-                )
+                self.logger.debug("Dropping project entry missing a required field")
                 continue
             built.append(
                 Project(
@@ -406,7 +403,7 @@ class ResumeParserAgent(BaseAgent):
         built = []
         for c in entries:
             if not c.name:
-                self.logger.debug(f"Dropping certification entry missing a name: {c}")
+                self.logger.debug("Dropping certification entry missing a name")
                 continue
             built.append(
                 Certification(
