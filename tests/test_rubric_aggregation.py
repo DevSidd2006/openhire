@@ -129,3 +129,29 @@ def test_a_zero_weight_competency_cannot_move_the_score():
     high = aggregate(comps, [_verdict("A", 4), _verdict("B", 5)])
     low = aggregate(comps, [_verdict("A", 4), _verdict("B", 1)])
     assert high.final_score == low.final_score
+
+
+def test_matching_verdicts_is_case_and_whitespace_insensitive():
+    comps = [_comp("System Design", 0.6), _comp("Python", 0.4)]
+    result = aggregate(
+        comps,
+        [_verdict("  system design ", 5), _verdict("PYTHON", 3)],
+    )
+    assert result.coverage == pytest.approx(1.0)
+    assert result.scored_competencies == ["System Design", "Python"]
+    assert result.uncited_competencies == []
+    assert result.final_score == pytest.approx((0.6 * 5 + 0.4 * 3) / 5)
+
+
+def test_sufficient_verdict_is_not_overwritten_by_trailing_insufficient_duplicate():
+    comps = [_comp("Python", 1.0)]
+    result = aggregate(
+        comps,
+        [
+            _verdict("Python", 4, EvidenceSufficiency.SUFFICIENT),
+            _verdict("python", 1, EvidenceSufficiency.INSUFFICIENT),
+        ],
+    )
+    assert result.coverage == pytest.approx(1.0)
+    assert result.final_score == pytest.approx(0.8)
+    assert result.scored_competencies == ["Python"]
