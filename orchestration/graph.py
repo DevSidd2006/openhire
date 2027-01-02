@@ -542,6 +542,7 @@ def create_pipeline_graph():
                 behavioral_evaluation=state["behavioral_evaluations"][candidate_id],
                 matching_score=state["matching_scores"][candidate_id],
                 candidate_id=candidate_id,
+                interview_transcript=state["interview_transcripts"].get(candidate_id),
             )
             for candidate_id in candidate_ids
         ]
