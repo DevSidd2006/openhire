@@ -17,7 +17,7 @@ from api.models_candidates import (
 )
 from core.dependencies import get_candidate_service
 from core.errors import BadRequestError, NotFoundError
-from core.security import Principal, require_authenticated
+from core.security import Principal, require_admin, require_authenticated
 from services.candidate_service import CandidateService
 from utils.resume_documents import (
     ResumeExtractionError,
@@ -185,15 +185,18 @@ async def get_candidate(
 @router.get("", response_model=CandidateListResponse)
 async def list_candidates(
     service: CandidateService = Depends(get_candidate_service),
-    principal: Principal = Depends(require_authenticated),
+    principal: Principal = Depends(require_admin),
 ) -> CandidateListResponse:
-    """GET /candidates - every registered candidate.
+    """GET /candidates - every registered candidate. Admin only.
 
-    Recruiter-facing in intent (a candidate has no reason to browse other
-    candidates' profiles), but not yet scoped that way: real role
-    enforcement needs the identity persistence the auth/database teammate
-    owns (see core/security.py and the Chunk 2 handoff). Flagged as a known
-    gap, not silently assumed safe.
+    Each row carries a full parsed resume (name, email, phone, location), so
+    this is the platform's entire candidate PII in one response. It is not
+    gated on `recruiter:read`: signup lets anyone pick the recruiter role,
+    so that scope would not keep a stranger out. Recruiters reach their
+    applicants through `GET /jobs/{job_id}/applications` instead.
+
+    Errors: 401 if unauthenticated, 403 `forbidden` if not an active admin.
+    Inert while AUTH_ENABLED=false, like every other auth dependency.
     """
     records = await service.list_candidates()
     return CandidateListResponse.from_records(records)
