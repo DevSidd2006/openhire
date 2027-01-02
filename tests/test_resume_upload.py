@@ -204,7 +204,7 @@ class TestExtractResumeText:
 
         text, source_format = extract_resume_text("short.docx", buf.getvalue())
         assert source_format == "docx"
-        assert "Jane Doe" in text
+        assert "Jane Doe - Python Developer" in text
 
     def test_ocr_failure_raises_resume_extraction_error_when_no_text_extracted(
         self, monkeypatch
