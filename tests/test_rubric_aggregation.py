@@ -155,3 +155,17 @@ def test_sufficient_verdict_is_not_overwritten_by_trailing_insufficient_duplicat
     assert result.coverage == pytest.approx(1.0)
     assert result.final_score == pytest.approx(0.8)
     assert result.scored_competencies == ["Python"]
+
+
+def test_later_valid_verdict_replaces_earlier_valid_verdict_for_same_normalized_name():
+    comps = [_comp("Python", 1.0)]
+    result = aggregate(
+        comps,
+        [
+            _verdict("Python", 2, EvidenceSufficiency.SUFFICIENT),
+            _verdict("  python  ", 5, EvidenceSufficiency.SUFFICIENT),
+        ],
+    )
+    assert result.coverage == pytest.approx(1.0)
+    assert result.final_score == pytest.approx(1.0)
+    assert result.scored_competencies == ["Python"]

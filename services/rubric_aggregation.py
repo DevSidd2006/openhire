@@ -51,9 +51,10 @@ def aggregate(
     for item in verdicts:
         key = item.competency_name.strip().lower()
         existing = by_name.get(key)
-        if existing is None or (
-            existing.evidence_sufficiency is EvidenceSufficiency.INSUFFICIENT
-            and item.evidence_sufficiency is not EvidenceSufficiency.INSUFFICIENT
+        if (
+            existing is None
+            or item.evidence_sufficiency is not EvidenceSufficiency.INSUFFICIENT
+            or existing.evidence_sufficiency is EvidenceSufficiency.INSUFFICIENT
         ):
             by_name[key] = item
 
