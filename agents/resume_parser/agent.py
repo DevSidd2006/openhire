@@ -70,9 +70,7 @@ class ResumeParserAgent(BaseAgent):
             parsed_resume is None only on a genuinely unexpected failure -
             never fabricated (see module docstring policy tier 3).
         """
-        self.logger.info(
-            f"Parsing resume for candidate: {candidate_id} ({candidate_name})"
-        )
+        self.logger.info("Parsing resume for candidate: %s", candidate_id)
 
         try:
             result, used_fallback, fallback_reason = await self._parse_resume_content(

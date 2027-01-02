@@ -685,3 +685,64 @@ class TestResumeParseResultSchema:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+# ---------------------------------------------------------------------------
+# Privacy: PII must not appear in log output (issue #90)
+# ---------------------------------------------------------------------------
+
+
+class TestNoPIIInLogs:
+    @pytest.mark.asyncio
+    async def test_candidate_name_not_logged_on_success(self, caplog):
+        """Candidate name must not appear in any log record during a
+        successful parse (CONTRIBUTING.md: 'Never log PII')."""
+        import logging
+
+        agent = _agent([_resume_json(skills=["Python"])])
+        with caplog.at_level(logging.DEBUG):
+            await agent.execute(
+                resume_text="Python developer.",
+                candidate_id="c_pii_1",
+                candidate_name="Alice Johnson",
+            )
+        for record in caplog.records:
+            assert "Alice Johnson" not in record.getMessage(), (
+                f"Candidate name leaked in log record: {record.getMessage()!r}"
+            )
+
+    @pytest.mark.asyncio
+    async def test_candidate_name_not_logged_on_fallback(self, caplog):
+        """Name must not appear in logs even when the LLM path fails and
+        the deterministic fallback is used."""
+        import logging
+
+        agent = _agent(["not json"])
+        with caplog.at_level(logging.DEBUG):
+            await agent.execute(
+                resume_text="Python developer.",
+                candidate_id="c_pii_2",
+                candidate_name="Bob Williams",
+            )
+        for record in caplog.records:
+            assert "Bob Williams" not in record.getMessage(), (
+                f"Candidate name leaked in log record: {record.getMessage()!r}"
+            )
+
+    @pytest.mark.asyncio
+    async def test_candidate_id_retained_for_traceability(self, caplog):
+        """candidate_id is a non-sensitive correlation identifier and must
+        still appear in the INFO log so operators can trace a parse."""
+        import logging
+
+        agent = _agent([_resume_json(skills=["Go"])])
+        with caplog.at_level(logging.INFO):
+            await agent.execute(
+                resume_text="Go developer.",
+                candidate_id="trace-id-999",
+                candidate_name="Carol Smith",
+            )
+        messages = [r.getMessage() for r in caplog.records]
+        assert any("trace-id-999" in m for m in messages), (
+            "candidate_id not found in any log record — traceability lost"
+        )
