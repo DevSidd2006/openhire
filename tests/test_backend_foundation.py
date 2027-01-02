@@ -310,8 +310,29 @@ class TestStartupValidation:
             jwt_secret_key="a-real-secret-from-the-environment",
         )
         validate_startup_configuration(
-            settings, self._container(settings, persistence_is_ephemeral=False)
+            settings,
+            self._container(
+                settings, persistence_is_ephemeral=False, auth_provider=_InstalledAuthProvider()
+            ),
         )  # no raise
+
+    def test_production_without_auth_refuses_to_start(self):
+        """Production may not serve recruiter and candidate data anonymously.
+
+        This is the shape a deployment lands in by copying `.env.example`
+        and changing only the secret; without this check the service would
+        boot "successfully" and serve every route as the anonymous principal.
+        """
+        settings = AppSettings(
+            environment="production",
+            jwt_secret_key="a-real-secret-from-the-environment",
+            auth_enabled=False,
+        )
+        with pytest.raises(ConfigurationError) as exc:
+            validate_startup_configuration(
+                settings, self._container(settings, persistence_is_ephemeral=False)
+            )
+        assert "AUTH_ENABLED=false" in exc.value.internal_detail
 
     def test_the_default_jwt_secret_is_fine_in_development(self):
         """Local development must stay zero-configuration."""
