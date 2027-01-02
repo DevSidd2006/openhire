@@ -48,14 +48,14 @@ def aggregate(
 ) -> AggregateResult:
     """Weighted-average the cited verdicts; report coverage separately."""
     by_name: dict[str, CompetencyVerdict] = {}
-    for verdict in verdicts:
-        key = verdict.competency_name.strip().lower()
+    for item in verdicts:
+        key = item.competency_name.strip().lower()
         existing = by_name.get(key)
         if existing is None or (
             existing.evidence_sufficiency is EvidenceSufficiency.INSUFFICIENT
-            and verdict.evidence_sufficiency is not EvidenceSufficiency.INSUFFICIENT
+            and item.evidence_sufficiency is not EvidenceSufficiency.INSUFFICIENT
         ):
-            by_name[key] = verdict
+            by_name[key] = item
 
     weighted_sum = 0.0
     counted_weight = 0.0
