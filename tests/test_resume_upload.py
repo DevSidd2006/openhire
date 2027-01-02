@@ -178,6 +178,132 @@ class TestExtractResumeText:
         with pytest.raises(ResumeExtractionError, match="No extractable text"):
             extract_resume_text("blank.docx", buf.getvalue())
 
+    def test_password_protected_pdf_reports_password_error_not_corrupted(self):
+        import io
+
+        from pypdf import PdfWriter
+
+        writer = PdfWriter()
+        writer.add_blank_page(width=200, height=200)
+        writer.encrypt("secret-password")
+        buf = io.BytesIO()
+        writer.write(buf)
+
+        with pytest.raises(ResumeExtractionError, match="password-protected"):
+            extract_resume_text("locked.pdf", buf.getvalue())
+
+    def test_short_text_docx_is_preserved_when_ocr_finds_no_images(self):
+        import io
+
+        from docx import Document
+
+        doc = Document()
+        doc.add_paragraph("Jane Doe - Python Developer")
+        buf = io.BytesIO()
+        doc.save(buf)
+
+        text, source_format = extract_resume_text("short.docx", buf.getvalue())
+        assert source_format == "docx"
+        assert "Jane Doe - Python Developer" in text
+
+    def test_ocr_failure_raises_resume_extraction_error_when_no_text_extracted(
+        self, monkeypatch
+    ):
+        import io
+
+        from docx import Document
+
+        import utils.resume_documents as module
+
+        doc = Document()
+        doc.add_paragraph("")
+        buf = io.BytesIO()
+        doc.save(buf)
+
+        def _boom(_content: bytes) -> str:
+            raise RuntimeError("corrupt embedded image")
+
+        monkeypatch.setattr(module, "_ocr_docx_images", _boom)
+
+        with pytest.raises(ResumeExtractionError, match="OCR"):
+            extract_resume_text("broken_image.docx", buf.getvalue())
+
+    def test_pdf_ocr_failure_raises_when_no_text_extracted(self, monkeypatch):
+        import utils.resume_documents as module
+
+        def _boom(_content: bytes) -> str:
+            raise RuntimeError("render failed")
+
+        monkeypatch.setattr(module, "_extract_pdf_text", lambda _c: "")
+        monkeypatch.setattr(module, "_ocr_pdf_pages", _boom)
+
+        with pytest.raises(ResumeExtractionError, match="OCR"):
+            extract_resume_text("scan.pdf", b"%PDF-1.4")
+
+    def test_pdf_ocr_failure_keeps_short_extracted_text(self, monkeypatch):
+        import utils.resume_documents as module
+
+        def _boom(_content: bytes) -> str:
+            raise RuntimeError("render failed")
+
+        monkeypatch.setattr(module, "_extract_pdf_text", lambda _c: "Jane Doe")
+        monkeypatch.setattr(module, "_ocr_pdf_pages", _boom)
+
+        text, source_format = extract_resume_text("short.pdf", b"%PDF-1.4")
+        assert (text, source_format) == ("Jane Doe", "pdf")
+
+    def test_docx_ocr_failure_keeps_short_extracted_text(self, monkeypatch):
+        import utils.resume_documents as module
+
+        def _boom(_content: bytes) -> str:
+            raise RuntimeError("bad image")
+
+        monkeypatch.setattr(module, "_extract_docx_text", lambda _c: "Jane Doe")
+        monkeypatch.setattr(module, "_ocr_docx_images", _boom)
+
+        text, source_format = extract_resume_text("short.docx", b"PK")
+        assert (text, source_format) == ("Jane Doe", "docx")
+
+    def test_pdf_ocr_text_replaces_unmeaningful_text(self, monkeypatch):
+        import utils.resume_documents as module
+
+        monkeypatch.setattr(module, "_extract_pdf_text", lambda _c: "x")
+        monkeypatch.setattr(
+            module, "_ocr_pdf_pages", lambda _c: "Jane Doe, Python developer"
+        )
+
+        text, _ = extract_resume_text("scan.pdf", b"%PDF-1.4")
+        assert text == "Jane Doe, Python developer"
+
+    def test_docx_ocr_text_replaces_unmeaningful_text(self, monkeypatch):
+        import utils.resume_documents as module
+
+        monkeypatch.setattr(module, "_extract_docx_text", lambda _c: "x")
+        monkeypatch.setattr(
+            module, "_ocr_docx_images", lambda _c: "Jane Doe, Python developer"
+        )
+
+        text, _ = extract_resume_text("scan.docx", b"PK")
+        assert text == "Jane Doe, Python developer"
+
+    def test_pdf_decrypt_exception_reports_password_protected(self, monkeypatch):
+        import utils.resume_documents as module
+
+        class _Reader:
+            is_encrypted = True
+            pages: list = []
+
+            def __init__(self, *_args, **_kwargs):
+                pass
+
+            def decrypt(self, _password):
+                raise RuntimeError("unsupported encryption")
+
+        monkeypatch.setattr(module, "PdfReader", _Reader)
+
+        with pytest.raises(ResumeExtractionError, match="password-protected"):
+            extract_resume_text("locked.pdf", b"%PDF-1.4")
+
 
 # ---------------------------------------------------------------------------
 # CandidateService.preview_resume - parses via the EXISTING ResumeParserAgent
