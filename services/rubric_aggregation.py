@@ -47,7 +47,16 @@ def aggregate(
     competencies: List[AnchoredCompetency], verdicts: List[CompetencyVerdict]
 ) -> AggregateResult:
     """Weighted-average the cited verdicts; report coverage separately."""
-    by_name = {v.competency_name: v for v in verdicts}
+    by_name: dict[str, CompetencyVerdict] = {}
+    for item in verdicts:
+        key = item.competency_name.strip().lower()
+        existing = by_name.get(key)
+        if (
+            existing is None
+            or item.evidence_sufficiency is not EvidenceSufficiency.INSUFFICIENT
+            or existing.evidence_sufficiency is EvidenceSufficiency.INSUFFICIENT
+        ):
+            by_name[key] = item
 
     weighted_sum = 0.0
     counted_weight = 0.0
@@ -55,7 +64,7 @@ def aggregate(
     uncited: List[str] = []
 
     for comp in competencies:
-        verdict = by_name.get(comp.name)
+        verdict = by_name.get(comp.name.strip().lower())
         # A missing verdict and an uncited one are the same thing: no
         # evidence was established, so the competency is unscored rather
         # than scored badly.
