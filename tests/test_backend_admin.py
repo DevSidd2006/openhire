@@ -635,6 +635,71 @@ async def _signup_admin(auth_service, user_repo, email="admin@example.com"):
     return _promoted, access_token
 
 
+class TestCandidateDirectoryIsAdminOnly:
+    """GET /candidates returns every candidate's resume and contact details,
+    and signup is open for both roles, so neither role may list it."""
+
+    @staticmethod
+    def _seed_candidate(app):
+        import asyncio
+
+        from repositories.interfaces import CandidateRecord
+        from schemas.resume import ParsedResume
+
+        asyncio.run(
+            app.state.container.candidate_repository.save(
+                CandidateRecord(
+                    candidate_id="cand_private",
+                    user_id="user_someone_else",
+                    resume=ParsedResume(
+                        candidate_id="cand_private",
+                        candidate_name="Private Person",
+                        email="private@example.com",
+                    ),
+                )
+            )
+        )
+
+    @pytest.mark.parametrize("user_type", ["candidate", "recruiter"])
+    def test_self_registered_accounts_are_forbidden(self, user_type):
+        app, _auth_service, _user_repo = _authenticated_admin_app()
+        self._seed_candidate(app)
+        signup = TestClient(app).post(
+            "/auth/signup",
+            json={
+                "email": "stranger@example.com",
+                "password": "password123",
+                "user_type": user_type,
+            },
+        )
+        token = signup.json()["access_token"]
+        response = TestClient(app).get(
+            "/candidates", headers={"Authorization": f"Bearer {token}"}
+        )
+        assert response.status_code == 403
+        assert "private@example.com" not in response.text
+
+    def test_anonymous_callers_are_unauthorized(self):
+        app, _auth_service, _user_repo = _authenticated_admin_app()
+        self._seed_candidate(app)
+        response = TestClient(app).get("/candidates")
+        assert response.status_code == 401
+        assert "private@example.com" not in response.text
+
+    def test_an_admin_can_still_list_candidates(self):
+        import asyncio
+
+        app, auth_service, user_repo = _authenticated_admin_app()
+        self._seed_candidate(app)
+        _admin, token = asyncio.run(_signup_admin(auth_service, user_repo))
+        response = TestClient(app).get(
+            "/candidates", headers={"Authorization": f"Bearer {token}"}
+        )
+        assert response.status_code == 200
+        ids = [c["candidate_id"] for c in response.json()["candidates"]]
+        assert ids == ["cand_private"]
+
+
 class TestAdminUsersEndpoint:
     def test_requires_admin(self):
         app, auth_service, user_repo = _authenticated_admin_app()
